@@ -46,7 +46,7 @@ struct RangeScale {
         guard let range = evaluation.range else { return nil }
         let value = evaluation.value
         // The value at the start of the first section, then at the end of each one.
-        let edges: [Double]
+        let edges: [Double], sections: [Section], limits: [Limit]
         switch (range.low, range.high) {
         // In "0 to 5" nothing can be too low, so it is drawn like "< 5".
         case let (low?, high?) where high > low && low != 0:
@@ -70,8 +70,11 @@ struct RangeScale {
             return nil
         }
 
+        self.sections = sections
+        self.limits = limits
+
         // Follows the result's status, so the bar and the word can never disagree at a limit.
-        var index: Int
+        let index: Int
         switch evaluation.status {
         case .low: index = 0
         case .high: index = sections.count - 1
