@@ -108,6 +108,37 @@ final class EvaluationTests: XCTestCase {
         XCTAssertEqual(try check("ldl", nil, 115, 100).summary(unit: unit, locale: locale), "Lab range is in line with ESC/EAS limits")
     }
 
+    func testRangeScale() throws {
+        func scale(_ value: Double, _ low: Double?, _ high: Double?) -> RangeScale? {
+            RangeScale(Evaluation(value: value, range: ValueRange(low: low, high: high), origin: .lab))
+        }
+        let cases: [(value: Double, low: Double?, high: Double?, zone: RangeZone)] = [
+            (3.4, 3.9, 10.2, .low), (3.9, 3.9, 10.2, .nearLow), (4.4, 4.3, 5.75, .nearLow), (15.3, 13.5, 17.2, .middle),
+            (97, 80, 99, .nearHigh), (99, 80, 99, .nearHigh), (120, 80, 99, .high), (1, 80, 99, .low), (9999, 80, 99, .high),
+            (84, nil, 100, .middle), (93, nil, 100, .nearHigh), (62, nil, 50, .high), (0, nil, 50, .middle),
+            (35, 40, nil, .low), (42, 40, nil, .nearLow), (58, 40, nil, .middle), (500, 40, nil, .middle),
+            (0.3, 0, 5, .middle), (6, 0, 5, .high)
+        ]
+        for test in cases {
+            let found = try XCTUnwrap(scale(test.value, test.low, test.high), "\(test)")
+            XCTAssertEqual(found.zone, test.zone, "\(test)")
+            // The dot is always inside the section that is lit.
+            let section = try XCTUnwrap(found.sections.first { $0.zone == found.zone })
+            XCTAssertTrue(found.position > section.start && found.position < section.end, "\(test)")
+            XCTAssertEqual(found.sections.first?.start, 0)
+            XCTAssertEqual(found.sections.last?.end, 1)
+            for (left, right) in zip(found.sections, found.sections.dropFirst()) { XCTAssertEqual(left.end, right.start) }
+        }
+        XCTAssertNil(scale(5, nil, nil))
+        XCTAssertNil(scale(5, 5, 5))
+
+        let unit = UnitOption(symbol: "", factor: 1, offset: 0), locale = Locale(identifier: "en_GB")
+        func labels(_ scale: RangeScale?) -> [String]? { scale.map { found in found.limits.map { found.limitText($0, unit: unit, locale: locale) } } }
+        XCTAssertEqual(labels(scale(6, 3.9, 10.2)), ["3.9", "10.2"])
+        XCTAssertEqual(labels(scale(84, nil, 100)), ["< 100"])
+        XCTAssertEqual(labels(scale(58, 40, nil)), ["> 40"])
+    }
+
     func testCalculatedValues() throws {
         var test = BloodTest(profileID: UUID(), date: date, country: .germany)
         test.results = [

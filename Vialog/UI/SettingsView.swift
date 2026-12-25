@@ -4,12 +4,16 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(BarStyle.settingKey) private var barStyle = BarStyle.sections
     @State private var editedProfile: Profile?
     @State private var addsProfile = false
     @State private var addsReminder = false
     @State private var icon = UIApplication.shared.alternateIconName
 
     private let icons: [(name: String?, label: String)] = [(nil, "Two drops"), ("IconDrop", "Glass drop"), ("IconVial", "Vial")]
+
+    private let exampleUnit = UnitOption(symbol: "", factor: 1, offset: 0)
+    private let example = RangeScale(Evaluation(value: 91, range: ValueRange(low: 80, high: 100), origin: .automatic))
 
     var body: some View {
         NavigationStack {
@@ -31,6 +35,27 @@ struct SettingsView: View {
                     Text("Units")
                 } footer: {
                     Text("This only changes how values are shown. Changing it resets units you chose for single markers.")
+                }
+                Section {
+                    ForEach(BarStyle.allCases) { style in
+                        Button { barStyle = style } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text(style.label)
+                                    Spacer()
+                                    if barStyle == style { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
+                                }
+                                if let example { RangeBar(scale: example, unit: exampleUnit, style: style).accessibilityHidden(true) }
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(barStyle == style ? .isSelected : [])
+                    }
+                } header: {
+                    Text("Range bar")
+                } footer: {
+                    Text("Green is the middle of the normal range. Yellow is still normal, but near a limit. Orange is outside.")
                 }
                 Section("Privacy") {
                     LockToggle()

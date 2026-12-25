@@ -126,24 +126,32 @@ struct ProfileSwitcher: View {
 
 struct ResultRow: View {
     @Environment(Store.self) private var store
+    @AppStorage(BarStyle.settingKey) private var barStyle = BarStyle.sections
     let point: HistoryPoint
 
     var body: some View {
         let unit = store.displayUnit(point.marker)
         let status = point.evaluation.status
-        VStack(alignment: .leading, spacing: 5) {
+        let scale = RangeScale(point.evaluation)
+        let normal = point.evaluation.range.map { "Normal \($0.map(unit.fromBase).text())" }
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(point.marker.name).fontWeight(.medium)
                 Spacer()
                 Text(Num.text(unit.fromBase(point.evaluation.value))).font(.title3.bold()) + Text(" \(unit.symbol)").font(.footnote)
             }
-            RangeBar(evaluation: point.evaluation)
             HStack {
-                Text(status.label).fontWeight(.semibold).foregroundStyle(status.color)
+                Text(scale?.zone.label ?? status.label).fontWeight(.semibold).foregroundStyle(scale?.zone.textColor ?? status.color)
                 Spacer()
-                if let range = point.evaluation.range { Text("Normal \(range.map(unit.fromBase).text())").foregroundStyle(.secondary) }
+                // The bar prints the limits itself.
+                if scale == nil, let normal { Text(normal).foregroundStyle(.secondary) }
             }
             .font(.footnote)
+            if let scale {
+                RangeBar(scale: scale, unit: unit, style: barStyle)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(normal ?? "")
+            }
         }
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

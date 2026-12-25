@@ -10,7 +10,7 @@ extension Color {
     }
 
     static let brand = Color(light: 0xC91D3F, dark: 0xFF8D7C)
-    static let inRange = Color(light: 0x0C6B64, dark: 0x7FE0DC)
+    static let inRange = Color(light: 0x0A6B35, dark: 0x6FE79A)
     static let outside = Color(light: 0xA8320A, dark: 0xFFB59F)
 }
 
@@ -79,44 +79,85 @@ extension View {
     }
 }
 
-/// Where a value sits compared with its normal range.
-struct RangeBar: View {
-    let evaluation: Evaluation
-
-    private var layout: (start: Double, end: Double, position: Double)? {
-        guard let range = evaluation.range else { return nil }
-        let value = evaluation.value
-        func clamp(_ x: Double) -> Double { min(max(x, 0.04), 0.96) }
-        switch (range.low, range.high) {
-        case let (low?, high?) where high > low:
-            return (0.25, 0.75, clamp(0.25 + 0.5 * (value - low) / (high - low)))
-        case let (nil, high?) where high > 0:
-            return (0, 0.7, clamp(0.7 * value / high))
-        case let (low?, nil) where low > 0:
-            return (0.3, 1, clamp(value < low ? 0.3 * value / low : 0.3 + 0.7 * (1 - low / value)))
-        default:
-            return nil
+extension RangeZone {
+    var barColor: Color {
+        switch self {
+        case .middle: return Color(light: 0x2DB765, dark: 0x4FD67F)
+        case .nearLow, .nearHigh: return Color(light: 0xF2B80C, dark: 0xFFD54A)
+        case .low, .high: return Color(light: 0xE4502B, dark: 0xFF7552)
         }
     }
 
+    var textColor: Color {
+        switch self {
+        case .middle: return .inRange
+        case .nearLow, .nearHigh: return Color(light: 0x7A5000, dark: 0xFFD54A)
+        case .low, .high: return .outside
+        }
+    }
+}
+
+/// Where a value sits compared with its normal range, with the limits printed below.
+struct RangeBar: View {
+    let scale: RangeScale
+    let unit: UnitOption
+    let style: BarStyle
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .footnote) private var labelHeight = 16.0
+
     var body: some View {
-        if let layout {
+        VStack(spacing: 5) {
             GeometryReader { proxy in
                 let width = proxy.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.primary.opacity(0.13))
-                    Capsule().fill(Color.inRange).frame(width: width * (layout.end - layout.start)).offset(x: width * layout.start)
+                    switch style {
+                    case .sections: sections(width)
+                    case .blend: blend(width)
+                    }
                     Circle()
                         .fill(.white)
-                        .stroke(evaluation.status.isOutside ? Color(hex: 0xC43D10) : Color(hex: 0x24090F), lineWidth: 4)
-                        .frame(width: 12, height: 12)
-                        .offset(x: width * layout.position - 6)
+                        .stroke(Color(hex: 0x24090F), lineWidth: 4)
+                        .frame(width: 14, height: 14)
+                        .offset(x: width * scale.position - 7)
                 }
-                .frame(height: 8)
                 .frame(maxHeight: .infinity)
             }
-            .frame(height: 16)
-            .accessibilityHidden(true)
+            .frame(height: 20)
+            GeometryReader { proxy in
+                ForEach(scale.limits, id: \.position) { limit in
+                    Text(scale.limitText(limit, unit: unit)).font(.footnote).foregroundStyle(.secondary).fixedSize()
+                        .position(x: proxy.size.width * limit.position, y: proxy.size.height / 2)
+                }
+            }
+            .frame(height: labelHeight)
+        }
+    }
+
+    private func sections(_ width: CGFloat) -> some View {
+        ForEach(scale.sections, id: \.start) { section in
+            let left = section.start == 0 ? 0.0 : 2.0
+            let right = section.end == 1 ? 0.0 : 2.0
+            Capsule()
+                .fill(section.zone.barColor.opacity(section.zone == scale.zone ? 1 : scheme == .dark ? 0.35 : 0.25))
+                .frame(width: max(0, width * (section.end - section.start) - left - right), height: 12)
+                .offset(x: width * section.start + left)
+        }
+    }
+
+    private func blend(_ width: CGFloat) -> some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)).frame(width: width, height: 12)
+            ForEach(scale.limits, id: \.position) { limit in
+                Capsule().fill(.primary).frame(width: 2, height: 20).offset(x: width * limit.position - 1)
+            }
+        }
+    }
+
+    /// Full color in the middle of each section, with a soft change across its edges.
+    private var stops: [Gradient.Stop] {
+        scale.sections.flatMap { section in
+            [Gradient.Stop(color: section.zone.barColor, location: section.start == 0 ? 0 : section.start + 0.055),
+             Gradient.Stop(color: section.zone.barColor, location: section.end == 1 ? 1 : section.end - 0.055)]
         }
     }
 }
