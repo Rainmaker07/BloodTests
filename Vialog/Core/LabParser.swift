@@ -225,7 +225,13 @@ enum LabParser {
     /// Drops "H", "L", "+" and "-" flags so they do not run into the unit.
     private static func withoutFlags(_ text: String) -> String {
         let flags: Set<String> = ["h", "l", "n", "+", "-", "++", "--", "+++", "*", "**", "!", "↑", "↓", "high", "low", "normal", "hoch", "niedrig"]
-        return text.split(separator: " ").map(String.init).filter { !flags.contains($0) }.joined(separator: " ")
+        var kept: [String] = []
+        for word in text.split(separator: " ").map(String.init) {
+            // After a slash it is part of the unit: "10^9 / L", "mm / h".
+            if flags.contains(word) && kept.last?.hasSuffix("/") != true { continue }
+            kept.append(word)
+        }
+        return kept.joined(separator: " ")
     }
 
     private static func findUnit(for marker: Marker, in text: String) -> UnitOption? {

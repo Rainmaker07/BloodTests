@@ -162,6 +162,7 @@ final class LabParserTests: XCTestCase {
             ("Kreatinin 81 umol/l", .germany, "creatinine", "µmol/L"), ("Serum Creatinine 81 micromol/L", .uk, "creatinine", "µmol/L"),
             ("GFR (CKD-EPI 2021) 99 ml/min/1,73m²", .germany, "egfr", "mL/min"), ("HbA1c 36 mmol/mol Hb", .germany, "hba1c", "mmol/mol"),
             ("D-Dimer 0,3 mg/l FEU", .germany, "ddimer", "mg/L"), ("WBC 7500 cells / cu mm", .india, "wbc", "/µL"),
+            ("BSG 8 mm / h", .germany, "esr", "mm/h"), ("GOT 60 H U / l", .germany, "ast", "U/L"),
             ("BSG 8 mm/1h", .germany, "esr", "mm/h"), ("ESR 8 mm/1st hr", .india, "esr", "mm/h"), ("PTT 30 sek.", .germany, "aptt", "s")
         ]
         for test in cases {
