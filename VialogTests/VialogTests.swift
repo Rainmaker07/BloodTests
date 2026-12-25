@@ -144,6 +144,61 @@ final class LabParserTests: XCTestCase {
         XCTAssertEqual(parse("Absolute Lymphocyte Count  1000/µl  1000 - 4000", .india)?.value, 1000)
     }
 
+    func testManySpellingsOfUnits() {
+        let cases: [(row: String, country: LabCountry, marker: String, unit: String)] = [
+            ("Leukozyten 6,1 Tsd./µl", .germany, "wbc", "1000/µL"), ("Leukozyten 6,1 10^3/µl", .germany, "wbc", "1000/µL"),
+            ("Leukozyten 6,1 x10E3/µl", .germany, "wbc", "1000/µL"), ("Leukozyten 6,1 10*3/µl", .germany, "wbc", "1000/µL"),
+            ("Leukozyten 6,1 Gpt/l", .germany, "wbc", "10⁹/L"), ("WBC 6.1 10^9/L", .uk, "wbc", "10⁹/L"),
+            ("WBC 6.1 x 10⁹ / L", .uk, "wbc", "10⁹/L"), ("Total Leucocyte Count 7500 cells/cu.mm", .india, "wbc", "/µL"),
+            ("Erythrozyten 4,9 Mio./µl", .germany, "rbc", "Mill/µL"), ("Erythrozyten 4,9 Tpt/l", .germany, "rbc", "10¹²/L"),
+            ("RBC Count 4.9 million/cmm", .india, "rbc", "Mill/µL"), ("RBC 4.9 10^12/L", .uk, "rbc", "10¹²/L"),
+            ("Platelet Count 2.36 lacs/cu.mm", .india, "platelets", "lakh/µL"), ("Hemoglobin 14.8 gm/dl", .india, "hemoglobin", "g/dL"),
+            ("Hemoglobin 14.8 g%", .india, "hemoglobin", "g/dL"), ("Hämatokrit 0,44 l/l", .germany, "hematocrit", "L/L"),
+            ("Hämatokrit 44 Vol%", .germany, "hematocrit", "%"), ("MCH 1,8 fmol", .germany, "mch", "fmol"),
+            ("Glucose 92 mg/100ml", .germany, "glucose", "mg/dL"), ("TSH 2.1 µIU/mL", .india, "tsh", "mIU/L"),
+            ("TSH 2,1 µE/ml", .germany, "tsh", "mIU/L"), ("Insulin 8 mE/l", .germany, "insulin", "mIU/L"),
+            ("GOT 24 E/l", .germany, "ast", "U/L"), ("SGPT 28 IU/L", .india, "alt", "U/L"),
+            ("Ferritin 60 mcg/l", .uk, "ferritin", "µg/L"), ("Vitamin D 32 µg/l", .germany, "vitamin_d", "ng/mL"),
+            ("Kreatinin 81 umol/l", .germany, "creatinine", "µmol/L"), ("Serum Creatinine 81 micromol/L", .uk, "creatinine", "µmol/L"),
+            ("GFR (CKD-EPI 2021) 99 ml/min/1,73m²", .germany, "egfr", "mL/min"), ("HbA1c 36 mmol/mol Hb", .germany, "hba1c", "mmol/mol"),
+            ("BSG 8 mm/1h", .germany, "esr", "mm/h"), ("ESR 8 mm/1st hr", .india, "esr", "mm/h"), ("PTT 30 sek.", .germany, "aptt", "s")
+        ]
+        for test in cases {
+            let result = parse(test.row, test.country)
+            XCTAssertEqual(result?.markerID, test.marker, test.row)
+            XCTAssertEqual(result?.unit, test.unit, test.row)
+            XCTAssertNil(result?.warning, test.row)
+        }
+    }
+
+    func testOtherMetricUnitsAreConvertedAndFlagged() throws {
+        let result = try XCTUnwrap(parse("LDL-Cholesterin 1,2 g/l < 1,3", .germany))
+        XCTAssertEqual(result.unit, "mg/dL")
+        XCTAssertEqual(result.value, 120, accuracy: 0.001)
+        XCTAssertEqual(try XCTUnwrap(result.labRange?.high), 130, accuracy: 0.001)
+        XCTAssertNotNil(result.warning)
+    }
+
+    func testUnitInTheNameOrAfterTheRange() {
+        XCTAssertEqual(parse("Leukozyten (1000/µl) 6,1", .germany), ParsedResult(markerID: "wbc", value: 6.1, unit: "1000/µL"))
+        // The upper limit must not be read as part of "1000/µl".
+        XCTAssertEqual(parse("Total Leucocyte Count 7500 4000 - 11000 /µl", .india),
+                       ParsedResult(markerID: "wbc", value: 7500, unit: "/µL", labRange: ValueRange(low: 4000, high: 11000)))
+    }
+
+    func testLookalikeNames() {
+        XCTAssertEqual(parse("CA 15-3 22 U/ml", .germany)?.markerID, "ca153")
+        XCTAssertEqual(parse("CA 15-3 22 U/ml", .germany)?.value, 22)
+        XCTAssertEqual(parse("Nicht-HDL-Cholesterin 140 mg/dl", .germany)?.markerID, "nonhdl")
+        XCTAssertEqual(parse("CK-MB 12 U/l", .germany)?.markerID, "ck_mb")
+        XCTAssertEqual(parse("Bilirubin indirekt 0,4 mg/dl", .germany)?.markerID, "bilirubin_indirect")
+        XCTAssertEqual(parse("Blood Urea Nitrogen 14 mg/dl", .india)?.markerID, "bun")
+        XCTAssertEqual(parse("Glomeruläre Filtrationsrate 95 ml/min", .germany)?.markerID, "egfr")
+        XCTAssertEqual(parse("INR 1,0", .germany), ParsedResult(markerID: "inr", value: 1, unit: "ratio"))
+        XCTAssertNil(parse("BUN/Creatinine Ratio 15", .india))
+        XCTAssertNil(parse("Leukozyten im Urin 5 /µl", .germany))
+    }
+
     func testMisreadUnitsAreRepaired() {
         XCTAssertEqual(parse("Thrombozyten  236  1000/yl", .germany)?.unit, "1000/µL")
         XCTAssertEqual(parse("Erythrozyten  4,9  Mill/pl", .germany)?.unit, "Mill/µL")

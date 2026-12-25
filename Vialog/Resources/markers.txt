@@ -4,9 +4,9 @@ hemoglobin|Hemoglobin|blood|g/dL;g/L*0.1;mmol/L*1.6114|m:13.5-17.5;f:12-16|g/L|h
 hematocrit|Hematocrit|blood|%;L/L*100|m:40-53;f:35-46|L/L|haematocrit;hämatokrit;hkt;hct;pcv;packed cell volume|The share of your blood made up of red cells.
 rbc|Red cells|blood|Mill/µL;10¹²/L|m:4.4-5.9;f:3.8-5.2|10¹²/L|erythrozyten;erythrocytes;rbc;rbc count;red blood cells;red blood cell count;red cell count;total rbc count;erys;ery;erythrocyten|How many red cells you have.
 mcv|MCV|blood|fL|80-100||mean cell volume;mean corpuscular volume|Average red cell size. Low can suggest iron deficiency, high B12 or folate deficiency.
-mch|MCH|blood|pg|27-33||hbe;mean cell haemoglobin;mean corpuscular hemoglobin|Average amount of hemoglobin per red cell.
-mchc|MCHC|blood|g/dL;g/L*0.1|32-36|g/L||Concentration of hemoglobin inside red cells.
-rdw|RDW|blood|%|11.5-14.5||rdw cv;evb;red cell distribution width|How much red cells vary in size.
+mch|MCH|blood|pg;fmol*16.114|27-33||hbe;mean cell haemoglobin;mean corpuscular hemoglobin|Average amount of hemoglobin per red cell.
+mchc|MCHC|blood|g/dL;g/L*0.1;mmol/L*1.6114|32-36|g/L||Concentration of hemoglobin inside red cells.
+rdw|RDW|blood|%|11.5-14.5||rdw cv;evb;red cell distribution width;erythrozytenverteilungsbreite;ery verteilungsbreite;rdw c|How much red cells vary in size.
 wbc|White cells|blood|1000/µL;10⁹/L;/µL*0.001|4-11|10⁹/L|leukozyten;leukocytes;leucocytes;wbc;wbc count;white blood cells;white blood cell count;white cell count;total leucocyte count;total leukocyte count;tlc;leukos;leuko|Immune cells. Often raised by infection or inflammation.
 neutrophils|Neutrophils|blood|1000/µL;10⁹/L;/µL*0.001|1.8-7.5|10⁹/L|neutrophile;neutrophile granulozyten;neutrophil count;absolute neutrophil count|White cells that fight bacteria.
 neutrophils_pct|Neutrophils (share)|blood|%|40-75||neutrophils;neutrophile;neutrophile granulozyten;segmentkernige|Neutrophils as a share of white cells.
@@ -19,68 +19,69 @@ eosinophils_pct|Eosinophils (share)|blood|%|-6||eosinophils;eosinophile|Eosinoph
 basophils|Basophils|blood|1000/µL;10⁹/L;/µL*0.001|-0.1|10⁹/L|basophile;basophil count;absolute basophil count|The rarest white cells, involved in allergy.
 basophils_pct|Basophils (share)|blood|%|-2||basophils;basophile|Basophils as a share of white cells.
 platelets|Platelets|blood|1000/µL;10⁹/L;/µL*0.001;lakh/µL*100|150-400|10⁹/L|thrombozyten;thrombocytes;plt;platelet count;thrombos;thrombo;thrombocyten|Cells that help blood clot.
-mpv|MPV|blood|fL|7.2-11.7||mean platelet volume;mittleres thrombozytenvolumen|Average platelet size.
+mpv|MPV|blood|fL|7.2-11.7||mean platelet volume;mittleres thrombozytenvolumen;mtv|Average platelet size.
 reticulocytes|Reticulocytes|blood|%|0.5-2.5||retikulozyten;reticulocyte count|Young red cells, showing how fast new ones are made.
-iron|Iron|blood|µg/dL;µmol/L*5.587|m:65-175;f:50-170|µmol/L|eisen;serum iron;fe|Iron in transit in your blood. Varies a lot through the day.
-ferritin|Ferritin|blood|µg/L;ng/mL|m:30-400;f18-49:15-200;f50-150:15-300||serum ferritin|Reflects stored iron. Inflammation can raise it, so it is often read with CRP.
+iron|Iron|blood|µg/dL;µmol/L*5.587|m:65-175;f:50-170|µmol/L|eisen;serum iron;fe;eisen i.s.;fe++|Iron in transit in your blood. Varies a lot through the day.
+ferritin|Ferritin|blood|µg/L;ng/mL|m:30-400;f18-49:15-200;f50-150:15-300||serum ferritin;ferritin i.s.|Reflects stored iron. Inflammation can raise it, so it is often read with CRP.
 transferrin|Transferrin|blood|mg/dL;g/L*100|200-360|g/L||The protein that carries iron.
 tsat|Transferrin saturation|blood|%|20-50||transferrinsättigung;iron saturation|How much of your transferrin is carrying iron.
 tibc|Iron-binding capacity|blood|µg/dL;µmol/L*5.587|250-450|µmol/L|tibc;total iron binding capacity;eisenbindungskapazität|How much iron your blood could carry.
 cholesterol|Total cholesterol|heart|mg/dL;mmol/L*38.67|-200|mmol/L|cholesterin;gesamtcholesterin;cholesterin gesamt;cholesterol;cholesterol total;serum cholesterol;ges. cholesterin;ges.cholesterin|All cholesterol together. LDL and HDL say more.
 ldl|LDL cholesterol|heart|mg/dL;mmol/L*38.67|-130|mmol/L|ldl;ldl cholesterin;ldl chol.;ldl chol;ldl direct|Your personal target depends on overall heart risk and may be much lower.
 hdl|HDL cholesterol|heart|mg/dL;mmol/L*38.67|m:40-;f:50-|mmol/L|hdl;hdl cholesterin;hdl chol.;hdl chol|Low values are linked to higher heart risk.
-nonhdl|Non-HDL cholesterol|heart|mg/dL;mmol/L*38.67|-160|mmol/L|non hdl;non hdl cholesterin;non hdl chol.|Total cholesterol minus HDL. Vialog calculates it when both are present.
-triglycerides|Triglycerides|heart|mg/dL;mmol/L*88.57|-150|mmol/L|triglyceride;triglyzeride;neutralfette|Blood fats that rise after eating.
-apob|Apolipoprotein B|heart|mg/dL;g/L*100|-100|g/L|apo b;apob;apolipoprotein b 100|Counts the particles that carry cholesterol into artery walls.
+nonhdl|Non-HDL cholesterol|heart|mg/dL;mmol/L*38.67|-160|mmol/L|non hdl;non hdl cholesterin;non hdl chol.;nicht hdl;nicht hdl cholesterin;nicht hdl chol.;non hdl cholesterol|Total cholesterol minus HDL. Vialog calculates it when both are present.
+triglycerides|Triglycerides|heart|mg/dL;mmol/L*88.57|-150|mmol/L|triglyceride;triglyzeride;neutralfette;triglyceride gesamt;tg;serum triglycerides|Blood fats that rise after eating.
+apob|Apolipoprotein B|heart|mg/dL;g/L*100|-100|g/L|apo b;apob;apolipoprotein b 100;apo b 100;apo b100;apolipoprotein b100|Counts the particles that carry cholesterol into artery walls.
 lpa|Lipoprotein(a)|heart|nmol/L|-75||lp(a);lipoprotein (a);lipoprotein a;lp (a)|Mostly inherited. Results in nmol/L and mg/dL cannot be converted exactly.
 lpa_mass|Lipoprotein(a) by weight|heart|mg/dL|-30||lp(a);lipoprotein(a);lipoprotein (a);lipoprotein a;lp (a)|Mostly inherited. Results in nmol/L and mg/dL cannot be converted exactly.
 homocysteine|Homocysteine|heart|µmol/L|-15||homocystein;homozystein|Can rise when B12, folate or B6 is low.
 ck|Creatine kinase|heart|U/L|m:39-308;f:26-192||ck;cpk;ck gesamt;kreatinkinase;creatinkinase;ck nac|Released by muscle. Hard exercise can raise it for days.
-ntprobnp|NT-proBNP|heart|pg/mL;ng/L|18-74:-125;75-150:-450|ng/L|nt pro bnp;nt probnp|Rises when the heart is under strain.
+ntprobnp|NT-proBNP|heart|pg/mL;ng/L|18-74:-125;75-150:-450|ng/L|nt pro bnp;nt probnp;pro bnp;probnp;nt pro bnp (n terminal)|Rises when the heart is under strain.
 troponin_t|Troponin T, high-sensitivity|heart|ng/L;pg/mL|-14||troponin t hs;hs troponin t;troponin t;hs tnt|Released by heart muscle injury. Raised values need prompt medical assessment.
-glucose|Fasting glucose|sugar|mg/dL;mmol/L*18.016|70-99|mmol/L|glucose;glukose;blutzucker;glucose nüchtern;glukose nüchtern;glucose fasting;fasting blood sugar;fasting plasma glucose;blood sugar fasting;nüchternglucose;nüchternglukose;nüchternblutzucker;bz nüchtern;glucose im serum|This range only applies if you had not eaten for at least 8 hours.
+glucose|Fasting glucose|sugar|mg/dL;mmol/L*18.016|70-99|mmol/L|glucose;glukose;blutzucker;glucose nüchtern;glukose nüchtern;glucose fasting;fasting blood sugar;fasting plasma glucose;blood sugar fasting;nüchternglucose;nüchternglukose;nüchternblutzucker;bz nüchtern;glucose im serum;fbs;blood glucose fasting;glucose (fasting)|This range only applies if you had not eaten for at least 8 hours.
 hba1c|HbA1c|sugar|%;mmol/mol*0.09148+2.152|4-5.6|mmol/mol|hba1c ifcc;hba1c ngsp;hb a1c;glycated hemoglobin;glycated haemoglobin;glycosylated hemoglobin;glycosylated haemoglobin|Average blood sugar over roughly three months.
 insulin|Fasting insulin|sugar|mIU/L;pmol/L*0.16667|2.6-24.9|pmol/L|insulin;insulin nüchtern;insulin fasting|Best read together with fasting glucose.
 cpeptide|C-peptide|sugar|ng/mL;nmol/L*3.02|1.1-4.4|nmol/L|c peptid;c peptide|Shows how much insulin your body makes.
 homa|HOMA-IR|sugar|index|-2.5||homa index;homa ir|An estimate of insulin resistance. Vialog calculates it from fasting glucose and insulin.
 alt|ALT|liver|U/L;µkat/L*60|m:-50;f:-35||gpt;alat;sgpt;alt (gpt);gpt (alat);gpt (alt);sgpt (alt);alt (sgpt);alanine transaminase;alanine aminotransferase|A liver enzyme.
 ast|AST|liver|U/L;µkat/L*60|m:-50;f:-35||got;asat;sgot;ast (got);got (asat);got (ast);sgot (ast);ast (sgot);aspartate transaminase;aspartate aminotransferase|An enzyme found in liver and muscle.
-ggt|GGT|liver|U/L;µkat/L*60|m:-60;f:-40||gamma gt;γ gt;g gt;ggtp;gamma glutamyl transferase;gamma glutamyltransferase;y gt|Sensitive to bile duct problems, alcohol and some medicines.
+ggt|GGT|liver|U/L;µkat/L*60|m:-60;f:-40||gamma gt;γ gt;g gt;ggtp;gamma glutamyl transferase;gamma glutamyltransferase;y gt;ggt (gamma gt);y glutamyltransferase|Sensitive to bile duct problems, alcohol and some medicines.
 alp|Alkaline phosphatase|liver|U/L;µkat/L*60|m:40-130;f:35-105||ap;alp;alkalische phosphatase;serum alkaline phosphatase;alk. phosphatase;alk.phosphatase;alk. phosph.|From liver and bone.
 bilirubin|Bilirubin, total|liver|mg/dL;µmol/L*0.05848|-1.2|µmol/L|bilirubin;bilirubin gesamt;gesamtbilirubin;total bilirubin;bilirubin total|A breakdown product of red cells.
 bilirubin_direct|Bilirubin, direct|liver|mg/dL;µmol/L*0.05848|-0.3|µmol/L|bilirubin direkt;direktes bilirubin;direct bilirubin;bilirubin direct;conjugated bilirubin|The part already processed by the liver.
 albumin|Albumin|liver|g/dL;g/L*0.1|3.5-5.2|g/L|serum albumin|The main blood protein, made in the liver.
 protein|Total protein|liver|g/dL;g/L*0.1|6.4-8.3|g/L|gesamteiweiß;gesamteiweiss;gesamtprotein;eiweiß gesamt;protein total;serum protein|All proteins in blood serum.
 globulin|Globulin|liver|g/dL;g/L*0.1|2-3.5|g/L|globulins;serum globulin|Proteins that include antibodies.
-ldh|LDH|liver|U/L;µkat/L*60|-250||lactate dehydrogenase;laktatdehydrogenase|An enzyme in most tissues.
+ldh|LDH|liver|U/L;µkat/L*60|-250||lactate dehydrogenase;laktatdehydrogenase;ldh gesamt;ld|An enzyme in most tissues.
 amylase|Amylase|liver|U/L|28-100||alpha amylase;serum amylase|A digestive enzyme from pancreas and salivary glands.
 lipase|Lipase|liver|U/L|13-60||serum lipase|A digestive enzyme from the pancreas.
 creatinine|Creatinine|kidneys|mg/dL;µmol/L*0.01131|m:0.7-1.2;f:0.5-0.9|µmol/L|kreatinin;creatinin;krea;serum creatinine;kreatinin im serum|A waste product cleared by the kidneys. More muscle means higher values.
 egfr|eGFR|kidneys|mL/min|60-||gfr;gfr (ckd epi);egfr (ckd epi);egfr ckd epi;gfr ckd epi;glomeruläre filtrationsrate|Estimated kidney filtering rate. Many labs flag anything below 90.
-urea|Urea|kidneys|mg/dL;mmol/L*6.006;BUN mg/dL*2.14|17-48|mmol/L|harnstoff;blood urea;serum urea;bun;blood urea nitrogen|A waste product of protein. India and the US may report it as urea nitrogen (BUN).
-uric_acid|Uric acid|kidneys|mg/dL;µmol/L*0.01681|m:3.4-7;f:2.4-5.7|µmol/L|harnsäure;urate;serum uric acid|High values can lead to gout.
+urea|Urea|kidneys|mg/dL;mmol/L*6.006;BUN mg/dL*2.14|17-48|mmol/L|harnstoff;blood urea;serum urea|A waste product of protein. Urea nitrogen (BUN) is a different value with its own marker.
+bun|Urea nitrogen (BUN)|kidneys|mg/dL;mmol/L*2.801|7-20|mmol/L|bun;blood urea nitrogen;urea nitrogen;harnstoff n;harnstoff stickstoff|The nitrogen part of urea, often used in India and the US. About half the urea value in mg/dL.
+uric_acid|Uric acid|kidneys|mg/dL;µmol/L*0.01681|m:3.4-7;f:2.4-5.7|µmol/L|harnsäure;urate;serum uric acid;harnsaeure|High values can lead to gout.
 cystatin_c|Cystatin C|kidneys|mg/L|0.6-1||cystatin|A kidney marker that depends less on muscle.
-tsh|TSH|thyroid|mIU/L|0.4-4||tsh basal;tsh basal (3. gen.);thyroid stimulating hormone;thyrotropin|The signal that tells your thyroid to work. Pregnancy uses different limits.
-ft4|Free T4|thyroid|ng/dL;pmol/L*0.0777|0.9-1.7|pmol/L|ft4;freies t4;freies thyroxin;t4 free;t4 frei;free thyroxine|The main thyroid hormone in its active form.
+tsh|TSH|thyroid|mIU/L|0.4-4||tsh basal;tsh basal (3. gen.);thyroid stimulating hormone;thyrotropin;tsh ultrasensitive;tsh sensitiv;tsh 3rd generation|The signal that tells your thyroid to work. Pregnancy uses different limits.
+ft4|Free T4|thyroid|ng/dL;pmol/L*0.0777;ng/L*0.1|0.9-1.7|pmol/L|ft4;freies t4;freies thyroxin;t4 free;t4 frei;free thyroxine|The main thyroid hormone in its active form.
 ft3|Free T3|thyroid|pg/mL;pmol/L*0.651|2-4.4|pmol/L|ft3;freies t3;t3 free;t3 frei;freies trijodthyronin;free triiodothyronine|The most active thyroid hormone.
 t4|Total T4|thyroid|µg/dL;nmol/L*0.0777|4.5-12|nmol/L|t4;t4 total;total thyroxine;thyroxine|T4 including the part bound to proteins.
 t3|Total T3|thyroid|ng/dL;ng/mL*100;nmol/L*65.1|80-200|nmol/L|t3;t3 total;total triiodothyronine;triiodothyronine|T3 including the part bound to proteins.
 tpo|TPO antibodies|thyroid|IU/mL|-34||tpo ak;anti tpo;mak;tpo antikörper;tpo antibody|Raised in autoimmune thyroid disease. Limits depend on the test used.
 tgab|Thyroglobulin antibodies|thyroid|IU/mL|-115||tg ak;tak;anti tg;thyreoglobulin ak;anti thyroglobulin|Raised in autoimmune thyroid disease. Limits depend on the test used.
 trab|TSH receptor antibodies|thyroid|IU/L|-1.75||trak;trab;tsh rezeptor ak|Linked to Graves' disease.
-vitamin_d|Vitamin D (25-OH)|vitamins|ng/mL;nmol/L*0.4006|30-100|nmol/L|vitamin d;vitamin d3;vitamin d total;25 oh vitamin d;25 oh vitamin d3;25 (oh) vitamin d;25 hydroxy vitamin d;25 hydroxyvitamin d;25 oh d3;vitamin d 25 oh;vitamin d3 25 oh;vitamin d 25 hydroxy|Many guidelines accept 20 ng/mL (50 nmol/L) as enough; others aim for 30.
-b12|Vitamin B12|vitamins|pg/mL;ng/L;pmol/L*1.355|200-900|ng/L|b12;vitamin b 12;cobalamin;cyanocobalamin|Values between 200 and 300 can still hide a deficiency.
+vitamin_d|Vitamin D (25-OH)|vitamins|ng/mL;nmol/L*0.4006|30-100|nmol/L|vitamin d;vitamin d3;vitamin d total;25 oh vitamin d;25 oh vitamin d3;25 (oh) vitamin d;25 hydroxy vitamin d;25 hydroxyvitamin d;25 oh d3;vitamin d 25 oh;vitamin d3 25 oh;vitamin d 25 hydroxy;vitamin d (25 oh);25 oh vit. d;vit. d;vit d;25 hydroxycholecalciferol;calcidiol|Many guidelines accept 20 ng/mL (50 nmol/L) as enough; others aim for 30.
+b12|Vitamin B12|vitamins|pg/mL;ng/L;pmol/L*1.355|200-900|ng/L|b12;vitamin b 12;cobalamin;cyanocobalamin;vit. b12;vit b12|Values between 200 and 300 can still hide a deficiency.
 holotc|Active B12 (holo-TC)|vitamins|pmol/L|50-||holotranscobalamin;holo tc;holo transcobalamin;active b12|The part of B12 your cells can use.
 folate|Folate|vitamins|ng/mL;µg/L;nmol/L*0.4413|4-|µg/L|folsäure;folic acid;serum folate;vitamin b9|Needed for cell growth, and especially before and during pregnancy.
 zinc|Zinc|vitamins|µg/dL;µmol/L*6.54|70-120|µmol/L|zink;serum zinc|Drops with inflammation and after meals.
 copper|Copper|vitamins|µg/dL;µmol/L*6.355|70-150|µmol/L|kupfer;serum copper|Estrogen and pregnancy raise it.
 selenium|Selenium|vitamins|µg/L;µmol/L*78.96|70-150|µmol/L|selen;serum selenium|A trace element important for the thyroid.
-sodium|Sodium|salts|mmol/L;mEq/L|135-145||natrium;na;serum sodium|Regulates fluid balance.
-potassium|Potassium|salts|mmol/L;mEq/L|3.5-5.1||kalium;k;serum potassium|Important for heart rhythm. Slow handling of a sample can falsely raise it.
-chloride|Chloride|salts|mmol/L;mEq/L|98-107||chlorid;cl;serum chloride|Usually moves together with sodium.
-calcium|Calcium|salts|mmol/L;mg/dL*0.2495|2.15-2.55||kalzium;ca;serum calcium;calcium total;calcium gesamt|Depends partly on albumin.
+sodium|Sodium|salts|mmol/L;mEq/L|135-145||natrium;na;serum sodium;natrium i.s.;na+|Regulates fluid balance.
+potassium|Potassium|salts|mmol/L;mEq/L|3.5-5.1||kalium;k;serum potassium;k+|Important for heart rhythm. Slow handling of a sample can falsely raise it.
+chloride|Chloride|salts|mmol/L;mEq/L|98-107||chlorid;cl;serum chloride;cl;chloride serum|Usually moves together with sodium.
+calcium|Calcium|salts|mmol/L;mg/dL*0.2495;mEq/L*0.5|2.15-2.55||kalzium;ca;serum calcium;calcium total;calcium gesamt;ca++;ca2+|Depends partly on albumin.
 calcium_ionized|Ionized calcium|salts|mmol/L;mg/dL*0.2495|1.15-1.3||calcium ionisiert;ionisiertes calcium;ionised calcium;calcium ionized|The active part of calcium.
-magnesium|Magnesium|salts|mmol/L;mg/dL*0.4114|0.7-1.05||serum magnesium|Needed by muscles and nerves.
+magnesium|Magnesium|salts|mmol/L;mg/dL*0.4114;mEq/L*0.5|0.7-1.05||serum magnesium|Needed by muscles and nerves.
 phosphate|Phosphate|salts|mmol/L;mg/dL*0.3229|0.81-1.45||phosphat;phosphat anorganisch;phosphor;phosphorus;inorganic phosphorus|Works with calcium in bones.
 bicarbonate|Bicarbonate|salts|mmol/L;mEq/L|22-29||bikarbonat;standardbikarbonat;total co2|Part of your acid balance.
 osmolality|Osmolality|salts|mosmol/kg|275-297||osmolalität;serum osmolality|How concentrated your blood is.
@@ -92,14 +93,14 @@ lh|LH|hormones|IU/L;mIU/mL|m:1.7-8.6||luteinisierendes hormon;luteinizing hormon
 fsh|FSH|hormones|IU/L;mIU/mL|m:1.5-12.4||follikelstimulierendes hormon;follicle stimulating hormone|In women this depends on cycle day, so enter your lab's range.
 prolactin|Prolactin|hormones|ng/mL;mIU/L*0.0472|m:4-15.2;f:4.8-23.3|mIU/L|prolaktin|Stress can raise it. Pregnancy and breastfeeding do so normally.
 amh|AMH|hormones|ng/mL;pmol/L*0.14||pmol/L|anti müller hormon;anti mullerian hormone|Falls with age, so enter your lab's range.
-cortisol|Cortisol, morning|hormones|µg/dL;nmol/L*0.03625|5-25|nmol/L|cortisol;kortisol;cortisol basal;serum cortisol;cortisol morning|This range only applies to a sample taken around 8 to 9 am.
+cortisol|Cortisol, morning|hormones|µg/dL;nmol/L*0.03625;ng/mL*0.1|5-25|nmol/L|cortisol;kortisol;cortisol basal;serum cortisol;cortisol morning|This range only applies to a sample taken around 8 to 9 am.
 dheas|DHEA-S|hormones|µg/dL;µmol/L*36.85||µmol/L|dhea s;dheas;dheas sulfat;dhea sulfat;dhea sulphate|Falls strongly with age, so enter your lab's range.
 pth|Parathyroid hormone|hormones|pg/mL;ng/L;pmol/L*9.43|15-65|pmol/L|parathormon;pth intakt;intact pth;pth intact;pth|Controls calcium and vitamin D.
 igf1|IGF-1|hormones|ng/mL;nmol/L*7.65||nmol/L|igf 1;igf i;somatomedin c|Falls with age, so enter your lab's range.
 hcg|hCG|hormones|IU/L;mIU/mL|-5||beta hcg;ß hcg;β hcg|This limit applies outside pregnancy.
-crp|CRP|immune|mg/L;mg/dL*10|-5||c reaktives protein;c reactive protein|Rises quickly with infection and inflammation.
+crp|CRP|immune|mg/L;mg/dL*10|-5||c reaktives protein;c reactive protein;crp quantitativ;c reaktives protein (crp)|Rises quickly with infection and inflammation.
 hscrp|CRP, high-sensitivity|immune|mg/L;mg/dL*10|-3||hs crp;hscrp;crp hs;crp ultrasensitiv;high sensitivity crp|Used to estimate heart risk when you are otherwise well.
-esr|ESR|immune|mm/h|m18-49:-15;m50-150:-20;f18-49:-20;f50-150:-30||bsg;bks;blutsenkung;erythrocyte sedimentation rate|A slow, general sign of inflammation.
+esr|ESR|immune|mm/h|m18-49:-15;m50-150:-20;f18-49:-20;f50-150:-30||bsg;bks;blutsenkung;erythrocyte sedimentation rate;blutsenkungsgeschwindigkeit;bsg 1h;bsg 1. stunde|A slow, general sign of inflammation.
 il6|Interleukin-6|immune|pg/mL;ng/L|-7||il 6;interleukin 6|An early signal of inflammation.
 igg|IgG|immune|mg/dL;g/L*100|700-1600|g/L|immunglobulin g;immunoglobulin g|The most common antibody in blood.
 iga|IgA|immune|mg/dL;g/L*100|70-400|g/L|immunglobulin a;immunoglobulin a|Antibody that protects airways and gut.
@@ -109,7 +110,7 @@ rf|Rheumatoid factor|immune|IU/mL|-14||rheumafaktor;rheumafaktoren;ra factor|Can
 ccp|Anti-CCP|immune|U/mL|-17||ccp ak;anti ccp;ccp antikörper|More specific for rheumatoid arthritis. Limits depend on the test used.
 inr|INR|clotting|ratio|0.9-1.2||pt inr;tpz inr|This range applies without blood thinners.
 quick|Quick value|clotting|%|70-130||quick;quick wert;tpz;thromboplastinzeit;prothrombinzeit|Clotting measure used in Germany. INR is easier to compare.
-aptt|aPTT|clotting|s|25-37||ptt;partielle thromboplastinzeit;activated partial thromboplastin time|Clotting time. Limits depend on the lab.
+aptt|aPTT|clotting|s|25-37||ptt;partielle thromboplastinzeit;activated partial thromboplastin time;aptt|Clotting time. Limits depend on the lab.
 fibrinogen|Fibrinogen|clotting|mg/dL;g/L*100|200-400|g/L||A clotting protein that also rises with inflammation.
 ddimer|D-dimer|clotting|mg/L;µg/mL;ng/mL*0.001|-0.5||d dimere;d dimer;d dimer (feu)|This limit is for results in FEU. Raised values are common and need context.
 antithrombin|Antithrombin|clotting|%|80-120||antithrombin iii;at iii|A natural brake on clotting.
@@ -118,3 +119,39 @@ cea|CEA|screening|µg/L;ng/mL|-5||carcinoembryonales antigen;carcinoembryonic an
 ca125|CA 125|screening|U/mL;kU/L|-35||ca125;ca 125|Used for follow-up. Many harmless causes raise it.
 ca199|CA 19-9|screening|U/mL;kU/L|-37||ca 19 9;ca19 9|Used for follow-up. Many harmless causes raise it.
 afp|AFP|screening|ng/mL;µg/L|-7||alpha fetoprotein;alpha 1 fetoprotein|This limit applies outside pregnancy.
+rdw_sd|RDW-SD|blood|fL|37-54||rdw sd|How much red cells vary in size, measured in volume.
+bands_pct|Band neutrophils (share)|blood|%|-5||stabkernige;stabkernige granulozyten;band neutrophils;band cells|Young neutrophils, which can rise with infection.
+immature_pct|Immature granulocytes (share)|blood|%|-1||unreife granulozyten;immature granulocytes;ig %|Very young white cells.
+pdw|PDW|blood|fL|9-17||platelet distribution width|How much platelets vary in size. Limits depend on the analyser.
+plateletcrit|Plateletcrit|blood|%|0.17-0.35||pct;thrombokrit|The share of blood made up of platelets.
+uibc|Unbound iron-binding capacity|blood|µg/dL;µmol/L*5.587|110-370|µmol/L|uibc;freie eisenbindungskapazität|Spare capacity for carrying iron.
+haptoglobin|Haptoglobin|blood|mg/dL;g/L*100|30-200|g/L||Falls when red cells break down early.
+vldl|VLDL cholesterol|heart|mg/dL;mmol/L*38.67|-30|mmol/L|vldl;vldl cholesterin;vldl chol|Usually estimated from triglycerides.
+apoa1|Apolipoprotein A1|heart|mg/dL;g/L*100|m:104-202;f:108-225|g/L|apo a1;apo a 1;apo a i;apolipoprotein a 1;apolipoprotein a i|The main protein of HDL.
+ck_mb|CK-MB|heart|U/L|-25||ck mb;cpk mb;creatine kinase mb|The part of creatine kinase found mostly in heart muscle.
+troponin_i|Troponin I|heart|ng/L;pg/mL|||troponin i hs;hs troponin i;troponin i|Limits depend on the test used, so enter your lab's range. Raised values need prompt medical assessment.
+bnp|BNP|heart|pg/mL;ng/L|-100|ng/L|brain natriuretic peptide|Rises when the heart is under strain.
+glucose_random|Glucose, not fasting|sugar|mg/dL;mmol/L*18.016|-140|mmol/L|glucose postprandial;postprandial glucose;post prandial blood sugar;postprandial blood sugar;blood sugar post prandial;blood sugar pp;glucose pp;ppbs;random blood sugar;blood sugar random;glucose random;random glucose;rbs;gelegenheitsblutzucker|Depends on when and what you ate.
+fructosamine|Fructosamine|sugar|µmol/L|205-285||fruktosamin;fructosamin|Average blood sugar over two to three weeks.
+bilirubin_indirect|Bilirubin, indirect|liver|mg/dL;µmol/L*0.05848|-1|µmol/L|bilirubin indirekt;indirektes bilirubin;indirect bilirubin;bilirubin indirect;unconjugated bilirubin|The part not yet processed by the liver.
+cholinesterase|Cholinesterase|liver|U/L;kU/L*1000|4300-12900||che;pseudocholinesterase|An enzyme that shows how well the liver makes proteins.
+gldh|GLDH|liver|U/L|m:-7;f:-5||glutamatdehydrogenase|A liver enzyme.
+pancreatic_amylase|Pancreatic amylase|liver|U/L|13-53||pankreasamylase;pankreas amylase;amylase pankreas;p amylase|The part of amylase made by the pancreas.
+ammonia|Ammonia|liver|µmol/L;µg/dL*0.587|10-50||ammoniak|Needs careful sample handling.
+thyroglobulin|Thyroglobulin|thyroid|µg/L;ng/mL|||thyreoglobulin;tg hs|Used in follow-up of thyroid disease. Enter your lab's range.
+vitamin_a|Vitamin A|vitamins|mg/L;µmol/L*0.2865|0.3-0.7|µmol/L|retinol|Important for eyes and skin.
+vitamin_e|Vitamin E|vitamins|mg/L;µmol/L*0.4307|5-18|µmol/L|tocopherol;alpha tocopherol|An antioxidant carried with blood fats.
+vitamin_b6|Vitamin B6|vitamins|µg/L;nmol/L*0.2472|5-30|nmol/L|vitamin b 6;vit. b6;vit b6;pyridoxalphosphat;pyridoxal 5 phosphate|Very high intake can harm nerves.
+vitamin_b1|Vitamin B1|vitamins|µg/L|||vitamin b 1;vit. b1;vit b1;thiamin;thiamine|Limits depend on the test used, so enter your lab's range.
+lactate|Lactate|salts|mmol/L;mg/dL*0.111|0.5-2.2||laktat;lactic acid|Rises with exertion.
+testosterone_free|Testosterone, free|hormones|pg/mL;pmol/L*0.2884||pmol/L|freies testosteron;testosteron frei;free testosterone;testosterone free|Limits depend on the test and your age, so enter your lab's range.
+calcitonin|Calcitonin|hormones|pg/mL;ng/L|-10||kalzitonin|Made by the thyroid.
+procalcitonin|Procalcitonin|immune|ng/mL;µg/L|-0.5||pct;prokalzitonin|Rises with serious bacterial infection.
+aso|Antistreptolysin O|immune|IU/mL|-200||asl;aso;aso titre;antistreptolysin;antistreptolysin titer|Shows a past streptococcal infection.
+c3|Complement C3|immune|mg/dL;g/L*100|90-180|g/L|c3 komplement;komplement c3;c3c|Part of the immune system.
+c4|Complement C4|immune|mg/dL;g/L*100|10-40|g/L|c4 komplement;komplement c4|Part of the immune system.
+ceruloplasmin|Ceruloplasmin|vitamins|mg/dL;g/L*100|15-60|g/L|coeruloplasmin;caeruloplasmin|The protein that carries copper.
+pt|Prothrombin time|clotting|s|10-15||prothrombin time;pt|Clotting time. Limits depend on the lab.
+thrombin_time|Thrombin time|clotting|s|14-21||thrombinzeit;tz|Clotting time. Limits depend on the lab.
+ca153|CA 15-3|screening|U/mL;kU/L|-30||ca 15 3;ca15 3|Used for follow-up. Harmless causes can raise it.
+ca724|CA 72-4|screening|U/mL;kU/L|-7||ca 72 4;ca72 4|Used for follow-up. Harmless causes can raise it.
