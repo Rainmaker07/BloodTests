@@ -185,7 +185,7 @@ enum LabParser {
     private static let otherSpellings: [String: [String]] = [
         "10⁹/L": ["g/l", "giga/l", "gpt/l", "/nl"],
         "10¹²/L": ["t/l", "tera/l", "tpt/l", "/pl"],
-        "fL": ["um3", "cubicmicron", "cubicmicrons", "femtol"],
+        "fL": ["um3", "cubic|micron", "cubic|microns", "femtol"],
         "pg": ["pg/cell", "pg/zelle", "picogram", "picograms"],
         "mm/h": ["mm/1h", "mm/1sth", "mm", "mm1sth"],
         "mosmol/kg": ["mosm/kg", "mosmol/l", "mosm/l", "mosmol/kgh2o"],
@@ -212,7 +212,9 @@ enum LabParser {
     /// "x 10^3 / µL", "Tsd./µl" and "10*3/cumm" all become "1000/ul".
     static func canonicalUnit(_ text: String) -> String {
         // Keeps neighbouring numbers apart: "5,8 1000/ul" must not become "5,81000/ul".
-        var unit = fold(text).replacingOccurrences(of: "(?<=\\d)\\s+(?=\\d)", with: "|", options: .regularExpression)
+        // Neighbouring words too: "mmol/mol Hb" and "mg/l FEU".
+        var unit = fold(text).replacingOccurrences(of: "cu\\.?\\s+mm", with: "cumm", options: .regularExpression)
+            .replacingOccurrences(of: "(?<=\\d)\\s+(?=\\d)|(?<=[a-z])\\s+(?=[a-z])", with: "|", options: .regularExpression)
         unit = String(unit.filter { !" ^*×[]()'".contains($0) })
         for rewrite in unitRewrites {
             unit = unit.replacingOccurrences(of: rewrite.pattern, with: rewrite.replacement, options: .regularExpression)
