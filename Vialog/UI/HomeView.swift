@@ -1,0 +1,151 @@
+import SwiftUI
+
+struct HomeView: View {
+    @Environment(Store.self) private var store
+    @State private var showsSettings = false
+
+    var body: some View {
+        ScrollView {
+            if let profile = store.profile {
+                let latest = store.latest(for: profile)
+                VStack(alignment: .leading, spacing: 16) {
+                    if store.data.profiles.count > 1 { ProfileSwitcher() }
+                    if latest.isEmpty {
+                        EmptyNote(title: "No results yet", symbol: "drop", text: "Tap the plus button to type in a blood test or scan a report.")
+                    } else {
+                        summary(latest, profile: profile)
+                        attention(latest)
+                        systems(latest)
+                    }
+                    reminders(profile)
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(AppBackground())
+        .navigationTitle(store.profile?.name ?? "Vialog")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Settings", systemImage: "gearshape") { showsSettings = true }
+            }
+        }
+        .sheet(isPresented: $showsSettings) { SettingsView() }
+    }
+
+    private func summary(_ latest: [HistoryPoint], profile: Profile) -> some View {
+        let rated = latest.filter { $0.evaluation.status != .unknown }
+        let good = rated.filter { $0.evaluation.status == .normal }
+        return VStack(alignment: .leading, spacing: 4) {
+            Text("\(good.count) of \(rated.count)").font(.system(size: 56, weight: .bold)).contentTransition(.numericText())
+            Text("latest values in range").font(.headline)
+            if let date = store.tests(for: profile).first?.date {
+                Text("Last test \(date.formatted(date: .long, time: .omitted))").font(.subheadline)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func attention(_ latest: [HistoryPoint]) -> some View {
+        let outside = latest.filter { $0.evaluation.status.isOutside }
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Worth a look").font(.headline)
+            if outside.isEmpty {
+                Text("Nothing is outside its range.").foregroundStyle(.secondary)
+            }
+            ForEach(outside) { point in
+                NavigationLink { MarkerDetailView(markerID: point.marker.id) } label: { ResultRow(point: point) }
+                    .buttonStyle(.plain)
+            }
+        }
+        .card()
+    }
+
+    private func systems(_ latest: [HistoryPoint]) -> some View {
+        let groups = BodySystem.allCases.compactMap { system -> (system: BodySystem, points: [HistoryPoint])? in
+            let points = latest.filter { $0.marker.system == system }
+            return points.isEmpty ? nil : (system, points)
+        }
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
+            ForEach(groups, id: \.system) { group in
+                let rated = group.points.filter { $0.evaluation.status != .unknown }
+                let good = rated.filter { $0.evaluation.status == .normal }
+                NavigationLink { MarkersView(system: group.system) } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(group.system.label).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(rated.isEmpty ? "\(group.points.count) without a range" : "\(good.count) of \(rated.count) in range")
+                            .font(.subheadline)
+                    }
+                    .card(tint: group.system.tint, radius: 22)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func reminders(_ profile: Profile) -> some View {
+        let upcoming = store.data.reminders.filter { $0.profileID == profile.id }.sorted { $0.date < $1.date }
+        if !upcoming.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Reminders").font(.headline)
+                ForEach(upcoming) { reminder in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(reminder.title)
+                            Text(reminder.date.formatted(date: .long, time: .shortened)).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Done", systemImage: "checkmark") {
+                            Reminders.cancel([reminder])
+                            store.update { $0.reminders.removeAll { $0.id == reminder.id } }
+                        }
+                        .labelStyle(.iconOnly).buttonStyle(.glass)
+                    }
+                }
+            }
+            .card()
+        }
+    }
+}
+
+struct ProfileSwitcher: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        Picker("Person", selection: Binding(
+            get: { store.profile?.id },
+            set: { id in if let profile = store.data.profiles.first(where: { $0.id == id }) { store.select(profile) } }
+        )) {
+            ForEach(store.data.profiles) { Text($0.name).tag(Optional($0.id)) }
+        }
+        .pickerStyle(.segmented)
+        .controlSize(.large)
+    }
+}
+
+struct ResultRow: View {
+    @Environment(Store.self) private var store
+    let point: HistoryPoint
+
+    var body: some View {
+        let unit = store.displayUnit(point.marker)
+        let status = point.evaluation.status
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(point.marker.name).fontWeight(.medium)
+                Spacer()
+                Text(Num.text(unit.fromBase(point.evaluation.value))).font(.title3.bold()) + Text(" \(unit.symbol)").font(.footnote)
+            }
+            RangeBar(evaluation: point.evaluation)
+            HStack {
+                Text(status.label).fontWeight(.semibold).foregroundStyle(status.color)
+                Spacer()
+                if let range = point.evaluation.range { Text("Normal \(range.map(unit.fromBase).text())").foregroundStyle(.secondary) }
+            }
+            .font(.footnote)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}

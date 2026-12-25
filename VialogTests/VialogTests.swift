@@ -1,0 +1,186 @@
+import XCTest
+@testable import Vialog
+
+final class CatalogTests: XCTestCase {
+    func testEveryCatalogLineIsValid() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "markers", withExtension: "txt"))
+        let lines = Catalog.dataLines(try String(contentsOf: url, encoding: .utf8))
+        for line in lines { XCTAssertNotNil(Catalog.parseLine(line), line) }
+        XCTAssertGreaterThanOrEqual(Catalog.markers.count, 100)
+        XCTAssertEqual(Set(Catalog.markers.map(\.id)).count, Catalog.markers.count)
+        for marker in Catalog.markers {
+            XCTAssertEqual(Set(marker.units.map(\.symbol)).count, marker.units.count, marker.id)
+            XCTAssertFalse(marker.info.isEmpty, marker.id)
+            if let uk = marker.ukUnit { XCTAssertNotNil(marker.unit(uk), marker.id) }
+        }
+    }
+
+    func testUnitConversion() throws {
+        let ldl = try XCTUnwrap(Catalog.byID["ldl"])
+        XCTAssertEqual(try XCTUnwrap(ldl.unit("mmol/L")).fromBase(138), 3.57, accuracy: 0.01)
+        let hba1c = try XCTUnwrap(Catalog.byID["hba1c"])
+        XCTAssertEqual(try XCTUnwrap(hba1c.unit("mmol/mol")).toBase(48), 6.5, accuracy: 0.05)
+        let creatinine = try XCTUnwrap(Catalog.byID["creatinine"])
+        XCTAssertEqual(try XCTUnwrap(creatinine.unit("µmol/L")).toBase(88.4), 1.0, accuracy: 0.01)
+    }
+
+    func testRangesDependOnSexAndAge() throws {
+        let hemoglobin = try XCTUnwrap(Catalog.byID["hemoglobin"])
+        XCTAssertEqual(hemoglobin.automaticRange(sex: .male, age: 40), ValueRange(low: 13.5, high: 17.5))
+        XCTAssertEqual(hemoglobin.automaticRange(sex: .female, age: 40), ValueRange(low: 12, high: 16))
+        XCTAssertNil(hemoglobin.automaticRange(sex: .male, age: 10))
+        let ferritin = try XCTUnwrap(Catalog.byID["ferritin"])
+        XCTAssertEqual(ferritin.automaticRange(sex: .female, age: 60)?.high, 300)
+    }
+}
+
+final class NumberTests: XCTestCase {
+    func testParsing() {
+        XCTAssertEqual(Num.parse("14,8", commaDecimal: true), 14.8)
+        XCTAssertEqual(Num.parse("14.8", commaDecimal: true), 14.8)
+        XCTAssertEqual(Num.parse("7,500", commaDecimal: false), 7500)
+        XCTAssertEqual(Num.parse("0,500", commaDecimal: false), 0.5)
+        XCTAssertEqual(Num.parse("2,50,000", commaDecimal: false), 250_000)
+        XCTAssertEqual(Num.parse("1.234,5", commaDecimal: true), 1234.5)
+        XCTAssertNil(Num.parse("abc", commaDecimal: true))
+        XCTAssertNil(Num.parse("", commaDecimal: true))
+    }
+
+    func testFormatting() {
+        XCTAssertEqual(Num.text(14.8, locale: Locale(identifier: "en_GB")), "14.8")
+        XCTAssertEqual(Num.text(14.8, locale: Locale(identifier: "de_DE")), "14,8")
+        XCTAssertEqual(Num.text(400, locale: Locale(identifier: "en_GB")), "400")
+    }
+}
+
+final class EvaluationTests: XCTestCase {
+    private let birth = Calendar(identifier: .gregorian).date(from: DateComponents(year: 1988, month: 5, day: 1))!
+    private let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 11, day: 4))!
+
+    func testLabRangeBeatsPersonalRangeBeatsAutomatic() throws {
+        let marker = try XCTUnwrap(Catalog.byID["ferritin"])
+        var profile = Profile(name: "Alex", sex: .male, birthDate: birth)
+        var result = LabResult(markerID: "ferritin", value: 22, unit: "ng/mL")
+        XCTAssertEqual(Evaluation.of(result, marker: marker, profile: profile, date: date).status, .low)
+
+        profile.ranges["ferritin"] = ValueRange(low: 20, high: 300)
+        XCTAssertEqual(Evaluation.of(result, marker: marker, profile: profile, date: date).status, .normal)
+
+        result.labRange = ValueRange(low: 25, high: 300)
+        let evaluation = Evaluation.of(result, marker: marker, profile: profile, date: date)
+        XCTAssertEqual(evaluation.status, .low)
+        XCTAssertEqual(evaluation.origin, .lab)
+    }
+
+    func testLabRangeIsConvertedWithItsValue() throws {
+        let marker = try XCTUnwrap(Catalog.byID["hemoglobin"])
+        let profile = Profile(name: "Sam", sex: .female, birthDate: birth)
+        let result = LabResult(markerID: "hemoglobin", value: 130, unit: "g/L", labRange: ValueRange(low: 130, high: 165))
+        let evaluation = Evaluation.of(result, marker: marker, profile: profile, date: date)
+        XCTAssertEqual(evaluation.value, 13, accuracy: 0.0001)
+        XCTAssertEqual(evaluation.status, .normal)
+    }
+
+    func testCalculatedValues() throws {
+        var test = BloodTest(profileID: UUID(), date: date, country: .germany)
+        test.results = [
+            LabResult(markerID: "cholesterol", value: 200, unit: "mg/dL"), LabResult(markerID: "hdl", value: 50, unit: "mg/dL"),
+            LabResult(markerID: "glucose", value: 90, unit: "mg/dL"), LabResult(markerID: "insulin", value: 9, unit: "mIU/L")
+        ]
+        XCTAssertEqual(Calculated.results(for: test).map(\.markerID), ["nonhdl"])
+        XCTAssertEqual(try XCTUnwrap(Calculated.results(for: test).first).value, 150, accuracy: 0.001)
+        test.fasting = true
+        XCTAssertEqual(try XCTUnwrap(Calculated.results(for: test).last).value, 2, accuracy: 0.001)
+    }
+}
+
+final class LabParserTests: XCTestCase {
+    private func parse(_ text: String, _ country: LabCountry) -> ParsedResult? {
+        LabParser.parse([ScannedLine(text: text)], country: country).first
+    }
+
+    func testGermanRows() {
+        XCTAssertEqual(parse("Hämoglobin  14,8  g/dl  13,5 - 17,5", .germany),
+                       ParsedResult(markerID: "hemoglobin", value: 14.8, unit: "g/dL", labRange: ValueRange(low: 13.5, high: 17.5)))
+        XCTAssertEqual(parse("LDL-Cholesterin  138 +  mg/dl  < 130", .germany),
+                       ParsedResult(markerID: "ldl", value: 138, unit: "mg/dL", labRange: ValueRange(low: nil, high: 130)))
+        XCTAssertEqual(parse("Leukozyten  5,9  /nl  4,0 - 10,0", .germany)?.unit, "10⁹/L")
+        XCTAssertEqual(parse("TSH basal  2,1  mU/l  0,4-4,0", .germany)?.markerID, "tsh")
+        XCTAssertEqual(parse("GPT (ALAT)  28  U/l  < 50", .germany)?.markerID, "alt")
+        XCTAssertEqual(parse("25-OH-Vitamin D  18,0  ng/ml  30 - 100", .germany)?.value, 18)
+    }
+
+    func testBritishAndIndianRows() {
+        XCTAssertEqual(parse("Haemoglobin  148  g/L  130 - 170", .uk)?.unit, "g/L")
+        XCTAssertEqual(parse("Vitamin B12  350  pg/mL  200-900", .india)?.value, 350)
+        XCTAssertEqual(parse("Total Leucocyte Count  7,500  /cumm  4,000 - 11,000", .india),
+                       ParsedResult(markerID: "wbc", value: 7500, unit: "/µL", labRange: ValueRange(low: 4000, high: 11000)))
+        XCTAssertEqual(parse("Platelet Count  2.5  lakhs/cumm  1.5 - 4.5", .india)?.unit, "lakh/µL")
+    }
+
+    func testUnitPicksTheRightMarker() {
+        XCTAssertEqual(parse("Neutrophile  58  %  40 - 75", .germany)?.markerID, "neutrophils_pct")
+        XCTAssertEqual(parse("Neutrophile  3,4  G/l  1,8 - 7,5", .germany)?.markerID, "neutrophils")
+        XCTAssertEqual(parse("Lipoprotein (a)  12  mg/dl  < 30", .germany)?.markerID, "lpa_mass")
+    }
+
+    func testUnsureRowsAreFlagged() {
+        XCTAssertNotNil(parse("Ferritin  22", .germany)?.warning)
+        XCTAssertNotNil(parse("CRP  < 0,6  mg/l  < 5", .germany)?.warning)
+        XCTAssertNotNil(LabParser.parse([ScannedLine(text: "Ferritin 22 µg/l", confidence: 0.3)], country: .germany).first?.warning)
+        XCTAssertNil(parse("Ferritin  22  µg/l  30 - 400", .germany)?.warning)
+    }
+
+    func testOtherTextIsIgnored() {
+        XCTAssertNil(parse("Patient: Mustermann, geb. 01.01.1980", .germany))
+        XCTAssertNil(parse("LDL/HDL-Quotient  2,4", .germany))
+    }
+
+    func testColumnsBecomeRows() {
+        let pieces = [
+            ReportScanner.Piece(text: "14,8", confidence: 1, box: CGRect(x: 0.4, y: 0.801, width: 0.1, height: 0.02)),
+            ReportScanner.Piece(text: "Ferritin", confidence: 1, box: CGRect(x: 0.1, y: 0.76, width: 0.2, height: 0.02)),
+            ReportScanner.Piece(text: "Hämoglobin", confidence: 0.9, box: CGRect(x: 0.1, y: 0.8, width: 0.2, height: 0.02))
+        ]
+        XCTAssertEqual(ReportScanner.rows(from: pieces).map(\.text), ["Hämoglobin  14,8", "Ferritin"])
+    }
+}
+
+final class StorageTests: XCTestCase {
+    private var url: URL!
+
+    override func setUp() { url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json") }
+    override func tearDown() { try? FileManager.default.removeItem(at: url) }
+
+    @MainActor
+    func testDataSurvivesARestart() {
+        let profile = Profile(name: "Alex", sex: .male, birthDate: .distantPast)
+        let store = Store(url: url)
+        store.save(profile)
+        store.save(BloodTest(profileID: profile.id, date: .now, country: .uk, results: [LabResult(markerID: "ldl", value: 3.6, unit: "mmol/L")]))
+        let reopened = Store(url: url)
+        XCTAssertNil(reopened.loadError)
+        XCTAssertEqual(reopened.data, store.data)
+        XCTAssertEqual(reopened.latest(for: profile).count, 1)
+    }
+
+    @MainActor
+    func testUnreadableDataIsNeverOverwritten() throws {
+        let damaged = Data("not json".utf8)
+        try damaged.write(to: url)
+        let store = Store(url: url)
+        XCTAssertNotNil(store.loadError)
+        XCTAssertFalse(store.update { $0.profiles = [] })
+        XCTAssertEqual(try Data(contentsOf: url), damaged)
+    }
+
+    func testBackupRoundTrip() throws {
+        var data = AppData()
+        data.profiles = [Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0))]
+        let file = try Backup.encrypt(data, password: "correct horse", iterations: 1000)
+        XCTAssertNil(file.range(of: Data("Alex".utf8)))
+        XCTAssertEqual(try Backup.decrypt(file, password: "correct horse"), data)
+        XCTAssertThrowsError(try Backup.decrypt(file, password: "wrong"))
+        XCTAssertThrowsError(try Backup.decrypt(Data("junk".utf8), password: "correct horse"))
+    }
+}

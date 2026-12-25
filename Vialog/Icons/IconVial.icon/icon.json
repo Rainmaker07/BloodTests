@@ -1,0 +1,19 @@
+{
+  "fill" : {
+    "solid" : "srgb:0.33000,0.05000,0.13000,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        { "image-name" : "cap.svg", "name" : "cap" },
+        { "image-name" : "blood.svg", "name" : "blood" },
+        { "image-name" : "glass.svg", "name" : "glass" }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : true, "value" : 0.3 }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}

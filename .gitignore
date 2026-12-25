@@ -1,0 +1,18 @@
+# This repository is public: never commit reports, backups or signing keys.
+*.pdf
+*.jpg
+*.jpeg
+*.heic
+*.vialog
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+
+.DS_Store
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
+*.xcarchive
+*.ipa

@@ -1,0 +1,68 @@
+import Foundation
+
+enum RangeOrigin {
+    case lab, personal, automatic, none
+    var label: String {
+        switch self {
+        case .lab: return "From this lab report"
+        case .personal: return "Your own range"
+        case .automatic: return "Automatic, typical adult range"
+        case .none: return "No range set"
+        }
+    }
+}
+
+/// A result converted to its marker's base unit and compared with the range that applies.
+struct Evaluation: Hashable {
+    let value: Double
+    let range: ValueRange?
+    let origin: RangeOrigin
+    var status: RangeStatus { range?.status(of: value) ?? .unknown }
+
+    /// The report's own range wins, then the personal range, then the built-in one.
+    static func of(_ result: LabResult, marker: Marker, profile: Profile, date: Date) -> Evaluation {
+        let unit = marker.unit(result.unit) ?? marker.baseUnit
+        let value = unit.toBase(result.value)
+        if let lab = result.labRange, !lab.isEmpty {
+            return Evaluation(value: value, range: lab.map(unit.toBase), origin: .lab)
+        }
+        if let own = profile.ranges[marker.id], !own.isEmpty {
+            return Evaluation(value: value, range: own, origin: .personal)
+        }
+        if let auto = marker.automaticRange(sex: profile.sex, age: profile.age(on: date)) {
+            return Evaluation(value: value, range: auto, origin: .automatic)
+        }
+        return Evaluation(value: value, range: nil, origin: .none)
+    }
+}
+
+struct HistoryPoint: Identifiable, Hashable {
+    let test: BloodTest
+    let result: LabResult
+    let marker: Marker
+    let evaluation: Evaluation
+    var id: String { result.id }
+}
+
+/// Values worked out from others in the same test. Never stored.
+enum Calculated {
+    static func results(for test: BloodTest) -> [LabResult] {
+        func base(_ id: String) -> Double? {
+            guard let result = test.results.first(where: { $0.markerID == id }), let marker = Catalog.byID[id],
+                  let unit = marker.unit(result.unit) else { return nil }
+            return unit.toBase(result.value)
+        }
+        var found: [LabResult] = []
+        func add(_ id: String, _ value: Double) {
+            guard value.isFinite, value >= 0, !test.results.contains(where: { $0.markerID == id }),
+                  let marker = Catalog.byID[id] else { return }
+            found.append(LabResult(id: "\(test.id)-\(id)", markerID: id, value: value, unit: marker.baseUnit.symbol, isCalculated: true))
+        }
+        if let total = base("cholesterol"), let hdl = base("hdl") { add("nonhdl", total - hdl) }
+        if test.fasting, let glucose = base("glucose"), let insulin = base("insulin") { add("homa", glucose * insulin / 405) }
+        if let iron = base("iron"), let transferrin = base("transferrin"), transferrin > 0 {
+            add("tsat", iron / transferrin * 70.9)
+        }
+        return found
+    }
+}

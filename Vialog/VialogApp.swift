@@ -1,0 +1,125 @@
+import SwiftUI
+
+@main
+struct VialogApp: App {
+    @State private var store = Store()
+    @State private var lock = AppLock()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(store)
+                .environment(lock)
+                .tint(.brand)
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(Store.self) private var store
+    @Environment(AppLock.self) private var lock
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        Group {
+            if let error = store.loadError {
+                LoadErrorView(message: error)
+            } else if store.data.profiles.isEmpty {
+                WelcomeView()
+            } else if lock.hasUnlocked {
+                MainTabs()
+            } else {
+                LockedView()
+            }
+        }
+        .onChange(of: phase, initial: true) { _, new in
+            switch new {
+            case .background: lock.didEnterBackground()
+            case .active:
+                if store.loadError != nil { store.load() }
+                lock.didBecomeActive()
+            default: break
+            }
+        }
+        .alert("Not saved", isPresented: Binding(get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(store.saveError ?? "")
+        }
+    }
+}
+
+struct LockedView: View {
+    @Environment(AppLock.self) private var lock
+    var body: some View {
+        ZStack {
+            AppBackground()
+            VStack(spacing: 20) {
+                Image(systemName: "drop.fill").font(.system(size: 64)).foregroundStyle(Color.brand)
+                if lock.isLocked {
+                    Button("Unlock") { Task { await lock.unlock() } }.buttonStyle(.glassProminent).controlSize(.large)
+                }
+            }
+        }
+    }
+}
+
+struct LoadErrorView: View {
+    @Environment(Store.self) private var store
+    let message: String
+    var body: some View {
+        ZStack {
+            AppBackground()
+            VStack(spacing: 20) {
+                ContentUnavailableView("Your results could not be opened", systemImage: "exclamationmark.triangle",
+                                       description: Text("Nothing was changed or deleted. \(message)"))
+                Button("Try again") { store.load() }.buttonStyle(.glassProminent)
+            }
+        }
+    }
+}
+
+struct WelcomeView: View {
+    @State private var isAdding = false
+    var body: some View {
+        ZStack {
+            AppBackground()
+            VStack(alignment: .leading, spacing: 16) {
+                Spacer()
+                Image(systemName: "drop.fill").font(.system(size: 72)).foregroundStyle(Color.brand)
+                Text("Vialog").font(.system(size: 52, weight: .bold))
+                Text("Keep your blood tests in one place, see what is in range, and follow each marker over time.").font(.title3)
+                Text("Vialog explains values. It does not diagnose. Talk to a doctor about results that worry you.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Button { isAdding = true } label: { Text("Create your profile").frame(maxWidth: .infinity) }
+                    .buttonStyle(.glassProminent).controlSize(.extraLarge).padding(.top, 12)
+            }
+            .padding(24)
+        }
+        .sheet(isPresented: $isAdding) { ProfileEditor(profile: nil) }
+    }
+}
+
+enum AppTab: Hashable { case home, tests, markers, add }
+
+struct MainTabs: View {
+    @State private var tab = AppTab.home
+    @State private var isAdding = false
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "drop.fill", value: AppTab.home) { NavigationStack { HomeView() } }
+            Tab("Tests", systemImage: "calendar", value: AppTab.tests) { NavigationStack { TestsView() } }
+            Tab("Markers", systemImage: "chart.xyaxis.line", value: AppTab.markers) { NavigationStack { MarkersView(system: nil) } }
+            // The search role gives the separate round button beside the tab bar.
+            Tab("Add", systemImage: "plus", value: AppTab.add, role: .search) { AppBackground() }
+        }
+        .onChange(of: tab) { old, new in
+            if new == .add {
+                tab = old
+                isAdding = true
+            }
+        }
+        .sheet(isPresented: $isAdding) { TestEditor(test: nil) }
+    }
+}

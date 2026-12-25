@@ -1,0 +1,166 @@
+import SwiftUI
+
+struct TestsView: View {
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        ScrollView {
+            if let profile = store.profile {
+                let tests = store.tests(for: profile)
+                LazyVStack(spacing: 14) {
+                    if store.data.profiles.count > 1 { ProfileSwitcher() }
+                    if tests.isEmpty {
+                        EmptyNote(title: "No tests yet", symbol: "calendar", text: "Each blood test you add appears here, newest first.")
+                    }
+                    ForEach(tests) { test in
+                        NavigationLink { TestDetailView(testID: test.id) } label: {
+                            TimelineCard(test: test, profile: profile, isNewest: test.id == tests.first?.id)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(AppBackground())
+        .navigationTitle("Tests")
+    }
+}
+
+private struct TimelineCard: View {
+    @Environment(Store.self) private var store
+    let test: BloodTest
+    let profile: Profile
+    let isNewest: Bool
+
+    var body: some View {
+        let points = store.points(in: test, profile: profile)
+        let outside = points.filter { $0.evaluation.status.isOutside }
+        HStack(alignment: .top, spacing: 12) {
+            Circle()
+                .fill(isNewest ? Color.brand : .clear)
+                .stroke(Color.brand, lineWidth: 2)
+                .frame(width: 14, height: 14)
+                .padding(.top, 22)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(test.date.formatted(date: .long, time: .omitted)).font(isNewest ? .title2.bold() : .headline)
+                if !test.title.isEmpty { Text(test.title).font(.subheadline) }
+                Text("\(test.country.label), \(points.count) markers, \(outside.isEmpty ? "all in range" : "\(outside.count) outside range")")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                if isNewest {
+                    ForEach(outside.prefix(4)) { point in ChangeRow(point: point, previous: store.previous(to: point, profile: profile)) }
+                        .padding(.top, 6)
+                }
+            }
+            .card()
+        }
+    }
+}
+
+/// "Ferritin 27 → 22 µg/L"
+struct ChangeRow: View {
+    @Environment(Store.self) private var store
+    let point: HistoryPoint
+    let previous: HistoryPoint?
+
+    var body: some View {
+        let unit = store.displayUnit(point.marker)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(point.marker.name)
+            Spacer()
+            if let previous {
+                Text(Num.text(unit.fromBase(previous.evaluation.value))).foregroundStyle(.secondary)
+                Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.secondary).accessibilityLabel("changed to")
+            }
+            Text(Num.text(unit.fromBase(point.evaluation.value))).bold().foregroundStyle(point.evaluation.status.isOutside ? Color.outside : .primary)
+            Text(unit.symbol).font(.footnote)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct TestDetailView: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let testID: UUID
+    @State private var isEditing = false
+    @State private var asksToDelete = false
+    @State private var pdf: SharedFile?
+
+    struct SharedFile: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
+    var body: some View {
+        ScrollView {
+            if let profile = store.profile, let test = store.data.tests.first(where: { $0.id == testID }) {
+                let points = store.points(in: test, profile: profile)
+                VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !test.title.isEmpty { Text(test.title).font(.headline) }
+                        Text(test.fasting ? "\(test.country.label), fasting" : test.country.label).foregroundStyle(.secondary)
+                        if !test.note.isEmpty { Text(test.note) }
+                    }
+                    let outside = points.filter { $0.evaluation.status.isOutside }
+                    if !outside.isEmpty { section("Outside range", outside, profile: profile) }
+                    ForEach(BodySystem.allCases) { system in
+                        let rest = points.filter { $0.marker.system == system && !$0.evaluation.status.isOutside }
+                        if !rest.isEmpty { section(system.label, rest, profile: profile) }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+                .navigationTitle(test.date.formatted(date: .abbreviated, time: .omitted))
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu("More", systemImage: "ellipsis") {
+                            Button("Edit", systemImage: "pencil") { isEditing = true }
+                            Button("Share as PDF", systemImage: "square.and.arrow.up") { share(test, profile: profile, points: points) }
+                            Button("Delete", systemImage: "trash", role: .destructive) { asksToDelete = true }
+                        }
+                    }
+                }
+                .sheet(isPresented: $isEditing) { TestEditor(test: test) }
+                .confirmationDialog("Delete this test and its results?", isPresented: $asksToDelete, titleVisibility: .visible) {
+                    Button("Delete test", role: .destructive) {
+                        store.delete(test)
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .background(AppBackground())
+        .sheet(item: $pdf) { file in
+            ShareSheet(url: file.url).onDisappear { try? FileManager.default.removeItem(at: file.url) }
+        }
+    }
+
+    private func section(_ title: String, _ points: [HistoryPoint], profile: Profile) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.headline)
+            ForEach(points) { point in
+                NavigationLink { MarkerDetailView(markerID: point.marker.id) } label: {
+                    ChangeRow(point: point, previous: store.previous(to: point, profile: profile)).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .card()
+    }
+
+    private func share(_ test: BloodTest, profile: Profile, points: [HistoryPoint]) {
+        let rows = points.map { point in
+            let unit = point.marker.unit(point.result.unit) ?? point.marker.baseUnit
+            return ReportRow(
+                name: point.marker.name + (point.result.isCalculated ? " (calculated)" : ""),
+                value: "\(Num.text(point.result.value)) \(unit.symbol)",
+                range: point.evaluation.range?.map(unit.fromBase).text() ?? "",
+                status: point.evaluation.status
+            )
+        }
+        do { pdf = SharedFile(url: try ReportPDF.make(profile: profile, test: test, rows: rows)) } catch { store.saveError = error.localizedDescription }
+    }
+}

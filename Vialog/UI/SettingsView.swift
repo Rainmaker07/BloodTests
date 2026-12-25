@@ -1,0 +1,280 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SettingsView: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage(AppLock.settingKey) private var lockEnabled = false
+    @State private var editedProfile: Profile?
+    @State private var addsProfile = false
+    @State private var addsReminder = false
+    @State private var icon = UIApplication.shared.alternateIconName
+
+    private let icons: [(name: String?, label: String)] = [(nil, "Two drops"), ("IconDrop", "Glass drop"), ("IconVial", "Vial")]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("People") {
+                    ForEach(store.data.profiles) { profile in
+                        Button { editedProfile = profile } label: {
+                            LabeledContent(profile.name, value: "\(profile.sex.label), \(profile.age(on: .now))").foregroundStyle(.primary)
+                        }
+                    }
+                    Button("Add a person", systemImage: "plus") { addsProfile = true }
+                }
+                Section {
+                    Picker("Show values as in", selection: Binding(
+                        get: { store.data.displayCountry },
+                        set: { country in store.update { $0.displayCountry = country; $0.displayUnits = [:] } }
+                    )) { ForEach([LabCountry.germany, .uk, .india]) { Text($0.label).tag($0) } }
+                } header: {
+                    Text("Units")
+                } footer: {
+                    Text("This only changes how values are shown. Changing it resets units you chose for single markers.")
+                }
+                Section("Privacy") {
+                    Toggle("Lock with Face ID or passcode", isOn: Binding(get: { lockEnabled }, set: setLock))
+                    NavigationLink("Backup and restore") { BackupView() }
+                }
+                Section("Reminders") { Button("Add a retest reminder", systemImage: "bell") { addsReminder = true } }
+                Section("App icon") {
+                    ForEach(icons, id: \.label) { option in
+                        Button {
+                            Task {
+                                try? await UIApplication.shared.setAlternateIconName(option.name)
+                                icon = UIApplication.shared.alternateIconName
+                            }
+                        } label: {
+                            HStack {
+                                Text(option.label).foregroundStyle(.primary)
+                                Spacer()
+                                if icon == option.name { Image(systemName: "checkmark").accessibilityLabel("Selected") }
+                            }
+                        }
+                    }
+                }
+                Section("About ranges") {
+                    Text("Automatic ranges are typical adult values and common decision limits by sex and age. They are not checked against your lab, and do not cover children or pregnancy. The range on your lab report always takes priority.")
+                        .font(.subheadline)
+                    Text("Vialog does not diagnose or recommend treatment.").font(.subheadline)
+                }
+            }
+            .formBackground()
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheet(item: $editedProfile) { ProfileEditor(profile: $0) }
+            .sheet(isPresented: $addsProfile) { ProfileEditor(profile: nil) }
+            .sheet(isPresented: $addsReminder) { ReminderEditor() }
+        }
+    }
+
+    /// Checks that unlocking works before the lock is changed.
+    private func setLock(_ on: Bool) {
+        Task { if await AppLock.authenticate(on ? "Turn on the lock" : "Turn off the lock") { lockEnabled = on } }
+    }
+}
+
+struct ProfileEditor: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let profile: Profile?
+    @State private var name = ""
+    @State private var sex = Sex.female
+    @State private var birthDate = Calendar.current.date(byAdding: .year, value: -35, to: .now) ?? .now
+    @State private var asksToDelete = false
+
+    var body: some View {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $name)
+                    Picker("Sex", selection: $sex) { ForEach(Sex.allCases) { Text($0.label).tag($0) } }
+                    DatePicker("Date of birth", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
+                } footer: {
+                    Text("Sex and age set the automatic ranges. You can replace any range with your own.")
+                }
+                if profile != nil { Button("Delete this person", role: .destructive) { asksToDelete = true } }
+            }
+            .formBackground()
+            .navigationTitle(profile == nil ? "New person" : "Edit person")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        var saved = profile ?? Profile(name: trimmed, sex: sex, birthDate: birthDate)
+                        saved.name = trimmed
+                        saved.sex = sex
+                        saved.birthDate = birthDate
+                        store.save(saved)
+                        dismiss()
+                    }
+                    .disabled(trimmed.isEmpty)
+                }
+            }
+            .confirmationDialog("Delete this person and all their tests?", isPresented: $asksToDelete, titleVisibility: .visible) {
+                Button("Delete everything for \(trimmed)", role: .destructive) {
+                    guard let profile else { return }
+                    Reminders.cancel(store.data.reminders.filter { $0.profileID == profile.id })
+                    dismiss()
+                    store.delete(profile)
+                }
+            }
+            .onAppear {
+                guard let profile else { return }
+                name = profile.name
+                sex = profile.sex
+                birthDate = profile.birthDate
+            }
+        }
+    }
+}
+
+struct ReminderEditor: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = "Repeat blood test"
+    @State private var date = Calendar.current.date(byAdding: .month, value: 3, to: .now) ?? .now
+    @State private var denied = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Reminder", text: $title)
+                    DatePicker("When", selection: $date, in: Date.now...)
+                } footer: {
+                    Text(denied ? "Notifications are off. Allow them for Vialog in the Settings app, then try again."
+                                : "The notification does not show what the reminder is about.")
+                }
+            }
+            .formBackground()
+            .navigationTitle("Reminder")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        guard let profile = store.profile else { return }
+                        let reminder = Reminder(profileID: profile.id, title: title, date: date)
+                        Task {
+                            guard await Reminders.schedule(reminder) else { denied = true; return }
+                            if store.update({ $0.reminders.append(reminder) }) { dismiss() } else { Reminders.cancel([reminder]) }
+                        }
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+}
+
+struct BackupFile: FileDocument {
+    static let readableContentTypes: [UTType] = [.data]
+    var data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+}
+
+struct BackupView: View {
+    @Environment(Store.self) private var store
+    @State private var password = ""
+    @State private var repeated = ""
+    @State private var restorePassword = ""
+    @State private var file: BackupFile?
+    @State private var exports = false
+    @State private var imports = false
+    @State private var isWorking = false
+    @State private var restored: AppData?
+    @State private var asksToReplace = false
+    @State private var message: String?
+
+    var body: some View {
+        Form {
+            Section {
+                SecureField("Password", text: $password).textContentType(.newPassword)
+                SecureField("Repeat password", text: $repeated).textContentType(.newPassword)
+                Button("Create backup file", action: create)
+                    .disabled(password.count < Backup.minimumPasswordLength || password != repeated || isWorking)
+            } header: {
+                Text("Back up")
+            } footer: {
+                Text("At least \(Backup.minimumPasswordLength) characters. Without the password nobody can open the file, including you.")
+            }
+            Section {
+                SecureField("Backup password", text: $restorePassword).textContentType(.password)
+                Button("Choose backup file") { imports = true }.disabled(restorePassword.isEmpty || isWorking)
+            } header: {
+                Text("Restore")
+            } footer: {
+                Text("Restoring replaces everything now in the app.")
+            }
+            if isWorking { HStack { ProgressView(); Text("Working") } }
+        }
+        .formBackground()
+        .navigationTitle("Backup and restore")
+        .fileExporter(isPresented: $exports, document: file, contentType: .data,
+                      defaultFilename: "Vialog \(Date.now.formatted(.iso8601.year().month().day())).vialog") { result in
+            file = nil
+            switch result {
+            case .success:
+                password = ""
+                repeated = ""
+                message = "Backup saved. Keep the password somewhere safe."
+            case .failure(let error): message = error.localizedDescription
+            }
+        }
+        .fileImporter(isPresented: $imports, allowedContentTypes: [.data], onCompletion: open)
+        .confirmationDialog("Replace everything in the app?", isPresented: $asksToReplace, titleVisibility: .visible, presenting: restored) { data in
+            Button("Replace with \(data.profiles.count) people and \(data.tests.count) tests", role: .destructive) {
+                if store.update({ $0 = data }) {
+                    restorePassword = ""
+                    message = "Backup restored."
+                    Task { await Reminders.rescheduleAll(data.reminders) }
+                }
+            }
+        }
+        .alert("Backup", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(message ?? "")
+        }
+    }
+
+    private func create() {
+        let data = store.data, password = password
+        isWorking = true
+        Task { @MainActor in
+            defer { isWorking = false }
+            do {
+                file = BackupFile(data: try await Task.detached { try Backup.encrypt(data, password: password) }.value)
+                exports = true
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
+    private func open(_ result: Result<URL, Error>) {
+        let password = restorePassword
+        isWorking = true
+        Task { @MainActor in
+            defer { isWorking = false }
+            do {
+                let url = try result.get()
+                let isScoped = url.startAccessingSecurityScopedResource()
+                defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+                let contents = try Data(contentsOf: url)
+                restored = try await Task.detached { try Backup.decrypt(contents, password: password) }.value
+                asksToReplace = true
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+}

@@ -1,0 +1,347 @@
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct DraftResult: Identifiable {
+    var id = UUID().uuidString
+    var markerID: String
+    var value = ""
+    var unit: String
+    var low = ""
+    var high = ""
+    var warning: String?
+
+    init(marker: Marker, country: LabCountry) {
+        markerID = marker.id
+        unit = marker.usualUnit(in: country).symbol
+    }
+
+    init(_ result: LabResult) {
+        id = result.id
+        markerID = result.markerID
+        value = Self.text(result.value)
+        unit = result.unit
+        low = result.labRange?.low.map(Self.text) ?? ""
+        high = result.labRange?.high.map(Self.text) ?? ""
+    }
+
+    init(_ parsed: ParsedResult) {
+        markerID = parsed.markerID
+        value = Self.text(parsed.value)
+        unit = parsed.unit
+        low = parsed.labRange?.low.map(Self.text) ?? ""
+        high = parsed.labRange?.high.map(Self.text) ?? ""
+        warning = parsed.warning
+    }
+
+    /// Full precision, so editing a test never rounds a saved value.
+    private static func text(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...8)).grouping(.never))
+    }
+
+    func result() -> LabResult? {
+        // Typed numbers: a single comma is always a decimal comma here, whichever country the lab is in.
+        guard let number = Num.parse(value, commaDecimal: true),
+              let range = ValueRange(lowText: low, highText: high, commaDecimal: true) else { return nil }
+        return LabResult(id: id, markerID: markerID, value: number, unit: unit, labRange: range.isEmpty ? nil : range)
+    }
+}
+
+struct TestEditor: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let test: BloodTest?
+
+    @State private var date = Date.now
+    @State private var country = LabCountry.germany
+    @State private var title = ""
+    @State private var note = ""
+    @State private var fasting = false
+    @State private var drafts: [DraftResult] = []
+    @State private var isReady = false
+
+    @State private var picksMarker = false
+    @State private var showsCamera = false
+    @State private var showsPhotos = false
+    @State private var showsFiles = false
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var isScanning = false
+    @State private var message: String?
+    @State private var asksToDiscard = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                    Picker("Lab country", selection: $country) { ForEach(LabCountry.allCases) { Text($0.label).tag($0) } }
+                    Toggle("Fasting", isOn: $fasting)
+                    TextField("Title (optional)", text: $title)
+                    TextField("Notes, such as illness or medication", text: $note, axis: .vertical)
+                } footer: {
+                    if let profile = store.profile { Text("For \(profile.name). The country sets the usual units, which you can change for each value.") }
+                }
+                Section("Scan a report") {
+                    if isScanning {
+                        HStack { ProgressView(); Text("Reading on this phone") }
+                    } else {
+                        if DocumentCamera.isAvailable { Button("Camera", systemImage: "camera") { showsCamera = true } }
+                        Button("Photos", systemImage: "photo") { showsPhotos = true }
+                        Button("PDF or image file", systemImage: "doc") { showsFiles = true }
+                    }
+                }
+                Section {
+                    ForEach($drafts) { $draft in
+                        if let marker = store.marker(draft.markerID) { DraftRow(draft: $draft, marker: marker) }
+                    }
+                    .onDelete { drafts.remove(atOffsets: $0) }
+                    Button("Add a marker", systemImage: "plus") { picksMarker = true }
+                } header: {
+                    Text("Results")
+                } footer: {
+                    Text("Swipe a result to remove it.")
+                }
+            }
+            .formBackground()
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(test == nil ? "Add blood test" : "Edit blood test")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) { if drafts.isEmpty { dismiss() } else { asksToDiscard = true } }
+                }
+                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(drafts.isEmpty || isScanning) }
+            }
+            .confirmationDialog("Close without saving?", isPresented: $asksToDiscard, titleVisibility: .visible) {
+                Button("Discard changes", role: .destructive) { dismiss() }
+            }
+            .alert("Please check", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(message ?? "")
+            }
+        }
+        .interactiveDismissDisabled(!drafts.isEmpty)
+        .onAppear(perform: fill)
+        .sheet(isPresented: $picksMarker) {
+            MarkerPicker(used: Set(drafts.map(\.markerID))) { drafts.append(DraftResult(marker: $0, country: country)) }
+        }
+        .fullScreenCover(isPresented: $showsCamera) {
+            DocumentCamera { images in scan { images.compactMap(\.uprightCGImage) } }.ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $showsPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
+        .onChange(of: photos) { _, items in
+            guard !items.isEmpty else { return }
+            photos = []
+            scan {
+                var images: [CGImage] = []
+                for item in items {
+                    if let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data)?.uprightCGImage { images.append(image) }
+                }
+                return images
+            }
+        }
+        .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.pdf, .image]) { result in
+            scan {
+                let url = try result.get()
+                let isScoped = url.startAccessingSecurityScopedResource()
+                defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+                let data = try Data(contentsOf: url)
+                if let image = UIImage(data: data)?.uprightCGImage { return [image] }
+                return try ReportScanner.pages(ofPDF: data)
+            }
+        }
+    }
+
+    private func fill() {
+        guard !isReady else { return }
+        isReady = true
+        if let test {
+            date = test.date
+            country = test.country
+            title = test.title
+            note = test.note
+            fasting = test.fasting
+            drafts = test.results.map(DraftResult.init)
+        } else if let profile = store.profile, let last = store.tests(for: profile).first {
+            country = last.country
+        }
+    }
+
+    private func scan(_ load: @escaping @MainActor () async throws -> [CGImage]) {
+        isScanning = true
+        Task { @MainActor in
+            defer { isScanning = false }
+            do {
+                let images = try await load()
+                guard !images.isEmpty else { throw ReportScanner.Failure.unreadable }
+                let lines = try await ReportScanner.lines(in: images)
+                let found = LabParser.parse(lines, country: country, markers: store.allMarkers)
+                let new = found.filter { result in !drafts.contains { $0.markerID == result.markerID } }
+                drafts += new.map(DraftResult.init)
+                let unsure = new.filter { $0.warning != nil }.count
+                if found.isEmpty {
+                    message = "No known markers were found. Try a flat, well-lit photo, or type the values in."
+                } else {
+                    message = "Found \(new.count) new results. \(unsure == 0 ? "" : "\(unsure) need a closer look. ")Compare every value with your report before saving."
+                }
+            } catch {
+                message = error.localizedDescription
+            }
+        }
+    }
+
+    private func save() {
+        guard let profile = store.profile else { return }
+        if let unsure = drafts.first(where: { $0.warning != nil }) {
+            message = "\(store.marker(unsure.markerID)?.name ?? "A result") still needs checking. Correct it, or tap \"Looks right\"."
+            return
+        }
+        var results: [LabResult] = []
+        for draft in drafts {
+            guard let result = draft.result() else {
+                message = "\(store.marker(draft.markerID)?.name ?? "A result") has a missing or invalid number."
+                return
+            }
+            results.append(result)
+        }
+        var saved = test ?? BloodTest(profileID: profile.id, date: date, country: country)
+        saved.date = date
+        saved.country = country
+        saved.title = title.trimmingCharacters(in: .whitespaces)
+        saved.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        saved.fasting = fasting
+        saved.results = results
+        if store.save(saved) { dismiss() }
+    }
+}
+
+private struct DraftRow: View {
+    @Binding var draft: DraftResult
+    let marker: Marker
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(marker.name).fontWeight(.medium)
+                Spacer()
+                TextField("Value", text: $draft.value)
+                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.title3.bold()).frame(maxWidth: 110)
+                    .accessibilityLabel("\(marker.name) value")
+                if marker.units.count > 1 {
+                    Menu(draft.unit) { ForEach(marker.units, id: \.symbol) { option in Button(option.symbol) { draft.unit = option.symbol } } }
+                        .accessibilityLabel("Unit, \(draft.unit)")
+                } else {
+                    Text(draft.unit).foregroundStyle(.secondary)
+                }
+            }
+            HStack {
+                Text("Lab range").foregroundStyle(.secondary)
+                Spacer()
+                TextField("From", text: $draft.low).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
+                    .accessibilityLabel("\(marker.name) lab range from")
+                Text("to").foregroundStyle(.secondary)
+                TextField("To", text: $draft.high).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
+                    .accessibilityLabel("\(marker.name) lab range to")
+            }
+            .font(.subheadline)
+            if let warning = draft.warning {
+                HStack {
+                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Color.outside)
+                    Spacer()
+                    Button("Looks right") { draft.warning = nil }.buttonStyle(.bordered)
+                }
+                .font(.subheadline)
+            }
+        }
+        .onChange(of: draft.value) { draft.warning = nil }
+    }
+}
+
+struct MarkerPicker: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let used: Set<String>
+    let onPick: (Marker) -> Void
+    @State private var search = ""
+    @State private var addsCustom = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Button("Create your own marker", systemImage: "plus") { addsCustom = true }
+                ForEach(BodySystem.allCases) { system in
+                    let markers = store.allMarkers.filter { marker in
+                        marker.system == system && !used.contains(marker.id)
+                            && (search.isEmpty || ([marker.name] + marker.aliases).contains { $0.localizedCaseInsensitiveContains(search) })
+                    }
+                    if !markers.isEmpty {
+                        Section(system.label) {
+                            ForEach(markers) { marker in
+                                Button {
+                                    onPick(marker)
+                                    dismiss()
+                                } label: {
+                                    LabeledContent(marker.name, value: marker.units[0].symbol).foregroundStyle(.primary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .formBackground()
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name in English or German")
+            .navigationTitle("Choose a marker")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } } }
+            .sheet(isPresented: $addsCustom) {
+                CustomMarkerEditor { marker in
+                    onPick(marker)
+                    dismiss()
+                }
+            }
+        }
+    }
+}
+
+struct CustomMarkerEditor: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let onSave: (Marker) -> Void
+    @State private var name = ""
+    @State private var unit = ""
+    @State private var low = ""
+    @State private var high = ""
+
+    var body: some View {
+        let range = ValueRange(lowText: low, highText: high, commaDecimal: true)
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        NavigationStack {
+            Form {
+                TextField("Name", text: $name)
+                TextField("Unit, such as mg/L", text: $unit).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Section("Normal range (optional)") {
+                    TextField("From", text: $low).keyboardType(.decimalPad)
+                    TextField("To", text: $high).keyboardType(.decimalPad)
+                }
+            }
+            .formBackground()
+            .navigationTitle("Your own marker")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        guard let range else { return }
+                        let custom = CustomMarker(name: trimmed, unit: unit.trimmingCharacters(in: .whitespaces), range: range)
+                        if store.update({ $0.customMarkers.append(custom) }) {
+                            dismiss()
+                            onSave(Marker(custom: custom))
+                        }
+                    }
+                    .disabled(trimmed.isEmpty || range == nil)
+                }
+            }
+        }
+    }
+}

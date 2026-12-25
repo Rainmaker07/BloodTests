@@ -1,0 +1,268 @@
+import Charts
+import SwiftUI
+
+struct MarkersView: View {
+    @Environment(Store.self) private var store
+    let system: BodySystem?
+    @State private var search = ""
+
+    var body: some View {
+        ScrollView {
+            if let profile = store.profile {
+                let latest = store.latest(for: profile).filter { point in
+                    (system == nil || point.marker.system == system)
+                        && (search.isEmpty || point.marker.name.localizedCaseInsensitiveContains(search)
+                            || point.marker.aliases.contains { $0.localizedCaseInsensitiveContains(search) })
+                }
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    if latest.isEmpty {
+                        EmptyNote(title: "No markers to show", symbol: "chart.xyaxis.line", text: "Markers appear here once you have a result for them.")
+                    }
+                    ForEach(BodySystem.allCases) { group in
+                        let points = latest.filter { $0.marker.system == group }
+                        if !points.isEmpty {
+                            VStack(alignment: .leading, spacing: 16) {
+                                Text(group.label).font(.headline)
+                                ForEach(points) { point in
+                                    NavigationLink { MarkerDetailView(markerID: point.marker.id) } label: { ResultRow(point: point) }
+                                        .buttonStyle(.plain)
+                                }
+                            }
+                            .card()
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(AppBackground())
+        .navigationTitle(system?.label ?? "Markers")
+        .searchable(text: $search, prompt: "Find a marker")
+    }
+}
+
+struct MarkerDetailView: View {
+    @Environment(Store.self) private var store
+    let markerID: String
+    @State private var editsRange = false
+
+    var body: some View {
+        ScrollView {
+            if let profile = store.profile, let marker = store.marker(markerID) {
+                let history = store.history(of: markerID, profile: profile)
+                let unit = store.displayUnit(marker)
+                VStack(alignment: .leading, spacing: 16) {
+                    if let last = history.last {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(Num.text(unit.fromBase(last.evaluation.value))).font(.system(size: 48, weight: .bold))
+                            Text(unit.symbol).font(.title3)
+                            Text(last.evaluation.status.label).font(.headline).foregroundStyle(last.evaluation.status.color)
+                        }
+                        .accessibilityElement(children: .combine)
+                        MarkerChart(history: history, unit: unit).card()
+                        rangeCard(last, unit: unit)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("What it shows").font(.headline)
+                        Text(marker.info)
+                        Text("Ranges differ between labs. This is not medical advice.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .card()
+                    if !history.isEmpty { historyCard(history.reversed(), unit: unit) }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+                .navigationTitle(marker.name)
+                .toolbar {
+                    if marker.units.count > 1 {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Menu(unit.symbol) {
+                                ForEach(marker.units, id: \.symbol) { option in
+                                    Button(option.symbol) { store.update { $0.displayUnits[marker.id] = option.symbol } }
+                                }
+                            }
+                            .accessibilityLabel("Unit, \(unit.symbol)")
+                        }
+                    }
+                }
+                .sheet(isPresented: $editsRange) { RangeEditor(marker: marker, profile: profile) }
+            }
+        }
+        .background(AppBackground())
+    }
+
+    private func rangeCard(_ last: HistoryPoint, unit: UnitOption) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Normal range").font(.headline)
+                if let range = last.evaluation.range { Text("\(range.map(unit.fromBase).text()) \(unit.symbol)") }
+                Text(last.evaluation.origin.label).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Edit") { editsRange = true }.buttonStyle(.glass)
+        }
+        .card()
+    }
+
+    private func historyCard(_ history: [HistoryPoint], unit: UnitOption) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Results").font(.headline)
+            ForEach(history) { point in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(point.test.date.formatted(date: .long, time: .omitted))
+                        Text(source(point, shown: unit)).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Text(Num.text(unit.fromBase(point.evaluation.value))).font(.title3.bold())
+                        .foregroundStyle(point.evaluation.status.isOutside ? Color.outside : .primary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .card()
+    }
+
+    private func source(_ point: HistoryPoint, shown unit: UnitOption) -> String {
+        if point.result.isCalculated { return "Calculated by Vialog" }
+        if point.result.unit == unit.symbol { return point.test.country.label }
+        return "\(point.test.country.label), reported as \(Num.text(point.result.value)) \(point.result.unit)"
+    }
+}
+
+struct MarkerChart: View {
+    let history: [HistoryPoint]
+    let unit: UnitOption
+
+    var body: some View {
+        let values = history.map { unit.fromBase($0.evaluation.value) }
+        let range = history.last?.evaluation.range?.map(unit.fromBase)
+        let y = yDomain(values, range: range)
+        let x = xDomain
+        let bandLow = max(range?.low ?? y.lowerBound, y.lowerBound)
+        let bandHigh = min(range?.high ?? y.upperBound, y.upperBound)
+
+        Chart {
+            if range != nil, bandLow < bandHigh {
+                RectangleMark(
+                    xStart: .value("Start", x.lowerBound), xEnd: .value("End", x.upperBound),
+                    yStart: .value("Low", bandLow), yEnd: .value("High", bandHigh)
+                )
+                .foregroundStyle(Color.inRange.opacity(0.18))
+                .accessibilityHidden(true)
+            }
+            ForEach(history) { point in
+                LineMark(x: .value("Date", point.test.date), y: .value("Value", unit.fromBase(point.evaluation.value)))
+                    .foregroundStyle(Color.brand)
+                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                PointMark(x: .value("Date", point.test.date), y: .value("Value", unit.fromBase(point.evaluation.value)))
+                    .foregroundStyle(point.evaluation.status.isOutside ? Color.outside : Color.brand)
+                    .symbolSize(70)
+                    .annotation(position: .top) {
+                        if history.count <= 6 { Text(Num.text(unit.fromBase(point.evaluation.value))).font(.caption.bold()) }
+                    }
+            }
+        }
+        .chartXScale(domain: x)
+        .chartYScale(domain: y)
+        .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) }
+        .frame(height: 220)
+    }
+
+    private var xDomain: ClosedRange<Date> {
+        let dates = history.map(\.test.date)
+        let first = dates.min() ?? .now, last = dates.max() ?? .now
+        let padding = max(last.timeIntervalSince(first) * 0.08, 14 * 86_400)
+        return first.addingTimeInterval(-padding)...last.addingTimeInterval(padding)
+    }
+
+    /// Shows every value and the nearest limits, without squashing the line under a very wide range.
+    private func yDomain(_ values: [Double], range: ValueRange?) -> ClosedRange<Double> {
+        let lowest = values.min() ?? 0, highest = values.max() ?? 1
+        let reach = max(highest - lowest, abs(highest) * 0.25, 0.001)
+        var bottom = lowest, top = highest
+        if let low = range?.low { bottom = min(bottom, max(low, lowest - reach)); top = max(top, min(low, highest + reach)) }
+        if let high = range?.high { top = max(top, min(high, highest + reach)); bottom = min(bottom, max(high, lowest - reach)) }
+        let padding = max((top - bottom) * 0.18, reach * 0.1)
+        return max(0, bottom - padding)...(top + padding)
+    }
+}
+
+/// Sets a personal range that replaces the automatic one.
+struct RangeEditor: View {
+    @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let marker: Marker
+    let profile: Profile
+    @State private var isAutomatic = true
+    @State private var low = ""
+    @State private var high = ""
+    @State private var error: String?
+
+    var body: some View {
+        let unit = store.displayUnit(marker)
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Range", selection: $isAutomatic) {
+                        Text("Automatic").tag(true)
+                        Text("My own").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    if isAutomatic {
+                        let auto = marker.automaticRange(sex: profile.sex, age: profile.age(on: .now))
+                        LabeledContent("\(profile.sex.label), \(profile.age(on: .now))", value: auto.map { "\($0.map(unit.fromBase).text()) \(unit.symbol)" } ?? "No automatic range")
+                    } else {
+                        LabeledContent("From") { TextField("No lower limit", text: $low).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                        LabeledContent("To") { TextField("No upper limit", text: $high).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                    }
+                } footer: {
+                    Text(error ?? "In \(unit.symbol), for \(profile.name). Results that have their own lab range keep it.")
+                        .foregroundStyle(error == nil ? Color.secondary : Color.outside)
+                }
+            }
+            .formBackground()
+            .navigationTitle("Normal range")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(unit) } }
+            }
+            .onAppear {
+                if let own = profile.ranges[marker.id]?.map(unit.fromBase) {
+                    isAutomatic = false
+                    low = own.low.map { Num.text($0) } ?? ""
+                    high = own.high.map { Num.text($0) } ?? ""
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func save(_ unit: UnitOption) {
+        var changed = profile
+        if isAutomatic {
+            changed.ranges[marker.id] = nil
+        } else {
+            guard let range = ValueRange(lowText: low, highText: high, commaDecimal: true), !range.isEmpty else {
+                error = "Enter at least one limit. The first must be lower than the second."
+                return
+            }
+            changed.ranges[marker.id] = range.map(unit.toBase)
+        }
+        store.save(changed)
+        dismiss()
+    }
+}
+
+extension ValueRange {
+    /// Nil when a limit is not a number, or the limits are the wrong way round. Empty text means no limit.
+    init?(lowText: String, highText: String, commaDecimal: Bool) {
+        let lowText = lowText.trimmingCharacters(in: .whitespaces), highText = highText.trimmingCharacters(in: .whitespaces)
+        let low = Num.parse(lowText, commaDecimal: commaDecimal), high = Num.parse(highText, commaDecimal: commaDecimal)
+        if (low == nil && !lowText.isEmpty) || (high == nil && !highText.isEmpty) { return nil }
+        if let low, let high, low >= high { return nil }
+        self.init(low: low, high: high)
+    }
+}

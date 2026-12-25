@@ -1,0 +1,111 @@
+name: iOS
+
+# Never starts on an ordinary push. It starts only by hand (once this file is on
+# the default branch), or when .github/run-request.txt changes on the working
+# branch. That file holds one word: "build" or "testflight".
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: What to run
+        type: choice
+        options: [build, testflight]
+        default: build
+  push:
+    branches: [claude/youthful-bell-ie4iry]
+    paths: [.github/run-request.txt]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: macos-26
+    timeout-minutes: 45
+    outputs:
+      target: ${{ steps.target.outputs.target }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Read what was asked for
+        id: target
+        env:
+          INPUT: ${{ inputs.target }}
+        run: |
+          target="${INPUT:-$(tr -d '[:space:]' < .github/run-request.txt)}"
+          case "$target" in build|testflight) ;; *) echo "Unknown target"; exit 1 ;; esac
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Test on a simulator
+        run: |
+          set -o pipefail
+          device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')
+          test -n "$device" || { echo "No iOS 26 iPhone simulator found"; xcrun simctl list devices available; exit 1; }
+          xcodebuild test -project Vialog.xcodeproj -scheme Vialog \
+            -destination "platform=iOS Simulator,id=$device" \
+            -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/test.log"
+      - name: Keep the log if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log
+          path: ${{ runner.temp }}/test.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  testflight:
+    name: Send to TestFlight
+    needs: build
+    if: needs.build.outputs.target == 'testflight'
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      BUNDLE_ID: ${{ vars.APP_BUNDLE_ID || 'com.rainmaker07.vialog' }}
+      TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Prepare the App Store Connect key
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for name in TEAM_ID KEY_ID ISSUER_ID KEY; do
+            test -n "${!name}" || { echo "::error::A signing secret is missing ($name). See README.md."; exit 1; }
+          done
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.p8"
+      # Archived unsigned and signed on export, so no new development certificate is made on each run.
+      - name: Archive
+        run: |
+          xcodebuild archive -project Vialog.xcodeproj -scheme Vialog \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Vialog.xcarchive" \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" DEVELOPMENT_TEAM="$TEAM_ID" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}.${{ github.run_attempt }}" CODE_SIGNING_ALLOWED=NO
+      - name: Sign and upload
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>testFlightInternalTestingOnly</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Vialog.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/key.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.p8"

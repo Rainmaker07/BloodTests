@@ -1,0 +1,18 @@
+{
+  "fill" : {
+    "solid" : "srgb:0.84000,0.15000,0.27000,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        { "image-name" : "level.svg", "name" : "level" },
+        { "image-name" : "drop.svg", "name" : "drop" }
+      ],
+      "shadow" : { "kind" : "neutral", "opacity" : 0.5 },
+      "translucency" : { "enabled" : true, "value" : 0.4 }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : "shared"
+  }
+}
