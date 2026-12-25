@@ -236,7 +236,13 @@ private struct DraftRow: View {
                 }
             }
             HStack {
-                Text("Lab range").foregroundStyle(.secondary)
+                VStack(alignment: .leading) {
+                    Text("Lab range").foregroundStyle(.secondary)
+                    // Shows a one-sided limit the way reports print it: "< 100".
+                    if let range = ValueRange(lowText: draft.low, highText: draft.high, commaDecimal: true), !range.isEmpty {
+                        Text(range.text()).fontWeight(.medium)
+                    }
+                }
                 Spacer()
                 TextField("From", text: $draft.low).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
                     .accessibilityLabel("\(marker.name) lab range from")

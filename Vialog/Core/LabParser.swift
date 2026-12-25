@@ -43,8 +43,12 @@ enum LabParser {
     static func fold(_ text: String) -> String {
         var folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
         folded = folded.replacingOccurrences(of: "\u{00B5}", with: "u").replacingOccurrences(of: "\u{03BC}", with: "u")
-        let superscripts: [Character: Character] = ["⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9"]
-        return String(folded.map { superscripts[$0] ?? $0 })
+        // Including the ways small "<", ">" and dashes come back from a scan.
+        let replacements: [Character: Character] = [
+            "‹": "<", "«": "<", "〈": "<", "＜": "<", "≤": "<", "›": ">", "»": ">", "〉": ">", "＞": ">", "≥": ">",
+            "−": "-", "‐": "-", "‑": "-", "–": "-", "—": "-", "~": "-",
+            "⁰": "0", "¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9"]
+        return String(folded.map { replacements[$0] ?? $0 })
     }
 
     private static func searchable(_ text: String) -> String {
@@ -102,6 +106,11 @@ enum LabParser {
             rest = String(rest[group.range.upperBound...])
         }
         if let generation = rest.prefixMatch(of: #/\D*\d\.?\s*gen[a-z]*\.?/#) { rest = String(rest[generation.range.upperBound...]) }
+        let rangeFirst = splitLeadingRange(from: rest, commaDecimal: country.usesDecimalComma)
+        if let rangeFirst {
+            leadingUnit += " " + rangeFirst.before
+            rest = rangeFirst.rest
+        }
         // Some reports print the unit before the value: "Leukozyten 1000/ul 6,1".
         if let unit = rest.prefixMatch(of: #/\s*((?:1000|10\s*[\^*]?\s*(?:3|6|9|12))\s*/\s*(?:[unp]?l|mm3))(?=\s+\d+(?:[.,]\d+)*(?!\s*[-–—]|[.,\d]))/#) {
             leadingUnit += " " + String(unit.output.1)
@@ -114,7 +123,8 @@ enum LabParser {
         leadingUnit += " " + String(rest[..<number.range.lowerBound])
 
         let commaDecimal = country.usesDecimalComma
-        let (printedRange, unitText) = splitRange(from: tail, commaDecimal: commaDecimal)
+        let (rangeAfter, unitText) = splitRange(from: tail, commaDecimal: commaDecimal)
+        let printedRange = rangeFirst?.range ?? rangeAfter
 
         var warning: String?
         var range = printedRange
@@ -146,6 +156,11 @@ enum LabParser {
         }
         guard let chosen else { return nil }
 
+        // A lone number at the end is probably a limit whose "<" or "-" was lost.
+        if warning == nil, range == nil, unitText.firstMatch(of: #/(?:^|\s)\d+(?:[.,]\d+)*\s*$/#) != nil {
+            warning = "The normal range was not readable"
+        }
+        if rangeFirst?.isOneSided == true { warning = "Check which number is the result" }
         if !number.output.1.isEmpty { warning = "Printed as \(number.output.1)\(digits)" }
         if country.usesDecimalComma && !digits.contains(",") && Num.looksLikeThousands(digits, separator: ".") {
             warning = "\(digits) could mean thousands"
@@ -279,6 +294,21 @@ enum LabParser {
     }
 
     // MARK: Ranges
+
+    /// For reports that print the normal range before the result: "3.9 - 10.2  6.1".
+    private static func splitLeadingRange(from text: String, commaDecimal: Bool)
+        -> (range: ValueRange, before: String, rest: String, isOneSided: Bool)? {
+        guard let match = text.prefixMatch(of: #/([^\d<>]*)((?:\d+(?:[.,]\d+)*\s*(?:-|bis|to)|[<>]\s*=?)\s*\d+(?:[.,]\d+)*)/#),
+              let range = splitRange(from: String(match.output.2), commaDecimal: commaDecimal).range else { return nil }
+        let rest = String(text[match.range.upperBound...])
+        // In "12.1 - 13.5 - 17.2" the first dash is a "low" flag, and 12.1 is the result.
+        guard rest.prefixMatch(of: #/\s*-/#) == nil,
+              // Another number has to follow that is not a limit, nor part of a unit such as 1000/ul.
+              let next = rest.firstMatch(of: #/(?:^|\s)\d+(?:[.,]\d+)*(?![\d.,\/^*]|\s*[\^*])/#),
+              !rest[..<next.range.lowerBound].contains(where: { "<>".contains($0) }),
+              rest[next.range.upperBound...].prefixMatch(of: #/\s*(?:-|bis|to)\s*\d/#) == nil else { return nil }
+        return (range, String(match.output.1), rest, "<>".contains(match.output.2.first ?? " "))
+    }
 
     /// The printed range, and the text without it, so its numbers are never taken for part of a unit.
     static func splitRange(from tail: String, commaDecimal: Bool) -> (range: ValueRange?, rest: String) {

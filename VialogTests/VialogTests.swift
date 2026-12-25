@@ -135,6 +135,73 @@ final class LabParserTests: XCTestCase {
         }
     }
 
+    /// The ranges of a real German report, which prints decimal points.
+    func testRangesOfAGermanPracticeReport() {
+        let rows: [(text: String, marker: String, low: Double?, high: Double?)] = [
+            ("Leukozyten  6.1  1000/µl  3.9 - 10.2", "wbc", 3.9, 10.2),
+            ("Erythrozyten  4.90  Mill/µl  4.30 - 5.75", "rbc", 4.3, 5.75),
+            ("Hämoglobin  14.8  g/dl  13.5 - 17.2", "hemoglobin", 13.5, 17.2),
+            ("Hämatokrit  44.1  %  39.5 - 50.5", "hematocrit", 39.5, 50.5),
+            ("MCV  90  fl  80 - 99", "mcv", 80, 99),
+            ("MCH  30.2  pg  27.0 - 33.5", "mch", 27, 33.5),
+            ("MCHC  33.5  g/dl  31.5 - 36.0", "mchc", 31.5, 36),
+            ("Thrombozyten  236  1000/µl  150 - 370", "platelets", 150, 370),
+            ("RDW  12.9  %  9.0 - 17.0", "rdw", 9, 17),
+            ("Glucose  92  mg/dl  < 100", "glucose", nil, 100),
+            ("Bilirubin gesamt  0.60  mg/dl  0.20 - 1.20", "bilirubin", 0.2, 1.2),
+            ("GOT  24  U/l  < 50", "ast", nil, 50),
+            ("GPT  28  U/l  < 50", "alt", nil, 50),
+            ("Gamma-GT  22  U/l  11 - 59", "ggt", 11, 59),
+            ("Alkalische Phosphatase  70  U/l  40 - 150", "alp", 40, 150),
+            ("Cholesterin  180  mg/dl  < 190", "cholesterol", nil, 190),
+            ("HDL-Cholesterin  52  mg/dl  > 40", "hdl", 40, nil),
+            ("Non-HDL-Cholesterin  128  mg/dl  < 145", "nonhdl", nil, 145),
+            ("LDL-Cholesterin  110  mg/dl  < 115", "ldl", nil, 115),
+            ("Triglyceride  110  mg/dl  < 150", "triglycerides", nil, 150),
+            ("Kreatinin  0.92  mg/dl  0.72 - 1.25", "creatinine", 0.72, 1.25)
+        ]
+        for row in rows {
+            let result = parse(row.text, .germany)
+            XCTAssertEqual(result?.markerID, row.marker, row.text)
+            XCTAssertEqual(result?.labRange, ValueRange(low: row.low, high: row.high), row.text)
+            XCTAssertNil(result?.warning, row.text)
+        }
+    }
+
+    func testOneSidedLimitsInOtherForms() {
+        for limit in ["<100", "< 100", "‹ 100", "≤ 100", "<= 100", "bis 100", "(< 100)", "unter 100"] {
+            XCTAssertEqual(parse("Glucose  92  mg/dl  \(limit)", .germany)?.labRange, ValueRange(low: nil, high: 100), limit)
+        }
+        for limit in [">40", "› 40", "≥ 40", "über 40"] {
+            XCTAssertEqual(parse("HDL-Cholesterin  52  mg/dl  \(limit)", .germany)?.labRange, ValueRange(low: 40, high: nil), limit)
+        }
+        // The "<" was lost, so the app asks instead of guessing.
+        XCTAssertNotNil(parse("GOT  24  U/l  50", .germany)?.warning)
+        XCTAssertNil(parse("GOT  24  U/l  50", .germany)?.labRange)
+    }
+
+    func testRangeBeforeTheResult() {
+        let blood = parse("Leukozyten  3.9 - 10.2  6.1  1000/µl", .germany)
+        XCTAssertEqual(blood, ParsedResult(markerID: "wbc", value: 6.1, unit: "1000/µL", labRange: ValueRange(low: 3.9, high: 10.2)))
+        let glucose = parse("Glucose  < 100  92  mg/dl", .germany)
+        XCTAssertEqual(glucose?.value, 92)
+        XCTAssertEqual(glucose?.labRange, ValueRange(low: nil, high: 100))
+        // A minus sign after the result is a "low" flag here.
+        let low = parse("Hämoglobin  12.1  -  13.5 - 17.2  g/dl", .germany)
+        XCTAssertEqual(low?.value, 12.1)
+        XCTAssertEqual(low?.labRange, ValueRange(low: 13.5, high: 17.2))
+        // Here "<" belongs to the result.
+        XCTAssertEqual(parse("CRP  < 0.6  mg/l  < 5", .germany)?.value, 0.6)
+        XCTAssertEqual(parse("CRP  < 0.6  mg/l  0 - 5", .germany)?.value, 0.6)
+    }
+
+    func testRangeText() {
+        let locale = Locale(identifier: "en_GB")
+        XCTAssertEqual(ValueRange(low: nil, high: 100).text(locale: locale), "< 100")
+        XCTAssertEqual(ValueRange(low: 40, high: nil).text(locale: locale), "> 40")
+        XCTAssertEqual(ValueRange(low: 0.72, high: 1.25).text(locale: locale), "0.72 to 1.25")
+    }
+
     func testUnitColumnCanBeAnywhere() {
         let expected = ParsedResult(markerID: "wbc", value: 6.1, unit: "1000/µL", labRange: ValueRange(low: 4, high: 10))
         XCTAssertEqual(parse("Leukozyten  6,1  1000/µl  4,0 - 10,0", .germany), expected)

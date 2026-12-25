@@ -56,8 +56,8 @@ struct ValueRange: Codable, Hashable {
     func text(locale: Locale = .current) -> String {
         switch (low, high) {
         case let (low?, high?): return "\(Num.text(low, locale: locale)) to \(Num.text(high, locale: locale))"
-        case let (low?, nil): return "from \(Num.text(low, locale: locale))"
-        case let (nil, high?): return "up to \(Num.text(high, locale: locale))"
+        case let (low?, nil): return "> \(Num.text(low, locale: locale))"
+        case let (nil, high?): return "< \(Num.text(high, locale: locale))"
         default: return "not set"
         }
     }
