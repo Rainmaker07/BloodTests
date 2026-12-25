@@ -108,6 +108,40 @@ final class EvaluationTests: XCTestCase {
         XCTAssertEqual(try check("ldl", nil, 115, 100).summary(unit: unit, locale: locale), "Lab range is in line with ESC/EAS limits")
     }
 
+    func testChangingTheMarkerChecksAgain() throws {
+        func marker(_ id: String) throws -> Marker { try XCTUnwrap(Catalog.byID[id]) }
+        func check(_ draft: DraftResult) throws -> RangeCheck? {
+            let result = try XCTUnwrap(draft.result()), found = try marker(draft.markerID)
+            return RangeCheck.of(lab: try XCTUnwrap(result.labRange), value: result.value, marker: found, sex: .male, age: 38)
+        }
+        var draft = DraftResult(ParsedResult(markerID: "glucose_random", value: 78, unit: "mg/dL",
+                                             labRange: ValueRange(low: 70, high: 140), warning: "Hard to read"))
+        XCTAssertEqual(try check(draft)?.isInLine, true)
+
+        // 140 is fine after a meal, but not as a fasting limit.
+        draft.change(to: try marker("glucose"), country: .germany)
+        XCTAssertEqual(draft.markerID, "glucose")
+        XCTAssertEqual(draft.value, "78")
+        XCTAssertEqual(draft.result()?.labRange, ValueRange(low: 70, high: 140))
+        XCTAssertEqual(try check(draft)?.differences.map(\.reference), [100])
+        XCTAssertEqual(draft.warning, "Hard to read")
+
+        // An unlikely value is flagged, and cleared again once the marker fits.
+        draft.warning = nil
+        draft.change(to: try marker("bilirubin"), country: .germany)
+        XCTAssertEqual(draft.warning, LabParser.unusualValue)
+        draft.change(to: try marker("glucose"), country: .germany)
+        XCTAssertNil(draft.warning)
+
+        // The unit does not exist for the new marker.
+        draft.change(to: try marker("ast"), country: .germany)
+        XCTAssertEqual(draft.unit, "U/L")
+        XCTAssertEqual(draft.warning, "Check the unit")
+
+        XCTAssertTrue(try marker("glucose").isSimilar(to: try marker("glucose_random")))
+        XCTAssertFalse(try marker("glucose").isSimilar(to: try marker("ast")))
+    }
+
     func testRangeScale() throws {
         func scale(_ value: Double, _ low: Double?, _ high: Double?) -> RangeScale? {
             RangeScale(Evaluation(value: value, range: ValueRange(low: low, high: high), origin: .lab))

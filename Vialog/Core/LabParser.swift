@@ -181,12 +181,15 @@ enum LabParser {
         if country.usesDecimalComma && !digits.contains(",") && Num.looksLikeThousands(digits, separator: ".") {
             warning = "\(digits) could mean thousands"
         }
-        if isUnlikely(chosen.unit.toBase(amount), for: chosen.marker) { warning = "Unusual value" }
+        if isUnlikely(chosen.unit.toBase(amount), for: chosen.marker) { warning = unusualValue }
         if line.confidence < 0.5 { warning = "Hard to read" }
         return ParsedResult(markerID: chosen.marker.id, value: amount, unit: chosen.unit.symbol, labRange: range, warning: warning)
     }
 
-    private static func isUnlikely(_ value: Double, for marker: Marker) -> Bool {
+    static let unusualValue = "Unusual value"
+
+    /// Far outside any normal range, which often means a wrong marker, unit or digit.
+    static func isUnlikely(_ value: Double, for marker: Marker) -> Bool {
         if value == 0 { return true }
         let highest = marker.rules.compactMap(\.range.high).max()
         let lowest = marker.rules.compactMap(\.range.low).min()

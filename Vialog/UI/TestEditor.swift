@@ -34,6 +34,28 @@ struct DraftResult: Identifiable {
         warning = parsed.warning
     }
 
+    /// Corrects which marker this is. The value and lab range stay as printed, and are checked again.
+    mutating func change(to marker: Marker, country: LabCountry) {
+        guard marker.id != markerID else { return }
+        markerID = marker.id
+        if marker.unit(unit) == nil {
+            unit = marker.usualUnit(in: country).symbol
+            warning = "Check the unit"
+        } else {
+            recheck(marker)
+        }
+    }
+
+    /// Looks for an unlikely value after the marker or unit changed. Other warnings stay until someone checks them.
+    mutating func recheck(_ marker: Marker) {
+        guard let option = marker.unit(unit), let number = Num.parse(value, commaDecimal: true) else { return }
+        if LabParser.isUnlikely(option.toBase(number), for: marker) {
+            warning = LabParser.unusualValue
+        } else if warning == LabParser.unusualValue {
+            warning = nil
+        }
+    }
+
     /// Full precision, so editing a test never rounds a saved value.
     private static func text(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...8)).grouping(.never))
@@ -92,14 +114,17 @@ struct TestEditor: View {
                 }
                 Section {
                     ForEach($drafts) { $draft in
-                        if let marker = store.marker(draft.markerID) { DraftRow(draft: $draft, marker: marker, date: date) }
+                        if let marker = store.marker(draft.markerID) { 
+                            DraftRow(draft: $draft, marker: marker, date: date, country: country,
+                                     used: Set(drafts.map(\.markerID)).subtracting([draft.markerID]))
+                        }
                     }
                     .onDelete { drafts.remove(atOffsets: $0) }
                     Button("Add a marker", systemImage: "plus") { picksMarker = true }
                 } header: {
                     Text("Results")
                 } footer: {
-                    Text("Swipe a result to remove it.")
+                    Text("Tap a name if the scan picked the wrong marker. Swipe a result to remove it.")
                 }
             }
             .formBackground()
@@ -221,6 +246,10 @@ private struct DraftRow: View {
     @Binding var draft: DraftResult
     let marker: Marker
     let date: Date
+    let country: LabCountry
+    /// Markers of the other rows, as each can only appear once in a test.
+    let used: Set<String>
+    @State private var changesMarker = false
 
     private var check: RangeCheck? {
         guard let profile = store.profile, let result = draft.result(), let lab = result.labRange,
@@ -231,13 +260,26 @@ private struct DraftRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(marker.name).fontWeight(.medium)
+                Button { changesMarker = true } label: {
+                    HStack(spacing: 5) {
+                        Text(marker.name).fontWeight(.medium).multilineTextAlignment(.leading)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Color.brand)
+                    }
+                    .foregroundStyle(Color.primary)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(marker.name)
+                .accessibilityHint("Changes which marker this is")
                 Spacer()
                 TextField("Value", text: $draft.value)
                     .keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.title3.bold()).frame(maxWidth: 110)
                     .accessibilityLabel("\(marker.name) value")
                 if marker.units.count > 1 {
-                    Menu(draft.unit) { ForEach(marker.units, id: \.symbol) { option in Button(option.symbol) { draft.unit = option.symbol } } }
+                    Menu(draft.unit) { ForEach(marker.units, id: \.symbol) { option in Button(option.symbol) {
+                        draft.unit = option.symbol
+                        draft.recheck(marker)
+                    } } }
                         .accessibilityLabel("Unit, \(draft.unit)")
                 } else {
                     Text(draft.unit).foregroundStyle(.secondary)
@@ -262,6 +304,9 @@ private struct DraftRow: View {
             if let check, let unit = marker.unit(draft.unit) {
                 Label(check.summary(unit: unit), systemImage: check.isInLine ? "checkmark.circle" : "info.circle")
                     .font(.footnote).foregroundStyle(check.isInLine ? .secondary : .primary)
+            } else if !draft.low.isEmpty || !draft.high.isEmpty {
+                Label("No typical range to compare this lab range with", systemImage: "info.circle")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             if let warning = draft.warning {
                 HStack {
@@ -273,6 +318,9 @@ private struct DraftRow: View {
             }
         }
         .onChange(of: draft.value) { draft.warning = nil }
+        .sheet(isPresented: $changesMarker) {
+            MarkerPicker(used: used, current: marker) { draft.change(to: $0, country: country) }
+        }
     }
 }
 
@@ -280,6 +328,8 @@ struct MarkerPicker: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let used: Set<String>
+    /// The marker being corrected, if any. Easily confused ones are then listed first.
+    var current: Marker?
     let onPick: (Marker) -> Void
     @State private var search = ""
     @State private var addsCustom = false
@@ -288,6 +338,10 @@ struct MarkerPicker: View {
         NavigationStack {
             List {
                 Button("Create your own marker", systemImage: "plus") { addsCustom = true }
+                if let current, search.isEmpty {
+                    let similar = store.allMarkers.filter { $0.isSimilar(to: current) && !used.contains($0.id) }
+                    if !similar.isEmpty { Section("Similar to \(current.name)") { ForEach(similar) { row($0) } } }
+                }
                 ForEach(BodySystem.allCases) { system in
                     let markers = store.allMarkers.filter { marker in
                         marker.system == system && !used.contains(marker.id)
@@ -295,16 +349,13 @@ struct MarkerPicker: View {
                     }
                     if !markers.isEmpty {
                         Section(system.label) {
-                            ForEach(markers) { marker in
-                                Button {
-                                    onPick(marker)
-                                    dismiss()
-                                } label: {
-                                    LabeledContent(marker.name, value: marker.units[0].symbol).foregroundStyle(.primary)
-                                }
-                            }
+                            ForEach(markers) { row($0) }
                         }
                     }
+                }
+                if !used.isEmpty {
+                    Text("Markers already in this test are not listed. Remove the other result first if you need one of them.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .formBackground()
@@ -317,6 +368,18 @@ struct MarkerPicker: View {
                     onPick(marker)
                     dismiss()
                 }
+            }
+        }
+    }
+
+    private func row(_ marker: Marker) -> some View {
+        Button {
+            onPick(marker)
+            dismiss()
+        } label: {
+            HStack {
+                LabeledContent(marker.name, value: marker.units[0].symbol).foregroundStyle(.primary)
+                if marker.id == current?.id { Image(systemName: "checkmark").foregroundStyle(Color.brand).accessibilityLabel("Selected") }
             }
         }
     }

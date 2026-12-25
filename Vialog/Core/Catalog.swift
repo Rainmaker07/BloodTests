@@ -63,6 +63,15 @@ struct Marker: Identifiable, Hashable {
 }
 
 extension Marker {
+    /// Markers that are easily mixed up share a word: "Fasting glucose" and "Glucose, not fasting".
+    func isSimilar(to other: Marker) -> Bool {
+        let common: Set<String> = ["total", "free", "direct", "share", "cells", "acid", "vitamin", "count", "with", "time", "value"]
+        func words(_ name: String) -> Set<String> {
+            Set(name.lowercased().split { !$0.isLetter }.map(String.init).filter { $0.count > 3 }).subtracting(common)
+        }
+        return id != other.id && !words(name).isDisjoint(with: words(other.name))
+    }
+
     init(custom: CustomMarker) {
         self.init(
             id: custom.id, name: custom.name, system: .custom,
