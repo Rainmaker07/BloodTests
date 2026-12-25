@@ -91,6 +91,7 @@ struct WelcomeView: View {
                 Text("Keep your blood tests in one place, see what is in range, and follow each marker over time.").font(.title3)
                 Text("Vialog explains values. It does not diagnose. Talk to a doctor about results that worry you.")
                     .font(.subheadline).foregroundStyle(.secondary)
+                LockToggle().card()
                 Button { isAdding = true } label: { Text("Create your profile").frame(maxWidth: .infinity) }
                     .buttonStyle(.glassProminent).controlSize(.extraLarge).padding(.top, 12)
             }

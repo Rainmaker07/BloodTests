@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(AppLock.settingKey) private var lockEnabled = false
     @State private var editedProfile: Profile?
     @State private var addsProfile = false
     @State private var addsReminder = false
@@ -34,7 +33,7 @@ struct SettingsView: View {
                     Text("This only changes how values are shown. Changing it resets units you chose for single markers.")
                 }
                 Section("Privacy") {
-                    Toggle("Lock with Face ID or passcode", isOn: Binding(get: { lockEnabled }, set: setLock))
+                    LockToggle()
                     NavigationLink("Backup and restore") { BackupView() }
                 }
                 Section("Reminders") { Button("Add a retest reminder", systemImage: "bell") { addsReminder = true } }
@@ -69,10 +68,16 @@ struct SettingsView: View {
             .sheet(isPresented: $addsReminder) { ReminderEditor() }
         }
     }
+}
 
-    /// Checks that unlocking works before the lock is changed.
-    private func setLock(_ on: Bool) {
-        Task { if await AppLock.authenticate(on ? "Turn on the lock" : "Turn off the lock") { lockEnabled = on } }
+/// Turns the lock on or off, after checking that Face ID or the passcode works.
+struct LockToggle: View {
+    @AppStorage(AppLock.settingKey) private var isOn = false
+
+    var body: some View {
+        Toggle("Lock with Face ID", systemImage: "faceid", isOn: Binding(get: { isOn }, set: { on in
+            Task { if await AppLock.authenticate(on ? "Turn on the lock" : "Turn off the lock") { isOn = on } }
+        }))
     }
 }
 
