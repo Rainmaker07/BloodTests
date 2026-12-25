@@ -80,16 +80,24 @@ enum LabParser {
         }
         guard let match else { return nil }
 
-        let rest = String(characters[match.end...])
+        var rest = String(characters[match.end...]).split(separator: " ", omittingEmptySubsequences: false)
+            .map(repairUnit).joined(separator: " ")
+        // Some reports print the unit before the value: "Leukozyten 1000/ul 6,1".
+        var leadingUnit = ""
+        if let unit = rest.prefixMatch(of: #/\s*((?:1000|10\s*[\^*]?\s*(?:3|6|9|12))\s*/\s*(?:[unp]?l|mm3))(?=\s+\d+(?:[.,]\d+)*(?!\s*[-–—]|[.,\d]))/#) {
+            leadingUnit = String(unit.output.1)
+            rest = String(rest[unit.range.upperBound...])
+        }
         guard let number = rest.firstMatch(of: #/([<>≤≥]?)\s*(\d+(?:[.,]\d+)*)/#) else { return nil }
         let digits = String(number.output.2)
         guard let value = Num.parse(digits, commaDecimal: country.usesDecimalComma) else { return nil }
         let tail = String(rest[number.range.upperBound...])
+        leadingUnit += " " + String(rest[..<number.range.lowerBound])
 
         var warning: String?
         var chosen: (marker: Marker, unit: UnitOption)?
         for marker in match.name.markers {
-            if let unit = findUnit(for: marker, in: tail) { chosen = (marker, unit); break }
+            if let unit = findUnit(for: marker, in: tail) ?? findUnit(for: marker, in: leadingUnit) { chosen = (marker, unit); break }
         }
         if chosen == nil {
             let marker = match.name.markers[0]
@@ -119,9 +127,22 @@ enum LabParser {
 
     // MARK: Units
 
+    /// Undoes common misreadings of small print: "mg/d1" for mg/dl, "f1" for fl, "1000/yl" for 1000/µl.
+    static func repairUnit(_ word: Substring) -> String {
+        if word.wholeMatch(of: #/f[1i|!]/#) != nil { return "fl" }
+        guard let match = word.wholeMatch(of: #/([a-z]+\.?|1000|10[\^*]?\d{1,2})/([dmunpyj]?)[l1i|!]/#) else { return String(word) }
+        let amount = String(match.output.1)
+        var prefix = String(match.output.2)
+        let isCount = amount.first == "1" || ["tsd", "tsd.", "mill", "mill.", "mio", "mio."].contains(amount)
+        if prefix == "y" || prefix == "j" || (prefix == "p" && isCount) { prefix = "u" }
+        return "\(amount)/\(prefix)l"
+    }
+
     private static let otherSpellings: [String: [String]] = [
-        "10⁹/L": ["10e9/l", "g/l", "giga/l", "gpt/l", "/nl", "103/ul", "10e3/ul", "103/mm3", "k/ul", "tsd/ul", "tsd./ul", "thou/ul", "thousand/ul", "103/cumm"],
-        "10¹²/L": ["10e12/l", "t/l", "tera/l", "tpt/l", "/pl", "106/ul", "10e6/ul", "106/mm3", "m/ul", "mio/ul", "mio./ul", "mill/ul", "million/ul", "mill/cumm", "million/cumm", "mill/mm3"],
+        "10⁹/L": ["10e9/l", "g/l", "giga/l", "gpt/l", "/nl"],
+        "1000/µL": ["103/ul", "10e3/ul", "103/mm3", "1000/mm3", "k/ul", "tsd/ul", "tsd./ul", "thou/ul", "thousand/ul", "103/cumm"],
+        "10¹²/L": ["10e12/l", "t/l", "tera/l", "tpt/l", "/pl"],
+        "Mill/µL": ["106/ul", "10e6/ul", "106/mm3", "m/ul", "mio/ul", "mio./ul", "mill./ul", "million/ul", "mill/cumm", "million/cumm", "mill/mm3"],
         "/µL": ["/cumm", "/mm3", "/cmm", "cells/cumm", "cells/ul"],
         "lakh/µL": ["lakhs/ul", "lakhs/cumm", "lakh/cumm", "lac/cumm", "lacs/cumm"],
         "mIU/L": ["mu/l", "uiu/ml", "uu/ml", "miu/l", "mie/l", "uie/ml", "mciu/ml"],

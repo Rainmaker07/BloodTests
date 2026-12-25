@@ -110,6 +110,48 @@ final class LabParserTests: XCTestCase {
         XCTAssertEqual(parse("25-OH-Vitamin D  18,0  ng/ml  30 - 100", .germany)?.value, 18)
     }
 
+    /// Every unit from a real German report, in its printed order.
+    func testUnitsOfAGermanPracticeReport() {
+        let rows: [(text: String, marker: String, value: Double, unit: String)] = [
+            ("Leukozyten  6,1  1000/µl", "wbc", 6.1, "1000/µL"),
+            ("Erythrozyten  4,9  Mill/µl", "rbc", 4.9, "Mill/µL"),
+            ("Hämoglobin  14,8  g/dl", "hemoglobin", 14.8, "g/dL"),
+            ("Hämatokrit  44,1  %", "hematocrit", 44.1, "%"),
+            ("MCV  90  fl", "mcv", 90, "fL"),
+            ("MCH  30,2  pg", "mch", 30.2, "pg"),
+            ("MCHC  33,5  g/dl", "mchc", 33.5, "g/dL"),
+            ("Thrombozyten  236  1000/µl", "platelets", 236, "1000/µL"),
+            ("RDW  12,9  %", "rdw", 12.9, "%"),
+            ("Kreatinin  0,92  mg/dl", "creatinine", 0.92, "mg/dL"),
+            ("Gamma-GT  22  U/l", "ggt", 22, "U/L"),
+            ("Triglyceride  110  mg/dl", "triglycerides", 110, "mg/dL")
+        ]
+        for row in rows {
+            let result = parse(row.text, .germany)
+            XCTAssertEqual(result?.markerID, row.marker, row.text)
+            XCTAssertEqual(result?.value, row.value, row.text)
+            XCTAssertEqual(result?.unit, row.unit, row.text)
+            XCTAssertNil(result?.warning, row.text)
+        }
+    }
+
+    func testUnitColumnCanBeAnywhere() {
+        let expected = ParsedResult(markerID: "wbc", value: 6.1, unit: "1000/µL", labRange: ValueRange(low: 4, high: 10))
+        XCTAssertEqual(parse("Leukozyten  6,1  1000/µl  4,0 - 10,0", .germany), expected)
+        XCTAssertEqual(parse("Leukozyten  6,1  4,0 - 10,0  1000/µl", .germany), expected)
+        XCTAssertEqual(parse("Leukozyten  1000/µl  6,1  4,0 - 10,0", .germany), expected)
+        // Here 1000 really is the value.
+        XCTAssertEqual(parse("Absolute Lymphocyte Count  1000/µl  1000 - 4000", .india)?.value, 1000)
+    }
+
+    func testMisreadUnitsAreRepaired() {
+        XCTAssertEqual(parse("Thrombozyten  236  1000/yl", .germany)?.unit, "1000/µL")
+        XCTAssertEqual(parse("Erythrozyten  4,9  Mill/pl", .germany)?.unit, "Mill/µL")
+        XCTAssertEqual(parse("Kreatinin  0,92  mg/d1", .germany)?.unit, "mg/dL")
+        XCTAssertEqual(parse("GOT  U/1  24", .germany)?.value, 24)
+        XCTAssertNil(parse("MCV  90  f1", .germany)?.warning)
+    }
+
     func testBritishAndIndianRows() {
         XCTAssertEqual(parse("Haemoglobin  148  g/L  130 - 170", .uk)?.unit, "g/L")
         XCTAssertEqual(parse("Vitamin B12  350  pg/mL  200-900", .india)?.value, 350)
