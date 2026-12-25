@@ -92,7 +92,7 @@ struct TestEditor: View {
                 }
                 Section {
                     ForEach($drafts) { $draft in
-                        if let marker = store.marker(draft.markerID) { DraftRow(draft: $draft, marker: marker) }
+                        if let marker = store.marker(draft.markerID) { DraftRow(draft: $draft, marker: marker, date: date) }
                     }
                     .onDelete { drafts.remove(atOffsets: $0) }
                     Button("Add a marker", systemImage: "plus") { picksMarker = true }
@@ -217,8 +217,16 @@ struct TestEditor: View {
 }
 
 private struct DraftRow: View {
+    @Environment(Store.self) private var store
     @Binding var draft: DraftResult
     let marker: Marker
+    let date: Date
+
+    private var check: RangeCheck? {
+        guard let profile = store.profile, let result = draft.result(), let lab = result.labRange,
+              let unit = marker.unit(result.unit) else { return nil }
+        return RangeCheck.of(lab: lab.map(unit.toBase), value: unit.toBase(result.value), marker: marker, sex: profile.sex, age: profile.age(on: date))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -251,6 +259,10 @@ private struct DraftRow: View {
                     .accessibilityLabel("\(marker.name) lab range to")
             }
             .font(.subheadline)
+            if let check, let unit = marker.unit(draft.unit) {
+                Label(check.summary(unit: unit), systemImage: check.isInLine ? "checkmark.circle" : "info.circle")
+                    .font(.footnote).foregroundStyle(check.isInLine ? .secondary : .primary)
+            }
             if let warning = draft.warning {
                 HStack {
                     Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Color.outside)

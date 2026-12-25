@@ -81,6 +81,33 @@ final class EvaluationTests: XCTestCase {
         XCTAssertEqual(evaluation.status, .normal)
     }
 
+    func testLabRangesAreComparedWithPublishedOnes() throws {
+        func check(_ id: String, _ low: Double?, _ high: Double?, _ value: Double, _ sex: Sex = .male) throws -> RangeCheck {
+            let marker = try XCTUnwrap(Catalog.byID[id])
+            return try XCTUnwrap(RangeCheck.of(lab: ValueRange(low: low, high: high), value: value, marker: marker, sex: sex, age: 38), id)
+        }
+        let inLine: [(String, Double?, Double?)] = [
+            ("wbc", 3.9, 10.2), ("rbc", 4.3, 5.75), ("hemoglobin", 13.5, 17.2), ("hematocrit", 39.5, 50.5), ("mcv", 80, 99), ("mch", 27, 33.5),
+            ("mchc", 31.5, 36), ("platelets", 150, 370), ("glucose", nil, 100), ("ast", nil, 50), ("alt", nil, 50), ("ggt", 11, 59),
+            ("cholesterol", nil, 190), ("hdl", 40, nil), ("nonhdl", nil, 145), ("ldl", nil, 115), ("triglycerides", nil, 150), ("creatinine", 0.72, 1.25)
+        ]
+        for (id, low, high) in inLine { XCTAssertTrue(try check(id, low, high, 1).isInLine, id) }
+
+        // A higher upper limit that would hide a raised value by the typical range.
+        let alp = try check("alp", 40, 150, 140)
+        XCTAssertEqual(alp.differences.map(\.reference), [130])
+        XCTAssertTrue(alp.changesStatus)
+        XCTAssertEqual(alp.referenceStatus, .high)
+        XCTAssertFalse(try check("alp", 40, 150, 90).changesStatus)
+        XCTAssertFalse(try check("rdw", 9, 17, 13).isInLine)
+
+        let unit = try XCTUnwrap(Catalog.byID["ldl"]).baseUnit
+        let locale = Locale(identifier: "en_GB")
+        XCTAssertEqual(try check("ldl", nil, 160, 140).summary(unit: unit, locale: locale),
+                       "The lab's upper limit is higher than the ESC/EAS limit of 116 mg/dL. By that limit this result would be: High.")
+        XCTAssertEqual(try check("ldl", nil, 115, 100).summary(unit: unit, locale: locale), "Lab range is in line with ESC/EAS limits")
+    }
+
     func testCalculatedValues() throws {
         var test = BloodTest(profileID: UUID(), date: date, country: .germany)
         test.results = [
@@ -165,6 +192,52 @@ final class LabParserTests: XCTestCase {
             XCTAssertEqual(result?.markerID, row.marker, row.text)
             XCTAssertEqual(result?.labRange, ValueRange(low: row.low, high: row.high), row.text)
             XCTAssertNil(result?.warning, row.text)
+        }
+    }
+
+    /// Names as printed by a real German lab. The values are made up.
+    func testNamesOfAGermanPracticeReport() {
+        let rows: [(text: String, marker: String, value: Double)] = [
+            ("MCV (Hk/Ery-Zahl)  90  fl  80 - 99", "mcv", 90),
+            ("MCH (Hb/Ery-Zahl)  30.2  pg  27.0 - 33.5", "mch", 30.2),
+            ("MCHC (Hb/Hk)  33.5  g/dl  31.5 - 36.0", "mchc", 33.5),
+            ("RDW-CV: Ery-Volumenverteilungsbr.  12.9  %  9.0 - 17.0", "rdw", 12.9),
+            ("Glucose (nüchtern) i. cNaF-Pl.(enz.)  92  mg/dl  < 100", "glucose", 92),
+            ("Bilirubin (gesamt) i.S.  (Photom.)  0.60  mg/dl  0.20 - 1.20", "bilirubin", 0.6),
+            ("Bilirubin (direkt) i.S.  (Photom.)  0.20  mg/dl  < 0.30", "bilirubin_direct", 0.2),
+            ("ASAT (GOT) i.S.  (enz.)  24  U/l  < 50", "ast", 24),
+            ("ALAT (GPT) i.S.  (enz.)  28  U/l  < 50", "alt", 28),
+            ("GGT i.S.  (enz.)  22  U/l  11 - 59", "ggt", 22),
+            ("Alkalische Phosphatase i.S.  (enz.)  70  U/l  40 - 150", "alp", 70),
+            ("Cholesterin i.S.  (enz.)  180  mg/dl  < 190", "cholesterol", 180),
+            ("HDL-Cholesterin i.S.  (enz.)  52  mg/dl  > 40", "hdl", 52),
+            ("NON-HDL  128  mg/dl  < 145", "nonhdl", 128),
+            ("LDL-Cholesterin i.S.  (Photom.)  110  mg/dl  < 115", "ldl", 110),
+            ("Triglyceride i.S.  (enz.)  110  mg/dl  < 150", "triglycerides", 110),
+            ("Kreatinin i.S.  (enz.)  0.92  mg/dl  0.72 - 1.25", "creatinine", 0.92),
+            ("eGFR, auf Kreatinin bezogen  99  > 60", "egfr", 99),
+            ("Harnsäure i.S.  (enz.)  5.1  mg/dl  3.5 - 7.2", "uric_acid", 5.1),
+            ("Ferritin i.S.  (CMIA)  120  ng/ml  22 - 275", "ferritin", 120),
+            ("Albumin i.S.  (Colorim.)  45  g/l  35 - 52", "albumin", 45),
+            ("TSH basal i.S.  (CMIA)  1.80  mU/l  0.35 - 4.94", "tsh", 1.8)
+        ]
+        for row in rows {
+            let result = parse(row.text, .germany)
+            XCTAssertEqual(result?.markerID, row.marker, row.text)
+            XCTAssertEqual(result?.value, row.value, row.text)
+            XCTAssertNotNil(result?.labRange, row.text)
+            XCTAssertNil(result?.warning, row.text)
+        }
+        XCTAssertEqual(parse("PT (INR)  1.0", .india)?.markerID, "inr")
+        XCTAssertEqual(parse("T4 (frei)  1.2  ng/dl", .germany)?.markerID, "ft4")
+    }
+
+    func testNotesBetweenRowsAreIgnored() {
+        for note in ["Kleines Blutbild i. EDTA-Blut", "Risiko (siehe Diagnostikinfo 378):", "Sehr hohes Risiko/Sekundärprävention: < 55 mg/dl und",
+                     "Reduktion um mindestens 50 %", "Hohes Risiko: < 70 mg/dl und Reduktion um mindestens 50 %", "Niedriges/moderates Risiko: < 100 mg/dl",
+                     "ml/min per 1.73 qm; Abschätzung nach der CKD-EPI-Formel.", "Therapieziel bei symptomatischer Gicht <6 mg/dl",
+                     "< 15 ng/ml entleerte Eisenspeicher", "> 150 ng/ml gefüllte Eisenspeicher, Entzündungsreaktion"] {
+            XCTAssertNil(parse(note, .germany), note)
         }
     }
 

@@ -13,7 +13,7 @@ A blood test tracker for iPhone (iOS 26 or later), written in SwiftUI with Liqui
 - `Vialog/Icons`: the app icon and two alternatives
 - `VialogTests`: tests for the core
 
-Values are stored as printed on the report. The range used for a result is, in order: the one from the report, your own, then the automatic one. Automatic ranges are typical adult values and common decision limits. They have not been medically reviewed. Vialog does not diagnose.
+Values are stored as printed on the report. The range used for a result is, in order: the one from the report, your own, then the automatic one. Automatic ranges are typical adult values and common decision limits. They have not been medically reviewed. The printed range is also compared with published limits (WHO, ADA, ESC/EAS, KDIGO) where they exist, or else the typical range. This never changes a result's status. Vialog does not diagnose.
 
 All data stays on the phone. The app makes no network requests.
 

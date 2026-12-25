@@ -6,7 +6,7 @@ rbc|Red cells|blood|Mill/µL;10¹²/L|m:4.4-5.9;f:3.8-5.2|10¹²/L|erythrozyten;
 mcv|MCV|blood|fL|80-100||mean cell volume;mean corpuscular volume|Average red cell size. Low can suggest iron deficiency, high B12 or folate deficiency.
 mch|MCH|blood|pg;fmol*16.114|27-33||hbe;mean cell haemoglobin;mean corpuscular hemoglobin|Average amount of hemoglobin per red cell.
 mchc|MCHC|blood|g/dL;g/L*0.1;mmol/L*1.6114|32-36|g/L||Concentration of hemoglobin inside red cells.
-rdw|RDW|blood|%|11.5-14.5||rdw cv;evb;red cell distribution width;erythrozytenverteilungsbreite;ery verteilungsbreite;rdw c|How much red cells vary in size.
+rdw|RDW|blood|%|11.5-14.5||rdw cv;evb;ery volumenverteilungsbreite;erythrozyten volumenverteilungsbreite;red cell distribution width;erythrozytenverteilungsbreite;ery verteilungsbreite;rdw c|How much red cells vary in size.
 wbc|White cells|blood|1000/µL;10⁹/L;/µL*0.001|4-11|10⁹/L|leukozyten;leukocytes;leucocytes;wbc;wbc count;white blood cells;white blood cell count;white cell count;total leucocyte count;total leukocyte count;tlc;leukos;leuko|Immune cells. Often raised by infection or inflammation.
 neutrophils|Neutrophils|blood|1000/µL;10⁹/L;/µL*0.001|1.8-7.5|10⁹/L|neutrophile;neutrophile granulozyten;neutrophil count;absolute neutrophil count|White cells that fight bacteria.
 neutrophils_pct|Neutrophils (share)|blood|%|40-75||neutrophils;neutrophile;neutrophile granulozyten;segmentkernige|Neutrophils as a share of white cells.
@@ -27,9 +27,9 @@ transferrin|Transferrin|blood|mg/dL;g/L*100|200-360|g/L||The protein that carrie
 tsat|Transferrin saturation|blood|%|20-50||transferrinsättigung;iron saturation|How much of your transferrin is carrying iron.
 tibc|Iron-binding capacity|blood|µg/dL;µmol/L*5.587|250-450|µmol/L|tibc;total iron binding capacity;eisenbindungskapazität|How much iron your blood could carry.
 cholesterol|Total cholesterol|heart|mg/dL;mmol/L*38.67|-200|mmol/L|cholesterin;gesamtcholesterin;cholesterin gesamt;cholesterol;cholesterol total;serum cholesterol;ges. cholesterin;ges.cholesterin|All cholesterol together. LDL and HDL say more.
-ldl|LDL cholesterol|heart|mg/dL;mmol/L*38.67|-130|mmol/L|ldl;ldl cholesterin;ldl chol.;ldl chol;ldl direct|Your personal target depends on overall heart risk and may be much lower.
-hdl|HDL cholesterol|heart|mg/dL;mmol/L*38.67|m:40-;f:50-|mmol/L|hdl;hdl cholesterin;hdl chol.;hdl chol|Low values are linked to higher heart risk.
-nonhdl|Non-HDL cholesterol|heart|mg/dL;mmol/L*38.67|-160|mmol/L|non hdl;non hdl cholesterin;non hdl chol.;nicht hdl;nicht hdl cholesterin;nicht hdl chol.;non hdl cholesterol|Total cholesterol minus HDL. Vialog calculates it when both are present.
+ldl|LDL cholesterol|heart|mg/dL;mmol/L*38.67|-116|mmol/L|ldl;ldl cholesterin;cholesterin ldl;cholesterol ldl;ldl chol.;ldl chol;ldl direct|The automatic limit is the European goal for people at low heart risk. Your own target may be much lower.
+hdl|HDL cholesterol|heart|mg/dL;mmol/L*38.67|m:40-;f:50-|mmol/L|hdl;hdl cholesterin;cholesterin hdl;cholesterol hdl;hdl chol.;hdl chol|Low values are linked to higher heart risk.
+nonhdl|Non-HDL cholesterol|heart|mg/dL;mmol/L*38.67|-146|mmol/L|non hdl;non hdl cholesterin;non hdl chol.;nicht hdl;nicht hdl cholesterin;nicht hdl chol.;non hdl cholesterol|Total cholesterol minus HDL. Vialog calculates it when both are present.
 triglycerides|Triglycerides|heart|mg/dL;mmol/L*88.57|-150|mmol/L|triglyceride;triglyzeride;neutralfette;triglyceride gesamt;tg;serum triglycerides|Blood fats that rise after eating.
 apob|Apolipoprotein B|heart|mg/dL;g/L*100|-100|g/L|apo b;apob;apolipoprotein b 100;apo b 100;apo b100;apolipoprotein b100|Counts the particles that carry cholesterol into artery walls.
 lpa|Lipoprotein(a)|heart|nmol/L|-75||lp(a);lipoprotein (a);lipoprotein a;lp (a)|Mostly inherited. Results in nmol/L and mg/dL cannot be converted exactly.
@@ -56,7 +56,7 @@ ldh|LDH|liver|U/L;µkat/L*60|-250||lactate dehydrogenase;laktatdehydrogenase;ldh
 amylase|Amylase|liver|U/L|28-100||alpha amylase;serum amylase|A digestive enzyme from pancreas and salivary glands.
 lipase|Lipase|liver|U/L|13-60||serum lipase|A digestive enzyme from the pancreas.
 creatinine|Creatinine|kidneys|mg/dL;µmol/L*0.01131|m:0.7-1.2;f:0.5-0.9|µmol/L|kreatinin;creatinin;krea;serum creatinine;kreatinin im serum|A waste product cleared by the kidneys. More muscle means higher values.
-egfr|eGFR|kidneys|mL/min|60-||gfr;gfr (ckd epi);egfr (ckd epi);egfr ckd epi;gfr ckd epi;glomeruläre filtrationsrate|Estimated kidney filtering rate. Many labs flag anything below 90.
+egfr|eGFR|kidneys|mL/min|60-||gfr;gfr (ckd epi);egfr (ckd epi);egfr ckd epi;gfr ckd epi;egfr auf kreatinin bezogen;gfr auf kreatinin bezogen;egfr kreatinin;gfr kreatinin;egfr creatinine;egfr nach ckd epi;glomeruläre filtrationsrate|Estimated kidney filtering rate. Many labs flag anything below 90.
 urea|Urea|kidneys|mg/dL;mmol/L*6.006;BUN mg/dL*2.14|17-48|mmol/L|harnstoff;blood urea;serum urea|A waste product of protein. Urea nitrogen (BUN) is a different value with its own marker.
 bun|Urea nitrogen (BUN)|kidneys|mg/dL;mmol/L*2.801|7-20|mmol/L|bun;blood urea nitrogen;urea nitrogen;harnstoff n;harnstoff stickstoff|The nitrogen part of urea, often used in India and the US. About half the urea value in mg/dL.
 uric_acid|Uric acid|kidneys|mg/dL;µmol/L*0.01681|m:3.4-7;f:2.4-5.7|µmol/L|harnsäure;urate;serum uric acid;harnsaeure|High values can lead to gout.
@@ -108,7 +108,7 @@ igm|IgM|immune|mg/dL;g/L*100|40-230|g/L|immunglobulin m;immunoglobulin m|The fir
 ige|IgE, total|immune|IU/mL|-100||ige;ige gesamt;gesamt ige;total ige;immunglobulin e;immunoglobulin e|Often raised with allergies.
 rf|Rheumatoid factor|immune|IU/mL|-14||rheumafaktor;rheumafaktoren;ra factor|Can appear in rheumatoid arthritis and in healthy people.
 ccp|Anti-CCP|immune|U/mL|-17||ccp ak;anti ccp;ccp antikörper|More specific for rheumatoid arthritis. Limits depend on the test used.
-inr|INR|clotting|ratio|0.9-1.2||pt inr;tpz inr|This range applies without blood thinners.
+inr|INR|clotting|ratio|0.9-1.2||pt inr;tpz inr;prothrombin time inr;thromboplastinzeit inr;quick inr|This range applies without blood thinners.
 quick|Quick value|clotting|%|70-130||quick;quick wert;tpz;thromboplastinzeit;prothrombinzeit|Clotting measure used in Germany. INR is easier to compare.
 aptt|aPTT|clotting|s|25-37||ptt;partielle thromboplastinzeit;activated partial thromboplastin time;aptt|Clotting time. Limits depend on the lab.
 fibrinogen|Fibrinogen|clotting|mg/dL;g/L*100|200-400|g/L||A clotting protein that also rises with inflammation.

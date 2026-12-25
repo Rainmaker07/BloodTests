@@ -52,15 +52,16 @@ enum LabParser {
     }
 
     private static func searchable(_ text: String) -> String {
-        String(fold(text).map { "-–—,:".contains($0) ? " " : $0 })
+        // Brackets count as gaps, so "Bilirubin (direkt)" and "Bilirubin direkt" are the same name.
+        String(fold(text).map { "-–—,:()".contains($0) ? " " : $0 }).split(separator: " ").joined(separator: " ")
     }
 
     /// The position after the name, or nil. One space in the name matches any gap in the row.
-    private static func find(_ needle: [Character], in text: [Character]) -> Int? {
+    private static func find(_ needle: [Character], in text: [Character], skipping inBrackets: [Bool]? = nil) -> Int? {
         guard !needle.isEmpty else { return nil }
         // Very short names such as "K" or "Fe" only count at the start of the row.
         let starts = needle.count <= 2 ? 0..<min(1, text.count) : 0..<text.count
-        for start in starts where text[start] == needle[0] {
+        for start in starts where text[start] == needle[0] && inBrackets?[start] != true {
             guard start == 0 || !(text[start - 1].isLetter || text[start - 1].isNumber) else { continue }
             var position = start
             var matched = true
@@ -88,10 +89,19 @@ enum LabParser {
         guard !otherThings.contains(where: row.contains) else { return nil }
 
         let characters = Array(row)
-        let search = characters.map { "-–—,:".contains($0) ? Character(" ") : $0 }
+        let search = characters.map { "-–—,:()".contains($0) ? Character(" ") : $0 }
+        var depth = 0
+        let inBrackets = characters.map { character -> Bool in
+            if character == "(" { depth += 1 }
+            if character == ")" { depth = max(0, depth - 1) }
+            return depth > 0
+        }
         var match: (name: Name, end: Int)?
-        for name in names {
-            if let end = find(name.characters, in: search) { match = (name, end); break }
+        // "MCV (Hk/Ery-Zahl)" is MCV: names inside brackets only count if there is no other.
+        for skipped in [inBrackets, nil] where match == nil {
+            for name in names {
+                if let end = find(name.characters, in: search, skipping: skipped) { match = (name, end); break }
+            }
         }
         guard let match else { return nil }
         // Whole word only, as "Filtrationsrate" and "Konzentration" contain it too. INR is itself a ratio.
@@ -99,7 +109,12 @@ enum LabParser {
 
         var rest = String(characters[match.end...]).split(separator: " ", omittingEmptySubsequences: false)
             .map(repairUnit).joined(separator: " ")
+        // The name can end inside brackets, as in "Bilirubin (direkt)".
         var leadingUnit = ""
+        if inBrackets[match.end - 1], let bracket = rest.firstIndex(of: ")") {
+            leadingUnit = String(rest[..<bracket])
+            rest = String(rest[rest.index(after: bracket)...])
+        }
         // "(CKD-EPI 2021)" and "3. Generation" hold numbers that are not the result.
         while let group = rest.prefixMatch(of: #/[^\d()]*\(([^()]*)\)/#), rest[group.range.upperBound...].contains(where: \.isNumber) {
             leadingUnit += " " + String(group.output.1)
@@ -152,7 +167,8 @@ enum LabParser {
             let usual = marker.usualUnit(in: country)
             let unit = ([usual] + marker.units).first { !isUnlikely($0.toBase(value), for: marker) } ?? usual
             chosen = (marker, unit)
-            if !["ratio", "index"].contains(unit.symbol) { warning = "The unit was not readable" }
+            // INR has no unit, and eGFR often has it in a note below.
+            if !["ratio", "index"].contains(unit.symbol) && marker.id != "egfr" { warning = "The unit was not readable" }
         }
         guard let chosen else { return nil }
 

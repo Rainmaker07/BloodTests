@@ -62,6 +62,18 @@ struct MarkerDetailView: View {
                         .accessibilityElement(children: .combine)
                         MarkerChart(history: history, unit: unit).card()
                         rangeCard(last, unit: unit)
+                        if last.evaluation.origin == .lab, let lab = last.evaluation.range,
+                           let check = RangeCheck.of(lab: lab, value: last.evaluation.value, marker: marker,
+                                                     sex: profile.sex, age: profile.age(on: last.test.date)) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Compared with published ranges").font(.headline)
+                                Text(check.summary(unit: unit))
+                                if let note = check.note { Text(note) }
+                                Text("Labs can differ because of their methods. Ask your doctor what applies to you.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                            }
+                            .card()
+                        }
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("What it shows").font(.headline)
