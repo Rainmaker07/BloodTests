@@ -136,12 +136,12 @@ private extension IntakeAdvice.Verdict {
     }
 }
 
-/// One line, with the reasons a tap away. Only warnings are always shown in full.
+/// Open from the start, and can be folded down to one line. Warnings are always shown in full.
 private struct IntakeAdviceRow: View {
     let item: IntakeAdvice
     let onAdd: (String) -> Void
     let onDiscussed: () -> Void
-    @State private var isOpen = false
+    @State private var isOpen = true
 
     var body: some View {
         let isWarning = item.verdict == .caution
