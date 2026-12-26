@@ -1544,6 +1544,21 @@ final class PersonTests: XCTestCase {
         XCTAssertFalse(intake.wasTaken(on: .now))
     }
 
+    func testWidgetOnlyGetsCounts() throws {
+        var data = AppData()
+        var one = Intake(profileID: UUID(), name: "Secretol", start: Date.now.addingTimeInterval(-86_400 * 3))
+        one.remindAt = 480
+        one.setTaken(true, on: .now)
+        var two = one
+        two.id = UUID()
+        two.setTaken(false, on: .now)
+        data.intakes = [one, two]
+        let snapshot = data.widgetSnapshot(on: .now)
+        XCTAssertEqual([snapshot.taken, snapshot.daily], [1, 2])
+        XCTAssertEqual(snapshot.on(.now.addingTimeInterval(86_400)).taken, 0)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(snapshot), as: UTF8.self).contains("Secretol"))
+    }
+
     func testSpreadsheetFieldsAreSafe() {
         XCTAssertEqual(CSVExport.field("=1+1", separator: ";"), "'=1+1")
         XCTAssertEqual(CSVExport.field("Lab; \"North\"", separator: ";"), "\"Lab; \"\"North\"\"\"")

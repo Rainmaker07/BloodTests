@@ -199,6 +199,15 @@ struct AppData: Codable, Equatable {
     }
 }
 
+extension AppData {
+    /// Only counts, so the widget can never show what someone takes.
+    func widgetSnapshot(on date: Date) -> WidgetSnapshot {
+        let daily = (intakes ?? []).filter { $0.remindAt != nil && $0.isActive(on: date) }
+        return WidgetSnapshot(daily: daily.count, taken: daily.filter { $0.wasTaken(on: date) }.count, day: WidgetSnapshot.dayNumber(date),
+                              nextReminder: reminders.map(\.date).filter { $0 > date }.min())
+    }
+}
+
 enum Num {
     static func text(_ value: Double, locale: Locale = .current) -> String {
         let size = abs(value)

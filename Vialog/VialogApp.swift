@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 @main
 struct VialogApp: App {
@@ -50,7 +51,7 @@ struct RootView: View {
             case .active:
                 if store.loadError != nil { store.load() }
                 lock.didBecomeActive()
-                if store.loadError == nil { Task { await Reminders.syncDaily(store.data.intakes ?? []) } }
+                if store.loadError == nil { sync(store.data) }
             default: break
             }
         }
@@ -61,12 +62,23 @@ struct RootView: View {
                 TopWindow.alert("The file could not be opened", error.localizedDescription)
             }
         }
-        .onChange(of: store.data.intakes) { _, intakes in Task { await Reminders.syncDaily(intakes ?? []) } }
+        .onChange(of: store.data.intakes) { sync(store.data) }
+        .onChange(of: store.data.reminders) { sync(store.data) }
         .onChange(of: store.saveError) { _, error in
             guard let error else { return }
             store.saveError = nil
             TopWindow.alert("Not saved", error)
         }
+    }
+
+    /// Keeps the daily notifications and the widget in line with the data.
+    private func sync(_ data: AppData) {
+        let snapshot = data.widgetSnapshot(on: .now)
+        if snapshot != WidgetSnapshot.load() {
+            snapshot.save()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        Task { await Reminders.syncDaily(data.intakes ?? []) }
     }
 }
 

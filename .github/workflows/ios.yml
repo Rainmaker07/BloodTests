@@ -120,8 +120,18 @@ jobs:
         run: |
           xcodebuild archive -project Vialog.xcodeproj -scheme Vialog \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Vialog.xcarchive" \
-            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" DEVELOPMENT_TEAM="$TEAM_ID" \
+            APP_BUNDLE_ID="$BUNDLE_ID" DEVELOPMENT_TEAM="$TEAM_ID" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}.${{ github.run_attempt }}" CODE_SIGNING_ALLOWED=NO
+      # Export copies the permissions (Apple Health, sharing with the widget) from this temporary signature.
+      - name: Add the permissions
+        run: |
+          app="$RUNNER_TEMP/Vialog.xcarchive/Products/Applications/Vialog.app"
+          for pair in "VialogWidget:$app/PlugIns/VialogWidget.appex" "Vialog:$app"; do
+            name="${pair%%:*}"
+            sed "s/\$(APP_GROUP)/group.$BUNDLE_ID/" "Config/$name.entitlements" > "$RUNNER_TEMP/$name.entitlements"
+            codesign --force --sign - --entitlements "$RUNNER_TEMP/$name.entitlements" --generate-entitlement-der "${pair#*:}"
+          done
+          codesign -d --entitlements - "$app"
       - name: Sign and upload
         run: |
           cat > "$RUNNER_TEMP/export.plist" <<PLIST

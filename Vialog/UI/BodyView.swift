@@ -5,6 +5,9 @@ import SwiftUI
 struct BodyView: View {
     @Environment(Store.self) private var store
     @State private var added: BodyValue.Kind?
+    @State private var asksToImport = false
+    @State private var isImporting = false
+    @State private var message: String?
 
     var body: some View {
         ScrollView {
@@ -14,6 +17,18 @@ struct BodyView: View {
                     if profile.heightCm == nil {
                         Text("Enter your height under Edit \(profile.name) to see what weight and waist mean.").font(.footnote).foregroundStyle(.secondary)
                     }
+                    if HealthLink.isAvailable {
+                        Button { asksToImport = true } label: {
+                            Label(isImporting ? "Reading Apple Health" : "Import from Apple Health", systemImage: "heart.fill").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass).controlSize(.large).disabled(isImporting)
+                        .confirmationDialog("Add the values from Apple Health to \(profile.name)?", isPresented: $asksToImport, titleVisibility: .visible) {
+                            Button("Add to \(profile.name)") { load(for: profile) }
+                        } message: {
+                            Text("Apple Health holds the values of the person who owns this phone.")
+                        }
+                    }
+                    if let message { Text(message).font(.subheadline) }
                     DisclaimerNote(profile: profile)
                 }
                 .padding(.horizontal, 20)
@@ -23,6 +38,24 @@ struct BodyView: View {
         .background(AppBackground())
         .navigationTitle("Body values")
         .sheet(item: $added) { BodyValueEditor(kind: $0) }
+    }
+
+    private func load(for profile: Profile) {
+        isImporting = true
+        Task {
+            defer { isImporting = false }
+            do {
+                let new = try await HealthLink().newValues(for: profile, known: Set((store.data.bodyValues ?? []).map(\.id)))
+                // Apple does not tell an app whether reading was refused.
+                if new.isEmpty {
+                    message = "Nothing new was found. Check in the Health app under Sharing, Apps that Vialog may read these values."
+                } else if store.update({ $0.bodyValues = ($0.bodyValues ?? []) + new }) {
+                    message = "\(new.count) values added."
+                }
+            } catch {
+                message = error.localizedDescription
+            }
+        }
     }
 
     private func card(_ kind: BodyValue.Kind, items: [BodyValue], profile: Profile) -> some View {
@@ -107,6 +140,7 @@ struct BodyValueEditor: View {
     @State private var first = ""
     @State private var second = ""
     @State private var date = Date.now
+    @AppStorage("savesToHealth") private var savesToHealth = false
 
     private var entry: BodyValue? {
         guard let profile = store.profile, let value = Num.parse(first, commaDecimal: true) else { return nil }
@@ -126,6 +160,7 @@ struct BodyValueEditor: View {
                     Text(kind == .waist ? "Measure halfway between the lowest rib and the top of the hip, after breathing out."
                          : kind == .bloodPressure ? "Sit quietly for five minutes first, with your arm supported at the height of your heart." : "Best measured at the same time of day.")
                 }
+                if HealthLink.isAvailable { Toggle("Also save to Apple Health", isOn: $savesToHealth) }
             }
             .formBackground()
             .navigationTitle(kind.label)
@@ -135,7 +170,12 @@ struct BodyValueEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         guard let entry else { return }
-                        if store.update({ $0.bodyValues = ($0.bodyValues ?? []) + [entry] }) { dismiss() }
+                        guard store.update({ $0.bodyValues = ($0.bodyValues ?? []) + [entry] }) else { return }
+                        dismiss()
+                        guard savesToHealth, HealthLink.isAvailable else { return }
+                        Task {
+                            do { try await HealthLink().save(entry) } catch { store.saveError = "The value is in Vialog, but not in Apple Health. \(error.localizedDescription)" }
+                        }
                     }
                     .disabled(entry == nil)
                 }
