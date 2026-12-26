@@ -1470,6 +1470,109 @@ final class UnreadRowTests: XCTestCase {
     }
 }
 
+final class PersonTests: XCTestCase {
+    private let today = Date(timeIntervalSince1970: 1_780_000_000)
+    private func person(_ sex: Sex = .female) -> Profile { Profile(name: "Robin", sex: sex, birthDate: Date(timeIntervalSince1970: 600_000_000)) }
+
+    func testPregnancySwitchesRangesAndAdviceOff() throws {
+        let marker = try XCTUnwrap(Catalog.byID["hemoglobin"])
+        let robin = person()
+        let result = LabResult(markerID: "hemoglobin", value: 11.2, unit: "g/dL")
+        XCTAssertEqual(Evaluation.of(result, marker: marker, profile: robin, date: today).status, .low)
+        let evaluation = Evaluation.of(result, marker: marker, profile: robin, date: today, isPregnant: true)
+        XCTAssertEqual(evaluation.status, .unknown)
+        let test = BloodTest(profileID: robin.id, date: today, country: .germany, results: [result], isPregnant: true)
+        let assessment = Assessment.of(HistoryPoint(test: test, result: result, marker: marker, evaluation: evaluation), previous: nil, profile: robin)
+        XCTAssertTrue(assessment.steps.isEmpty)
+        XCTAssertTrue(assessment.text.contains("pregnancy"))
+
+        var expecting = robin
+        expecting.isPregnant = true
+        let ramipril = Intake(profileID: robin.id, name: "Ramipril", kind: .medicine, start: today.addingTimeInterval(-86_400 * 90))
+        let advice = IntakeAdvice.list([], profile: expecting, intakes: [ramipril], today: today)
+        XCTAssertTrue(advice.contains { $0.id == "caution_pregnant_ace" })
+        XCTAssertTrue(advice.allSatisfy { $0.verdict == .caution })
+        // Never for a man, whatever was saved.
+        var man = person(.male)
+        man.isPregnant = true
+        XCTAssertFalse(IntakeAdvice.list([], profile: man, intakes: [ramipril], today: today).contains { $0.id.contains("pregnant") })
+    }
+
+    func testIllnesses() throws {
+        var robin = person()
+        robin.diet = .vegan
+        let iron = Intake(profileID: robin.id, name: "Iron", start: today.addingTimeInterval(-86_400 * 90))
+        XCTAssertFalse(IntakeAdvice.list([], profile: robin, intakes: [iron], today: today).contains { $0.id == "caution_hemochromatosis" })
+        XCTAssertFalse(PersonalFactor.of(["ldl"], status: .normal, profile: robin, age: 38).contains { $0.id == "known_ldl" })
+        robin.conditions = [.hemochromatosis, .heart, .hypothyroid]
+        let advice = IntakeAdvice.list([], profile: robin, intakes: [iron], today: today)
+        XCTAssertTrue(advice.contains { $0.id == "caution_hemochromatosis" })
+        // Nothing the illness speaks against is suggested.
+        XCTAssertFalse(advice.contains { $0.id == "iron" || $0.id == "iodine" })
+        XCTAssertTrue(PersonalFactor.of(["ldl"], status: .normal, profile: robin, age: 38).contains { $0.id == "known_ldl" })
+    }
+
+    func testBodyValues() {
+        var robin = person()
+        func note(_ kind: BodyValue.Kind, _ value: Double, _ second: Double? = nil) -> BodyNote? {
+            BodyNote.of(BodyValue(profileID: robin.id, kind: kind, date: today, value: value, second: second), profile: robin)
+        }
+        XCTAssertEqual(note(.bloodPressure, 122, 78)?.level, .fine)
+        XCTAssertEqual(note(.bloodPressure, 136, 80)?.level, .look)
+        XCTAssertEqual(note(.bloodPressure, 150, 121)?.level, .urgent)
+        XCTAssertNil(note(.weight, 70))
+        robin.heightCm = 170
+        XCTAssertEqual(note(.weight, 70)?.level, .fine) // BMI 24.2
+        XCTAssertEqual(note(.waist, 84)?.level, .fine)
+        XCTAssertEqual(note(.waist, 86)?.level, .look)
+        robin.backgrounds = [.southAsian]
+        XCTAssertEqual(note(.weight, 70)?.level, .look)
+        robin.isPregnant = true
+        XCTAssertNil(note(.weight, 70))
+        XCTAssertEqual(note(.bloodPressure, 142, 80)?.level, .urgent)
+        XCTAssertFalse(BodyValue(profileID: robin.id, kind: .bloodPressure, date: today, value: 80, second: 120).isValid)
+    }
+
+    func testTickingOff() {
+        var intake = Intake(profileID: UUID(), name: "Vitamin B12", start: Date.now.addingTimeInterval(-5 * 86_400).asDay)
+        intake.setTaken(true, on: .now)
+        intake.setTaken(true, on: .now.addingTimeInterval(-86_400))
+        XCTAssertTrue(intake.wasTaken(on: .now))
+        XCTAssertEqual(intake.takenCount(days: 14).taken, 2)
+        XCTAssertEqual(intake.takenCount(days: 14).of, 6)
+        intake.setTaken(false, on: .now)
+        XCTAssertFalse(intake.wasTaken(on: .now))
+    }
+
+    func testSpreadsheetFieldsAreSafe() {
+        XCTAssertEqual(CSVExport.field("=1+1", separator: ";"), "'=1+1")
+        XCTAssertEqual(CSVExport.field("Lab; \"North\"", separator: ";"), "\"Lab; \"\"North\"\"\"")
+        XCTAssertEqual(CSVExport.field("Ferritin", separator: ","), "Ferritin")
+    }
+
+    @MainActor
+    func testOwnMarkersAndTable() throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        store.save(person())
+        var custom = CustomMarker(name: "Taurine", unit: "mg/L", range: ValueRange(low: 5, high: 20))
+        XCTAssertTrue(store.save(custom))
+        store.save(BloodTest(profileID: store.data.profiles[0].id, date: today, country: .germany,
+                             results: [LabResult(markerID: custom.id, value: 12.5, unit: "mg/L"), LabResult(markerID: "ferritin", value: 40, unit: "µg/L")]))
+        custom.unit = "µmol/L"
+        XCTAssertTrue(store.save(custom))
+        XCTAssertEqual(store.data.customMarkers.count, 1)
+        XCTAssertEqual(store.data.tests[0].results[0].unit, "µmol/L")
+        let german = CSVExport.text(profile: store.data.profiles[0], store: store, locale: Locale(identifier: "de_DE"))
+        XCTAssertTrue(german.contains(";Taurine;;12,5;µmol/L;"), german)
+        let british = CSVExport.text(profile: store.data.profiles[0], store: store, locale: Locale(identifier: "en_GB"))
+        XCTAssertTrue(british.contains(",Taurine,,12.5,µmol/L,"), british)
+        store.delete(custom)
+        XCTAssertEqual(store.data.tests[0].results.map(\.markerID), ["ferritin"])
+    }
+}
+
 final class ChangesTests: XCTestCase {
     @MainActor
     func testWhatMovedSinceTheLastTest() throws {

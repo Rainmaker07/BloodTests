@@ -29,18 +29,18 @@ struct Evaluation: Hashable {
     func text(in unit: UnitOption) -> String { isWordOnly ? finding?.label ?? "" : (bound.map { "\($0.rawValue) " } ?? "") + Num.text(unit.fromBase(value)) }
 
     /// The report's own range wins, then the personal range, then the built-in one.
-    static func of(_ result: LabResult, marker: Marker, profile: Profile, date: Date) -> Evaluation {
+    static func of(_ result: LabResult, marker: Marker, profile: Profile, date: Date, isPregnant: Bool = false) -> Evaluation {
         if result.isWordOnly == true {
             return Evaluation(value: 0, range: nil, origin: .none, finding: result.finding,
                               wordStatus: result.finding?.status(for: marker.id) ?? .unknown)
         }
-        var evaluation = byNumber(result, marker: marker, profile: profile, date: date)
+        var evaluation = byNumber(result, marker: marker, profile: profile, date: date, isPregnant: isPregnant)
         evaluation.finding = result.finding
         evaluation.bound = result.bound
         return evaluation
     }
 
-    private static func byNumber(_ result: LabResult, marker: Marker, profile: Profile, date: Date) -> Evaluation {
+    private static func byNumber(_ result: LabResult, marker: Marker, profile: Profile, date: Date, isPregnant: Bool) -> Evaluation {
         let unit = marker.unit(result.unit) ?? marker.baseUnit
         let value = unit.toBase(result.value)
         if let lab = result.labRange, !lab.isEmpty {
@@ -49,6 +49,8 @@ struct Evaluation: Hashable {
         if let own = profile.ranges[marker.id], !own.isEmpty {
             return Evaluation(value: value, range: own, origin: .personal)
         }
+        // The built-in ranges do not hold in pregnancy, when many values change.
+        if isPregnant, marker.system != .custom { return Evaluation(value: value, range: nil, origin: .none) }
         if let auto = marker.automaticRange(sex: profile.sex, age: profile.age(on: date)) {
             return Evaluation(value: value, range: auto, origin: .automatic)
         }

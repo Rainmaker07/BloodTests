@@ -18,6 +18,8 @@ struct DoctorSummary {
     let outside: [Row]
     let normal: [Row]
     let taking: [String]
+    /// The newest blood pressure, weight and waist.
+    let body: [String]
     let questions: [String]
 
     static let earlierCount = 4
@@ -41,12 +43,16 @@ struct DoctorSummary {
         if let newest = tests.first?.date, let oldest = tests.last?.date {
             period = tests.count == 1 ? "1 test, \(day(newest))" : "\(tests.count) tests, \(day(oldest)) to \(day(newest))"
         }
+        let known = (profile.expects ? ["Pregnant"] : []) + Condition.allCases.filter(profile.has).map(\.label)
         return DoctorSummary(
-            person: "\(profile.name), born \(day(profile.birthDate)), \(profile.sex.label.lowercased())\(profile.eating == .none ? "" : ", \(profile.eating.label.lowercasedFirst) diet")",
+            person: "\(profile.name), born \(day(profile.birthDate)), \(profile.sex.label.lowercased())\(profile.eating == .none ? "" : ", \(profile.eating.label.lowercasedFirst) diet")\(known.isEmpty ? "" : ". \(known.joined(separator: ", "))")",
             period: period,
             outside: latest.filter { $0.evaluation.status.isOutside }.map(row),
             normal: latest.filter { !$0.evaluation.status.isOutside }.map(row),
             taking: store.intakes(for: profile).filter { $0.isActive(on: today) }.map { "\($0.title) (\($0.period.lowercasedFirst))" },
+            body: BodyValue.Kind.allCases.compactMap { kind in
+                store.bodyValues(for: profile, kind).last.map { "\(kind.label): \($0.text) \(kind.unit) (\(day($0.date)))" }
+            },
             questions: questions.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         )
     }

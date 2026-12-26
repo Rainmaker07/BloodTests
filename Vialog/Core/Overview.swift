@@ -52,7 +52,8 @@ struct Overview {
         guard !rated.isEmpty else { return nil }
         let age = profile.age(on: newest)
         let concerns = recent.filter { Assessment.concern($0, age: age) != nil }
-        let patterns = age >= 18 ? Patterns(recent, audience: profile.audience).all : []
+        let isPregnant = profile.expects || recent.contains { $0.test.isPregnant == true }
+        let patterns = age >= 18 && !isPregnant ? Patterns(recent, audience: profile.audience).all : []
         let covered = Set(patterns.flatMap(\.markerIDs))
         let assessed = concerns.map { Assessment.named($0, profile: profile) }
         let urgent = isOld ? [] : recent.filter { Warning.text(for: $0) != nil }.map { Assessment.named($0, profile: profile) }
@@ -77,6 +78,7 @@ struct Overview {
         if isOld { notes.append("Your newest test is more than a year old, so things may have changed. Ask your doctor for a new one.") }
         let left = latest.count - recent.count
         if left > 0 { notes.append("\(left) \(left == 1 ? "result was" : "results were") left out because \(left == 1 ? "it is" : "they are") more than a year older than your newest test.") }
+        if isPregnant { notes.append("Many values change in pregnancy, so results are not read together here. Go through them with your doctor or midwife.") }
         if age < 18 { notes.append("Children and teenagers need different ranges and advice, so results are not read together here.") }
 
         let concernIDs = Set(concerns.map(\.marker.id))
@@ -87,7 +89,7 @@ struct Overview {
         return Overview(title: title, text: text, urgent: urgent, patterns: patterns,
                         others: assessed.filter { !covered.contains($0.id) && !urgentIDs.contains($0.id) },
                         goodSystems: goodSystems, note: notes.joined(separator: " "),
-                        diet: age >= 18 ? dietItems(recent, audience: profile.audience) : [])
+                        diet: age >= 18 && !isPregnant ? dietItems(recent, audience: profile.audience) : [])
     }
 
     private static func dietItems(_ recent: [HistoryPoint], audience: Audience) -> [DietItem] {

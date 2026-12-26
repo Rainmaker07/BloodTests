@@ -12,6 +12,7 @@ struct NextTestsView: View {
                     if tests.isEmpty {
                         EmptyNote(title: "Nothing to suggest", symbol: "checkmark.circle",
                                   text: profile.age(on: .now) < 18 ? "Suggestions are made for adults only."
+                                    : profile.expects ? "In pregnancy, your doctor or midwife plans your tests."
                                     : store.tests(for: profile).isEmpty ? "Add a blood test to get suggestions based on your results." : "Your latest results give no reason for another test right now.")
                     }
                     ForEach(tests) { test in card(test, profile: profile) }

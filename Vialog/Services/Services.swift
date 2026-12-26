@@ -85,6 +85,25 @@ enum Reminders {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: reminders.map(\.id.uuidString))
     }
 
+    static func allow() async -> Bool {
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) == true
+    }
+
+    /// Makes the daily notifications match what is still taken. One for each time of day, so several do not ring together.
+    static func syncDaily(_ intakes: [Intake]) async {
+        let center = UNUserNotificationCenter.current(), prefix = "daily-"
+        let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
+        center.removePendingNotificationRequests(withIdentifiers: old)
+        for minutes in Set(intakes.filter { $0.isActive(on: .now) }.compactMap(\.remindAt)) {
+            let content = UNMutableNotificationContent()
+            content.title = "Vialog"
+            content.body = "Time for your daily check. Open the app to see it."
+            content.sound = .default
+            let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: minutes / 60, minute: minutes % 60), repeats: true)
+            try? await center.add(UNNotificationRequest(identifier: "\(prefix)\(minutes)", content: content, trigger: trigger))
+        }
+    }
+
     /// After a restore the pending notifications no longer match the data.
     static func rescheduleAll(_ reminders: [Reminder]) async {
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()

@@ -34,16 +34,20 @@ struct PersonalFactor: Identifiable, Hashable {
     let backgrounds: Set<Background>
     let text: String
     let source: AdviceLink
+    /// Empty if it applies with every illness and without one.
+    var conditions: Set<Condition> = []
 
     static let all: [PersonalFactor] = Catalog.lines(of: "factors").compactMap(parseLine)
 
     static func parseLine(_ line: String) -> PersonalFactor? {
         let fields = line.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard fields.count == 9, ["", "f", "m"].contains(fields[3]), !fields[6].isEmpty, URL(string: fields[8]) != nil else { return nil }
+        guard fields.count == 9 || fields.count == 10, ["", "f", "m"].contains(fields[3]), !fields[6].isEmpty, URL(string: fields[8]) != nil else { return nil }
         func list(_ text: String) -> [String] { text.components(separatedBy: ",").filter { !$0.isEmpty } }
         let results = Set(list(fields[2]))
         let backgrounds = list(fields[5]).map(Background.init(rawValue:))
         guard !results.isEmpty, results.isSubset(of: ["low", "high", "normal", "none"]), !backgrounds.contains(where: { $0 == nil }) else { return nil }
+        let conditions = fields.count == 10 ? list(fields[9]).map(Condition.init(rawValue:)) : []
+        guard !conditions.contains(where: { $0 == nil }) else { return nil }
         // Only adults, as children need other ranges and advice.
         var ages = 18...150
         if !fields[4].isEmpty {
@@ -53,7 +57,8 @@ struct PersonalFactor: Identifiable, Hashable {
         }
         return PersonalFactor(id: fields[0], markerIDs: list(fields[1]), results: results,
                               sex: fields[3].isEmpty ? nil : fields[3] == "f" ? .female : .male, ages: ages,
-                              backgrounds: Set(backgrounds.compactMap { $0 }), text: fields[6], source: AdviceLink(fields[7], fields[8]))
+                              backgrounds: Set(backgrounds.compactMap { $0 }), text: fields[6], source: AdviceLink(fields[7], fields[8]),
+                              conditions: Set(conditions.compactMap { $0 }))
     }
 
     /// What applies to one person. `status` is nil without a result.
@@ -72,6 +77,7 @@ struct PersonalFactor: Identifiable, Hashable {
             factor.markerIDs.contains(where: markerIDs.contains) && factor.results.contains(result) && factor.ages.contains(age)
                 && (factor.sex == nil || factor.sex == profile.sex)
                 && (factor.backgrounds.isEmpty || !factor.backgrounds.isDisjoint(with: mine))
+                && (factor.conditions.isEmpty || !factor.conditions.isDisjoint(with: profile.conditions ?? []))
         }
     }
 }

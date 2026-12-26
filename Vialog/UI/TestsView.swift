@@ -106,6 +106,8 @@ struct TestDetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         if !test.title.isEmpty { Text(test.title).font(.headline) }
                         Text(test.fasting ? "\(test.location), fasting" : test.location).foregroundStyle(.secondary)
+                        if test.isPregnant == true { Text("Taken in pregnancy. Automatic ranges are off for this test.").font(.subheadline) }
+                        if let day = test.cycleDay { Text("Day \(day) of the cycle").font(.subheadline) }
                         if !test.note.isEmpty { Text(test.note) }
                     }
                     if let attachments = test.attachments, !attachments.isEmpty { originals(attachments) }

@@ -48,6 +48,7 @@ struct IntakesView: View {
         } else if !hasTests {
             Text("\(profile.name) has no test results yet. Add a blood test to see how the values fit what \(profile.name) takes.").foregroundStyle(.secondary)
         }
+        if profile.expects { Text("You entered that you are pregnant, so only warnings are shown.").foregroundStyle(.secondary) }
         ForEach(IntakeAdvice.Basis.allCases, id: \.self) { basis in
             let items = advice.filter { $0.basis == basis }
             if !items.isEmpty {
@@ -212,6 +213,9 @@ struct IntakeEditor: View {
     @State private var end = Date.now
     @State private var note = ""
     @State private var markerIDs: [String] = []
+    @State private var reminds = false
+    @State private var remindTime = Calendar.current.date(from: DateComponents(hour: 8)) ?? .now
+    @State private var denied = false
     /// Markers follow the name until someone changes them by hand.
     @State private var choseMarkers = false
     @State private var picksMarker = false
@@ -237,6 +241,14 @@ struct IntakeEditor: View {
                     if !isTaking { DatePicker("Last day", selection: $end, in: start..., displayedComponents: .date) }
                 } footer: {
                     Text("For a new dose, set a last day here and add it again with the new dose. Then the chart shows both.")
+                }
+                if isTaking {
+                    Section {
+                        Toggle("Remind me every day", isOn: $reminds)
+                        if reminds { DatePicker("Time", selection: $remindTime, displayedComponents: .hourAndMinute) }
+                    } footer: {
+                        Text(reminderNote)
+                    }
                 }
                 Section {
                     ForEach(markerIDs, id: \.self) { id in Text(store.marker(id)?.name ?? id) }
@@ -269,6 +281,12 @@ struct IntakeEditor: View {
         }
     }
 
+    private var reminderNote: String {
+        if denied { return "Notifications are off. Allow them for Vialog in the Settings app, then try again." }
+        if let count = intake?.takenCount(days: 14), intake?.remindAt != nil { return "Ticked off on \(count.taken) of the last \(count.of) days." }
+        return "Home then shows it to tick off. The notification does not say what it is about."
+    }
+
     private var suggestions: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
@@ -297,6 +315,10 @@ struct IntakeEditor: View {
             end = intake.end ?? .now
             note = intake.note
             markerIDs = intake.markerIDs
+            if let minutes = intake.remindAt {
+                reminds = true
+                remindTime = Calendar.current.date(from: DateComponents(hour: minutes / 60, minute: minutes % 60)) ?? remindTime
+            }
             choseMarkers = true
         } else if !suggestion.isEmpty {
             name = suggestion
@@ -316,6 +338,12 @@ struct IntakeEditor: View {
         saved.end = isTaking ? nil : max(start, end)
         saved.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         saved.markerIDs = markerIDs
-        if store.save(saved) { dismiss() }
+        let time = Calendar.current.dateComponents([.hour, .minute], from: remindTime)
+        saved.remindAt = isTaking && reminds ? (time.hour ?? 8) * 60 + (time.minute ?? 0) : nil
+        let entry = saved
+        Task {
+            if entry.remindAt != nil, !(await Reminders.allow()) { denied = true; return }
+            if store.save(entry) { dismiss() }
+        }
     }
 }

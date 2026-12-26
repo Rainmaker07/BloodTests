@@ -47,7 +47,8 @@ enum NextTests {
 
     static func list(_ latest: [HistoryPoint], profile: Profile, intakes: [Intake], today: Date = .now) -> [NextTest] {
         let age = profile.age(on: today)
-        guard age >= 18 else { return [] }
+        // In pregnancy, the check-ups follow their own plan.
+        guard age >= 18, !profile.expects else { return [] }
         let day: TimeInterval = 86_400
         func isRecent(_ point: HistoryPoint, days: Double) -> Bool { today.timeIntervalSince(point.test.date) <= days * day }
         func names(_ points: [HistoryPoint]) -> String { points.map(\.marker.name).joined(separator: ", ") }

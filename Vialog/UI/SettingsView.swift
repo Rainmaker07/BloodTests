@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var receives = false
     @State private var incoming: IncomingFile?
     @State private var receiveError: String?
+    @State private var editedMarker: CustomMarker?
+    @State private var table: SharedFile?
     @State private var icon = UIApplication.shared.alternateIconName
 
     private let icons: [(name: String?, label: String)] = [(nil, "Two drops"), ("IconDrop", "Glass drop"), ("IconVial", "Vial")]
@@ -62,6 +64,24 @@ struct SettingsView: View {
                 } footer: {
                     Text("Green is the middle of the normal range. Yellow is still normal, but near a limit. Orange is outside.")
                 }
+                if !store.data.customMarkers.isEmpty {
+                    Section("Your own markers") {
+                        ForEach(store.data.customMarkers) { marker in
+                            Button { editedMarker = marker } label: { LabeledContent(marker.name, value: marker.unit).foregroundStyle(.primary) }
+                        }
+                    }
+                }
+                Section {
+                    ForEach(store.data.profiles) { profile in
+                        Button("Table of \(profile.name)'s results", systemImage: "tablecells") {
+                            do { table = SharedFile(url: try CSVExport.file(profile: profile, store: store)) } catch { store.saveError = error.localizedDescription }
+                        }
+                    }
+                } header: {
+                    Text("Export for Numbers or Excel")
+                } footer: {
+                    Text("This CSV file is not encrypted. Anyone who gets it can read it.")
+                }
                 Section("Privacy") {
                     LockToggle()
                     NavigationLink("Backup and restore") { BackupView() }
@@ -93,6 +113,10 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheet(item: $editedMarker) { CustomMarkerEditor(marker: $0) }
+            .sheet(item: $table) { file in
+                ShareSheet(url: file.url).onDisappear { try? FileManager.default.removeItem(at: file.url) }
+            }
             .sheet(item: $editedProfile) { ProfileEditor(profile: $0) }
             .sheet(isPresented: $addsProfile) { ProfileEditor(profile: nil) }
             .sheet(isPresented: $addsReminder) { ReminderEditor() }
@@ -144,6 +168,9 @@ struct ProfileEditor: View {
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -35, to: .now) ?? .now
     @State private var diet = Diet.vegan
     @State private var backgrounds: Set<Background> = []
+    @State private var conditions: Set<Condition> = []
+    @State private var isPregnant = false
+    @State private var height = ""
     @State private var isReady = false
     @State private var asksToDelete = false
 
@@ -155,6 +182,7 @@ struct ProfileEditor: View {
                     TextField("Name", text: $name)
                     Picker("Sex", selection: $sex) { ForEach(Sex.allCases) { Text($0.label).tag($0) } }
                     DatePicker("Date of birth", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
+                    LabeledContent("Height in cm") { TextField("Optional", text: $height).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
                 } footer: {
                     Text("Sex and age set the automatic ranges. You can replace any range with your own.")
                 }
@@ -173,6 +201,17 @@ struct ProfileEditor: View {
                 } footer: {
                     Text("Optional. Some blood values and risks differ between groups. This adds notes to your results, but never changes a range. It stays on your phone, and is part of a backup or of a person you share.")
                 }
+                Section {
+                    if sex == .female { Toggle("Pregnant now", isOn: $isPregnant) }
+                    NavigationLink {
+                        ConditionPicker(chosen: $conditions)
+                    } label: {
+                        LabeledContent("Known illnesses", value: conditions.isEmpty ? "None given"
+                            : Condition.allCases.filter(conditions.contains).map(\.label).joined(separator: ", "))
+                    }
+                } footer: {
+                    Text(sex == .female ? "Optional. In pregnancy, the automatic ranges and most suggestions are switched off, because they do not fit." : "Optional. Adds notes and warnings that fit an illness a doctor has found.")
+                }
                 if profile != nil { Button("Delete this person", role: .destructive) { asksToDelete = true } }
             }
             .formBackground()
@@ -188,6 +227,9 @@ struct ProfileEditor: View {
                         saved.birthDate = birthDate
                         saved.diet = diet
                         saved.backgrounds = backgrounds.isEmpty ? nil : Background.allCases.filter(backgrounds.contains)
+                        saved.isPregnant = sex == .female && isPregnant ? true : profile?.isPregnant == nil ? nil : false
+                        saved.conditions = conditions.isEmpty ? (profile?.conditions == nil ? nil : []) : Condition.allCases.filter(conditions.contains)
+                        saved.heightCm = Num.parse(height, commaDecimal: true).flatMap { (40...250).contains($0) ? $0 : nil }
                         store.save(saved)
                         dismiss()
                     }
@@ -211,6 +253,9 @@ struct ProfileEditor: View {
                 birthDate = profile.birthDate
                 diet = profile.eating
                 backgrounds = Set(profile.backgrounds ?? [])
+                conditions = Set(profile.conditions ?? [])
+                isPregnant = profile.expects
+                height = profile.heightCm.map { Num.text($0) } ?? ""
             }
         }
     }
@@ -237,6 +282,28 @@ struct BackgroundPicker: View {
         }
         .formBackground()
         .navigationTitle("Ethnic background")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct ConditionPicker: View {
+    @Binding var chosen: Set<Condition>
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Condition.allCases) { condition in
+                    Toggle(condition.label, isOn: Binding(
+                        get: { chosen.contains(condition) },
+                        set: { isOn in if isOn { chosen.insert(condition) } else { chosen.remove(condition) } }
+                    ))
+                }
+            } footer: {
+                Text("Only choose what a doctor has diagnosed. It stays on your phone, and is part of a backup or of a person you share.")
+            }
+        }
+        .formBackground()
+        .navigationTitle("Known illnesses")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -359,7 +426,10 @@ struct BackupView: View {
                     guard try store.restore(data) else { return }
                     restorePassword = ""
                     message = "Backup restored."
-                    Task { await Reminders.rescheduleAll(data.reminders) }
+                    Task { 
+                        await Reminders.rescheduleAll(data.reminders)
+                        await Reminders.syncDaily(data.intakes ?? [])
+                    }
                 } catch {
                     message = error.localizedDescription
                 }

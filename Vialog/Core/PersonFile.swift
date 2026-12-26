@@ -24,6 +24,7 @@ struct PersonFile: Codable, Equatable {
     var tests: [BloodTest]
     var customMarkers: [CustomMarker]
     var intakes: [Intake]
+    var bodyValues: [BodyValue]?
     /// Original reports by file name, if the sender chose to include them.
     var reportFiles: [String: Data]?
 
@@ -40,6 +41,7 @@ struct PersonFile: Codable, Equatable {
         let used = Set(tests.flatMap { $0.results.map(\.markerID) })
         customMarkers = data.customMarkers.filter { used.contains($0.id) }
         intakes = (data.intakes ?? []).filter { $0.profileID == profile.id }
+        bodyValues = data.bodyValues?.filter { $0.profileID == profile.id }
     }
 
     // MARK: Encryption
@@ -87,6 +89,10 @@ struct PersonFile: Codable, Equatable {
             local.birthDate = profile.birthDate
             if let diet = profile.diet { local.diet = diet }
             if let backgrounds = profile.backgrounds { local.backgrounds = backgrounds }
+            if let isPregnant = profile.isPregnant { local.isPregnant = isPregnant }
+            if let conditions = profile.conditions { local.conditions = conditions }
+            if let height = profile.heightCm { local.heightCm = height }
+            if let targets = profile.targets { local.targets = (local.targets ?? [:]).merging(targets) { _, new in new } }
             local.ranges.merge(profile.ranges) { _, new in new }
             if profile.id != localID { local.sharedIDs = Array(Set(local.sharedIDs ?? []).union([profile.id])) }
             data.profiles[index] = local
@@ -126,12 +132,28 @@ struct PersonFile: Codable, Equatable {
         for var intake in intakes {
             intake.profileID = localID
             if let index = all.firstIndex(where: { $0.id == intake.id }) {
-                if (intake.modified ?? .distantPast) >= (all[index].modified ?? .distantPast) { all[index] = intake }
+                // Days ticked off on either phone count.
+                let days = Set(all[index].takenDays ?? []).union(intake.takenDays ?? [])
+                if (intake.modified ?? .distantPast) >= (all[index].modified ?? .distantPast) {
+                    // Whoever set a reminder on this phone keeps it.
+                    intake.remindAt = all[index].remindAt
+                    all[index] = intake
+                }
+                all[index].takenDays = days.isEmpty ? nil : days.sorted()
             } else if !all.contains(where: { $0.profileID == localID && $0.name == intake.name && Calendar.current.isDate($0.start, inSameDayAs: intake.start) }) {
+                // A reminder belongs to the phone it was set on.
+                intake.remindAt = nil
                 all.append(intake)
             }
         }
         if !all.isEmpty { data.intakes = all }
+
+        var body = data.bodyValues ?? []
+        for var item in bodyValues ?? [] where !body.contains(where: { $0.id == item.id }) {
+            item.profileID = localID
+            body.append(item)
+        }
+        if !body.isEmpty { data.bodyValues = body }
         return counts
     }
 }

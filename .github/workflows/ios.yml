@@ -70,7 +70,7 @@ jobs:
             sips -Z 1300 -s format jpeg -s formatOptions 70 "$RUNNER_TEMP/screens/$1.png" --out "$RUNNER_TEMP/screens/$1.jpg" >/dev/null
             rm "$RUNNER_TEMP/screens/$1.png"
           }
-          for screen in home tests markers supplements test marker assessment next summary compare settings editor person intake welcome; do shot "$screen" "$screen"; done
+          for screen in home tests markers supplements test marker assessment next summary compare body settings editor person intake welcome; do shot "$screen" "$screen"; done
           xcrun simctl ui "$DEVICE" appearance dark
           for screen in home marker supplements; do shot "$screen-dark" "$screen"; done
           xcrun simctl ui "$DEVICE" appearance light

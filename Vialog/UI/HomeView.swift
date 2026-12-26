@@ -18,6 +18,7 @@ struct HomeView: View {
                         assessment(latest, recent: recent, profile: profile)
                         attention(recent, changes: Changes.of(profile, store: store))
                     }
+                    today(profile)
                     reminders(profile)
                     tools(profile)
                     if !latest.isEmpty { systems(recent) }
@@ -119,6 +120,10 @@ struct HomeView: View {
                 let next = NextTests.list(store.latest(for: profile), profile: profile, intakes: store.intakes(for: profile))
                 toolRow("What to test next", symbol: "calendar.badge.clock", detail: next.isEmpty ? "Nothing to suggest right now" : next.map(\.title).joined(separator: ", "))
             }
+            NavigationLink { BodyView() } label: {
+                let last = BodyValue.Kind.allCases.compactMap { kind in store.bodyValues(for: profile, kind).last.map { "\($0.text) \(kind.unit)" } }
+                toolRow("Body values", symbol: "heart.text.square", detail: last.isEmpty ? "Blood pressure, weight and waist" : last.joined(separator: ", "))
+            }
             NavigationLink { SummaryView() } label: {
                 toolRow("Doctor summary", symbol: "stethoscope", detail: "A PDF with what is outside its range, and your questions")
             }
@@ -139,6 +144,35 @@ struct HomeView: View {
             Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
         }
         .contentShape(.rect)
+    }
+
+    /// What has a daily reminder, to tick off.
+    @ViewBuilder
+    private func today(_ profile: Profile) -> some View {
+        let daily = store.intakes(for: profile).filter { $0.remindAt != nil && $0.isActive(on: .now) }.sorted { ($0.remindAt ?? 0) < ($1.remindAt ?? 0) }
+        if !daily.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Today").font(.headline)
+                ForEach(daily) { intake in
+                    let isTaken = intake.wasTaken(on: .now)
+                    Button {
+                        var changed = intake
+                        changed.setTaken(!isTaken, on: .now)
+                        store.save(changed)
+                    } label: {
+                        HStack {
+                            Image(systemName: isTaken ? "checkmark.circle.fill" : "circle").font(.title2).foregroundStyle(isTaken ? Color.inRange : .secondary)
+                            Text(intake.title).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                            Spacer()
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(isTaken ? "Taken" : "Not taken yet")
+                }
+            }
+            .card()
+        }
     }
 
     @ViewBuilder

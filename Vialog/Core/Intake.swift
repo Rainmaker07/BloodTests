@@ -21,6 +21,29 @@ struct Intake: Identifiable, Codable, Hashable {
     /// The markers whose charts show it.
     var markerIDs: [String] = []
     var modified: Date?
+    /// Minutes after midnight for the daily reminder. Nil without one.
+    var remindAt: Int?
+    /// Days it was ticked off, counted from 1970.
+    var takenDays: [Int]?
+
+    static func dayNumber(_ date: Date) -> Int { Int((date.asDay.timeIntervalSince1970 / 86_400).rounded(.down)) }
+
+    func wasTaken(on date: Date) -> Bool { takenDays?.contains(Self.dayNumber(date)) == true }
+
+    mutating func setTaken(_ isTaken: Bool, on date: Date) {
+        let day = Self.dayNumber(date)
+        var days = Set(takenDays ?? [])
+        if isTaken { days.insert(day) } else { days.remove(day) }
+        // A little more than a year is enough.
+        takenDays = days.isEmpty ? nil : days.filter { $0 > day - 400 }.sorted()
+    }
+
+    /// How many of the last days it was ticked off, and how many it could have been.
+    func takenCount(days: Int, today: Date = .now) -> (taken: Int, of: Int) {
+        let last = Self.dayNumber(today), first = max(last - days + 1, Self.dayNumber(start))
+        guard first <= last else { return (0, 0) }
+        return ((takenDays ?? []).filter { (first...last).contains($0) }.count, last - first + 1)
+    }
 
     func isActive(on date: Date) -> Bool {
         let calendar = Calendar.current

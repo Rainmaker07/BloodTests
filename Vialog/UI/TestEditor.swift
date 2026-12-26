@@ -101,6 +101,8 @@ struct TestEditor: View {
     @State private var title = ""
     @State private var note = ""
     @State private var fasting = false
+    @State private var isPregnant = false
+    @State private var cycleDay = 0
     @State private var drafts: [DraftResult] = []
     @State private var attachments: [Attachment] = []
     /// Scanned here but not saved yet.
@@ -152,6 +154,15 @@ struct TestEditor: View {
                     Picker("Lab country", selection: $country) { ForEach(LabCountry.allCases) { Text($0.label).tag($0) } }
                     TextField("Place, such as the lab, clinic or city", text: $place)
                     Toggle("Fasting", isOn: $fasting)
+                    if profile?.sex == .female {
+                        Toggle("Pregnant at the time", isOn: $isPregnant)
+                        if !isPregnant {
+                            Picker("Day of the cycle", selection: $cycleDay) {
+                                Text("Not given").tag(0)
+                                ForEach(1...60, id: \.self) { Text("Day \($0)").tag($0) }
+                            }
+                        }
+                    }
                     TextField("Title (optional)", text: $title)
                     TextField("Notes, such as illness or medication", text: $note, axis: .vertical)
                 } footer: {
@@ -284,11 +295,14 @@ struct TestEditor: View {
             title = test.title
             note = test.note
             fasting = test.fasting
+            isPregnant = test.isPregnant == true
+            cycleDay = test.cycleDay ?? 0
             drafts = test.results.map(DraftResult.init)
             attachments = test.attachments ?? []
         } else if let profile = store.profile, let last = store.tests(for: profile).first {
             country = last.country
         }
+        if test == nil { isPregnant = profile?.expects == true }
     }
 
     private func scan(_ load: @escaping @MainActor () async throws -> [ReportSource]) {
@@ -379,6 +393,9 @@ struct TestEditor: View {
         saved.title = title.trimmingCharacters(in: .whitespaces)
         saved.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         saved.fasting = fasting
+        let isFemale = profile.sex == .female
+        saved.isPregnant = isFemale && isPregnant ? true : nil
+        saved.cycleDay = isFemale && !isPregnant && cycleDay > 0 ? cycleDay : nil
         saved.results = results
         saved.attachments = attachments.isEmpty ? nil : attachments
         if test == nil, !evenIfDuplicate, let other = store.duplicate(of: saved) {
@@ -569,11 +586,23 @@ struct MarkerPicker: View {
 struct CustomMarkerEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// Nil for a new one.
+    let marker: CustomMarker?
     let onSave: (Marker) -> Void
-    @State private var name = ""
-    @State private var unit = ""
-    @State private var low = ""
-    @State private var high = ""
+    @State private var name: String
+    @State private var unit: String
+    @State private var low: String
+    @State private var high: String
+    @State private var asksToDelete = false
+
+    init(marker: CustomMarker? = nil, onSave: @escaping (Marker) -> Void = { _ in }) {
+        self.marker = marker
+        self.onSave = onSave
+        _name = State(initialValue: marker?.name ?? "")
+        _unit = State(initialValue: marker?.unit ?? "")
+        _low = State(initialValue: marker?.range.low.map { Num.text($0) } ?? "")
+        _high = State(initialValue: marker?.range.high.map { Num.text($0) } ?? "")
+    }
 
     var body: some View {
         let range = ValueRange(lowText: low, highText: high, commaDecimal: true)
@@ -586,6 +615,19 @@ struct CustomMarkerEditor: View {
                     TextField("From", text: $low).keyboardType(.decimalPad)
                     TextField("To", text: $high).keyboardType(.decimalPad)
                 }
+                if let marker {
+                    Section {
+                        Button("Delete this marker", role: .destructive) { asksToDelete = true }
+                    } footer: {
+                        Text("A new unit is also used for results already saved. Their numbers do not change. Used in \(store.uses(of: marker.id)) tests.")
+                    }
+                }
+            }
+            .confirmationDialog("Delete \(trimmed) and its results in \(marker.map { store.uses(of: $0.id) } ?? 0) tests?", isPresented: $asksToDelete, titleVisibility: .visible) {
+                Button("Delete", role: .destructive) {
+                    if let marker { store.delete(marker) }
+                    dismiss()
+                }
             }
             .formBackground()
             .navigationTitle("Your own marker")
@@ -595,8 +637,11 @@ struct CustomMarkerEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         guard let range else { return }
-                        let custom = CustomMarker(name: trimmed, unit: unit.trimmingCharacters(in: .whitespaces), range: range)
-                        if store.update({ $0.customMarkers.append(custom) }) {
+                        var custom = marker ?? CustomMarker(name: trimmed, unit: "", range: range)
+                        custom.name = trimmed
+                        custom.unit = unit.trimmingCharacters(in: .whitespaces)
+                        custom.range = range
+                        if store.save(custom) {
                             dismiss()
                             onSave(Marker(custom: custom))
                         }

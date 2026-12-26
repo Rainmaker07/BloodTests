@@ -50,6 +50,7 @@ struct RootView: View {
             case .active:
                 if store.loadError != nil { store.load() }
                 lock.didBecomeActive()
+                if store.loadError == nil { Task { await Reminders.syncDaily(store.data.intakes ?? []) } }
             default: break
             }
         }
@@ -60,6 +61,7 @@ struct RootView: View {
                 TopWindow.alert("The file could not be opened", error.localizedDescription)
             }
         }
+        .onChange(of: store.data.intakes) { _, intakes in Task { await Reminders.syncDaily(intakes ?? []) } }
         .onChange(of: store.saveError) { _, error in
             guard let error else { return }
             store.saveError = nil

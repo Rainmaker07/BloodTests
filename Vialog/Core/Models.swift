@@ -99,6 +99,11 @@ struct Profile: Identifiable, Codable, Hashable {
     var questions: String?
     /// Notes and suggestions already dealt with, and when.
     var discussed: [String: Date]?
+    var isPregnant: Bool?
+    var conditions: [Condition]?
+    var heightCm: Double?
+    /// Goals agreed with a doctor, by marker id, in the marker's base unit. Separate from the normal range.
+    var targets: [String: ValueRange]?
 
     func age(on date: Date) -> Int {
         Calendar(identifier: .gregorian).dateComponents([.year], from: birthDate, to: date).year ?? 0
@@ -140,6 +145,9 @@ struct BloodTest: Identifiable, Codable, Hashable {
     var modified: Date?
     /// Original reports, if they were kept.
     var attachments: [Attachment]?
+    var isPregnant: Bool?
+    /// Day of the menstrual cycle, counted from the first day of the last period.
+    var cycleDay: Int?
 
     /// "City Lab, Germany"
     var location: String {
@@ -174,6 +182,7 @@ struct AppData: Codable, Equatable {
     var displayUnits: [String: String] = [:]
     /// Optional, so data saved by older versions still opens.
     var intakes: [Intake]?
+    var bodyValues: [BodyValue]?
     /// Original reports by file name. Only filled inside a backup file, never in the app's own data.
     var reportFiles: [String: Data]?
 

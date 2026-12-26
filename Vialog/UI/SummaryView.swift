@@ -98,6 +98,10 @@ enum SummaryPDF {
             pdf.heading("Supplements and medicines")
             if summary.taking.isEmpty { pdf.text("None entered.") }
             for item in summary.taking { pdf.text(item) }
+            if !summary.body.isEmpty {
+                pdf.heading("Measured at home")
+                for item in summary.body { pdf.text(item) }
+            }
             if includesNormal, !summary.normal.isEmpty {
                 pdf.heading("Other latest values")
                 for row in summary.normal {

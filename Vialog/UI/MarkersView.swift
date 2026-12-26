@@ -64,8 +64,8 @@ struct MarkerDetailView: View {
                         .accessibilityElement(children: .combine)
                         // Results in words have no place on a chart.
                         let numbers = history.filter { !$0.evaluation.isWordOnly }
-                        if !numbers.isEmpty { MarkerChart(history: numbers, unit: unit, intakes: intakes).card() }
-                        if !last.evaluation.isWordOnly { rangeCard(last, unit: unit) }
+                        if !numbers.isEmpty { MarkerChart(history: numbers, unit: unit, intakes: intakes, target: profile.targets?[markerID]).card() }
+                        if !last.evaluation.isWordOnly { rangeCard(last, unit: unit, target: profile.targets?[markerID]) }
                         AssessmentCard(assessment: .of(last, previous: history.dropLast().last, profile: profile), profile: profile)
                         if !intakes.isEmpty {
                             VStack(alignment: .leading, spacing: 14) {
@@ -116,12 +116,17 @@ struct MarkerDetailView: View {
         .background(AppBackground())
     }
 
-    private func rangeCard(_ last: HistoryPoint, unit: UnitOption) -> some View {
+    private func rangeCard(_ last: HistoryPoint, unit: UnitOption, target: ValueRange?) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Normal range").font(.headline)
                 if let range = last.evaluation.range { Text("\(range.map(unit.fromBase).text()) \(unit.symbol)") }
                 Text(last.evaluation.origin.label).font(.footnote).foregroundStyle(.secondary)
+                if let target {
+                    let isReached = target.status(of: last.evaluation.value, bound: last.evaluation.bound) == .normal
+                    Label("Your goal: \(target.map(unit.fromBase).text()) \(unit.symbol), \(isReached ? "reached" : "not reached")", systemImage: "target")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(isReached ? Color.inRange : .primary).padding(.top, 4)
+                }
             }
             Spacer()
             Button("Edit") { editsRange = true }.buttonStyle(.glass)
@@ -166,13 +171,16 @@ struct MarkerChart: View {
     let all: [HistoryPoint]
     let unit: UnitOption
     var intakes: [Intake] = []
+    /// A goal in the marker's base unit.
+    var target: ValueRange?
     @State private var showsYear = false
     @State private var touched: Date?
 
-    init(history: [HistoryPoint], unit: UnitOption, intakes: [Intake] = []) {
+    init(history: [HistoryPoint], unit: UnitOption, intakes: [Intake] = [], target: ValueRange? = nil) {
         all = history
         self.unit = unit
         self.intakes = intakes
+        self.target = target
     }
 
     /// Everything, or the year before the newest result.
@@ -223,6 +231,10 @@ struct MarkerChart: View {
                 )
                 .foregroundStyle(Color.inRange.opacity(0.18))
                 .accessibilityHidden(true)
+            }
+            ForEach([target?.low, target?.high].compactMap { $0.map(unit.fromBase) }.filter { y.contains($0) }, id: \.self) { goal in
+                RuleMark(y: .value("Goal", goal)).foregroundStyle(Color.inRange).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+                    .annotation(position: .top, alignment: .trailing) { Text("Goal").font(.caption2).foregroundStyle(Color.inRange) }
             }
             if let picked {
                 RuleMark(x: .value("Date", picked.test.date)).foregroundStyle(Color.brand.opacity(0.5)).accessibilityHidden(true)
@@ -287,6 +299,8 @@ struct RangeEditor: View {
     @State private var isAutomatic = true
     @State private var low = ""
     @State private var high = ""
+    @State private var goalLow = ""
+    @State private var goalHigh = ""
     @State private var error: String?
 
     var body: some View {
@@ -310,6 +324,14 @@ struct RangeEditor: View {
                     Text(error ?? "In \(unit.symbol), for \(profile.name). Results that have their own lab range keep it.")
                         .foregroundStyle(error == nil ? Color.secondary : Color.outside)
                 }
+                Section {
+                    LabeledContent("From") { TextField("None", text: $goalLow).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                    LabeledContent("To") { TextField("None", text: $goalHigh).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                } header: {
+                    Text("Your goal (optional)")
+                } footer: {
+                    Text("For example the LDL value you agreed with your doctor. It is shown next to the normal range and does not replace it.")
+                }
             }
             .formBackground()
             .navigationTitle("Normal range")
@@ -319,6 +341,10 @@ struct RangeEditor: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(unit) } }
             }
             .onAppear {
+                if let goal = profile.targets?[marker.id]?.map(unit.fromBase) {
+                    goalLow = goal.low.map { Num.text($0) } ?? ""
+                    goalHigh = goal.high.map { Num.text($0) } ?? ""
+                }
                 if let own = profile.ranges[marker.id]?.map(unit.fromBase) {
                     isAutomatic = false
                     low = own.low.map { Num.text($0) } ?? ""
@@ -326,7 +352,7 @@ struct RangeEditor: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 
     private func save(_ unit: UnitOption) {
@@ -340,6 +366,13 @@ struct RangeEditor: View {
             }
             changed.ranges[marker.id] = range.map(unit.toBase)
         }
+        guard let goal = ValueRange(lowText: goalLow, highText: goalHigh, commaDecimal: true) else {
+            error = "Please check your goal. The first number must be lower than the second."
+            return
+        }
+        var targets = changed.targets ?? [:]
+        targets[marker.id] = goal.isEmpty ? nil : goal.map(unit.toBase)
+        changed.targets = targets.isEmpty ? nil : targets
         store.save(changed)
         dismiss()
     }

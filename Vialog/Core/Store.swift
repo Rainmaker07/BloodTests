@@ -85,6 +85,7 @@ final class Store {
             data.tests.removeAll { $0.profileID == profile.id }
             data.reminders.removeAll { $0.profileID == profile.id }
             data.intakes?.removeAll { $0.profileID == profile.id }
+            data.bodyValues?.removeAll { $0.profileID == profile.id }
             if data.selectedProfileID == profile.id { data.selectedProfileID = data.profiles.first?.id }
         }
         if isDone { reports.delete(files) }
@@ -168,7 +169,46 @@ final class Store {
 
     func delete(_ intake: Intake) { update { $0.intakes?.removeAll { $0.id == intake.id } } }
 
+    // MARK: Body values
+
+    /// Oldest first.
+    func bodyValues(for profile: Profile, _ kind: BodyValue.Kind) -> [BodyValue] {
+        (data.bodyValues ?? []).filter { $0.profileID == profile.id && $0.kind == kind }.sorted { $0.date < $1.date }
+    }
+
     // MARK: Markers
+
+    /// How many tests of all people use a marker.
+    func uses(of markerID: String) -> Int { data.tests.filter { $0.results.contains { $0.markerID == markerID } }.count }
+
+    func save(_ marker: CustomMarker) -> Bool {
+        update { data in
+            guard let index = data.customMarkers.firstIndex(where: { $0.id == marker.id }) else {
+                data.customMarkers.append(marker)
+                return
+            }
+            data.customMarkers[index] = marker
+            // Its results follow a corrected unit, as there is no other unit to convert from.
+            for test in data.tests.indices {
+                for result in data.tests[test].results.indices where data.tests[test].results[result].markerID == marker.id {
+                    data.tests[test].results[result].unit = marker.unit
+                }
+            }
+        }
+    }
+
+    /// Deletes the marker with all its results. Tests themselves stay.
+    func delete(_ marker: CustomMarker) {
+        update { data in
+            data.customMarkers.removeAll { $0.id == marker.id }
+            for index in data.tests.indices { data.tests[index].results.removeAll { $0.markerID == marker.id } }
+            for index in data.profiles.indices {
+                data.profiles[index].ranges[marker.id] = nil
+                data.profiles[index].targets?[marker.id] = nil
+            }
+            for index in (data.intakes ?? []).indices { data.intakes?[index].markerIDs.removeAll { $0 == marker.id } }
+        }
+    }
 
     var allMarkers: [Marker] { Catalog.markers + data.customMarkers.map(Marker.init(custom:)) }
 
@@ -219,7 +259,8 @@ final class Store {
         (test.results + Calculated.results(for: test)).compactMap { result in
             guard let marker = marker(result.markerID) else { return nil }
             return HistoryPoint(test: test, result: result, marker: marker,
-                                evaluation: .of(result, marker: marker, profile: profile, date: test.date))
+                                evaluation: .of(result, marker: marker, profile: profile, date: test.date,
+                                                isPregnant: profile.sex == .female && test.isPregnant == true))
         }
     }
 

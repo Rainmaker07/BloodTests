@@ -104,10 +104,13 @@ struct IntakeAdvice: Identifiable, Hashable {
         guard profile.age(on: today) >= 18 else { return [] }
         let reader = Reader(latest, profile: profile, intakes: intakes, today: today)
         var found = cautions(takes: reader.takes, side: reader.recentSide, points: reader.points)
+        found += personalCautions(takes: reader.takes, profile: profile)
         if let warning = reader.allopurinolWarning { found.append(warning) }
+        // In pregnancy, needs and ranges are different, so only warnings are shown.
+        if profile.expects { return found }
         found += nutrients.compactMap(reader.advice(for:))
         // Nutrients a usual blood test does not show, but the diet makes harder to get.
-        for guide in reader.guides where ["omega3", "iodine", "calcium"].contains(guide.id) && !reader.takes(guide.id) {
+        for guide in reader.guides where ["omega3", "iodine", "calcium"].contains(guide.id) && !reader.takes(guide.id) && !profile.unsuitable.contains(guide.id) {
             found.append(IntakeAdvice(id: guide.id, title: guide.name, basis: .diet, verdict: .unseen, text: guide.text, steps: guide.steps,
                                       suggestion: Substance.all.first { $0.id == guide.id }?.name))
         }
@@ -160,6 +163,8 @@ struct IntakeAdvice: Identifiable, Hashable {
         }
 
         func advice(for nutrient: Nutrient) -> IntakeAdvice? {
+            // The warning about it already says what matters.
+            if profile.unsuitable.contains(nutrient.id) { return nil }
             let sources = ([nutrient.id] + nutrient.alsoIn).flatMap { taken[$0] ?? [] }
             let isTaking = !sources.isEmpty
             let names = sources.map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
@@ -232,6 +237,33 @@ struct IntakeAdvice: Identifiable, Hashable {
             }
             return nil
         }
+    }
+
+    /// Things that do not fit a pregnancy or an illness the person has entered.
+    private static func personalCautions(takes: (String) -> Bool, profile: Profile) -> [IntakeAdvice] {
+        var found: [IntakeAdvice] = []
+        func add(_ id: String, _ title: String, _ text: String) {
+            found.append(IntakeAdvice(id: "caution_\(id)", title: title, basis: .person, verdict: .caution, text: text))
+        }
+        if profile.expects {
+            if takes("ace") { add("pregnant_ace", "Blood pressure medicine in pregnancy", "ACE inhibitors and sartans can harm the baby. Contact your doctor today about another medicine. Do not stop on your own.") }
+            if takes("statin") { add("pregnant_statin", "Statin in pregnancy", "Statins are usually not taken in pregnancy. Contact your doctor soon and ask what to do.") }
+            if takes("nsaid") { add("pregnant_nsaid", "Painkiller in pregnancy", "Ibuprofen, diclofenac and similar painkillers can harm the baby, above all in the second half of pregnancy. Ask your doctor or midwife before you take another one.") }
+            add("pregnant", "Supplements in pregnancy", "Your needs are different now, so Vialog makes no other suggestions. Ask your doctor or midwife about folic acid, iodine, iron\(profile.eating == .vegan ? ", vitamin B12, vitamin D and omega-3, and tell them that you eat vegan" : " and vitamin D").")
+        }
+        if profile.has(.hemochromatosis), takes("iron") || takes("vitamin_c") || takes("multivitamin") {
+            add("hemochromatosis", "Hemochromatosis and supplements", "Iron adds to the iron stored in your body, and vitamin C makes you absorb more of it. A multivitamin can contain both. Ask your doctor now whether to go on.")
+        }
+        if profile.has(.kidney), takes("potassium") || takes("magnesium") {
+            add("kidney_minerals", "Kidney disease and minerals", "Potassium and magnesium can build up when the kidneys are weak, and that can be dangerous. Ask your doctor now whether to go on.")
+        }
+        if profile.has(.kidney), takes("nsaid") {
+            add("kidney_nsaid", "Kidney disease and painkillers", "Ibuprofen, diclofenac and similar painkillers can harm the kidneys further. Ask your doctor or pharmacist for another painkiller.")
+        }
+        if profile.has(.hypothyroid) || profile.has(.hyperthyroid), takes("iodine") {
+            add("thyroid_iodine", "Thyroid illness and iodine", "Extra iodine can make some thyroid illnesses worse. Ask your doctor whether you should take it.")
+        }
+        return found
     }
 
     /// Things that do not go well together, and values that speak against something taken.

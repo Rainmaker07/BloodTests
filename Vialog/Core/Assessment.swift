@@ -103,7 +103,7 @@ struct Assessment: Identifiable, Hashable {
     static func of(_ point: HistoryPoint, previous: HistoryPoint?, profile: Profile) -> Assessment {
         let age = profile.age(on: point.test.date)
         var assessment = general(point, previous: previous, profile: profile)
-        assessment.factors = PersonalFactor.of([point.marker.id], status: concern(point, age: age) ?? point.evaluation.status, profile: profile, age: age)
+        if point.test.isPregnant != true { assessment.factors = PersonalFactor.of([point.marker.id], status: concern(point, age: age) ?? point.evaluation.status, profile: profile, age: age) }
         return assessment
     }
 
@@ -116,6 +116,11 @@ struct Assessment: Identifiable, Hashable {
             return Assessment(id: id, title: evaluation.status.label,
                               text: "Children and teenagers need different ranges and advice. Please go through this result with a doctor.",
                               warning: warning, markerIDs: [id])
+        }
+        if point.test.isPregnant == true {
+            return Assessment(id: id, title: evaluation.status.label,
+                              text: "This test was taken in pregnancy. Many values change then, for example hemoglobin, albumin, alkaline phosphatase, D-dimer, cholesterol and white cells, so the usual ranges and advice do not fit. Please go through this result with your doctor or midwife.",
+                              links: [AdviceLink("Review: lab values in pregnancy", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6295771/")], warning: warning, markerIDs: [id])
         }
         let side = concern(point, age: age)
         // A high value needs no advice on getting more.
@@ -171,7 +176,8 @@ enum SugarBand {
     case prediabetes, diabetes
 
     static func of(_ point: HistoryPoint) -> SugarBand? {
-        guard !point.evaluation.isWordOnly else { return nil }
+        // Pregnancy has its own sugar test and limits.
+        guard !point.evaluation.isWordOnly, point.test.isPregnant != true else { return nil }
         let value = point.evaluation.value + 1e-9
         switch point.marker.id {
         case "hba1c": return value >= 6.5 ? .diabetes : value >= 5.7 ? .prediabetes : nil

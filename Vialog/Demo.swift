@@ -15,6 +15,8 @@ enum Demo {
         let day: TimeInterval = 86_400
         var person = Profile(name: "Robin", sex: .female, birthDate: Date.now.addingTimeInterval(-36.4 * 365.25 * day))
         person.diet = .vegan
+        person.heightCm = 170
+        person.targets = ["ldl": ValueRange(high: 100)]
         store.save(person)
         store.save(Profile(name: "Alex", sex: .male, birthDate: Date.now.addingTimeInterval(-41.2 * 365.25 * day)))
         let tests: [(days: Double, values: [(String, Double)])] = [
@@ -32,6 +34,13 @@ enum Demo {
         store.save(Intake(profileID: person.id, name: "Vitamin B12", dose: "250 µg daily", start: Date.now.addingTimeInterval(-300 * day), markerIDs: ["b12"]))
         store.save(Intake(profileID: person.id, name: "Iron", dose: "50 mg every other day", start: Date.now.addingTimeInterval(-420 * day), markerIDs: ["ferritin", "hemoglobin"]))
         store.save(Intake(profileID: person.id, name: "Calcium", start: Date.now.addingTimeInterval(-90 * day), markerIDs: ["calcium"]))
+        for (index, item) in [(128.0, 82.0, 71.5), (131, 84, 70.8), (126, 79, 70.1)].enumerated() {
+            let date = Date.now.addingTimeInterval(-Double(60 - index * 28) * day)
+            store.update {
+                $0.bodyValues = ($0.bodyValues ?? []) + [BodyValue(profileID: person.id, kind: .bloodPressure, date: date, value: item.0, second: item.1),
+                                                         BodyValue(profileID: person.id, kind: .weight, date: date, value: item.2)]
+            }
+        }
         store.select(person)
         return store
     }
@@ -51,6 +60,7 @@ enum Demo {
             case "next": NavigationStack { NextTestsView() }
             case "summary": NavigationStack { SummaryView() }
             case "compare": NavigationStack { CompareView() }
+            case "body": NavigationStack { BodyView() }
             case "settings": SettingsView()
             case "editor": TestEditor(test: test)
             case "person": ProfileEditor(profile: store.profile)
