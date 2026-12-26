@@ -356,6 +356,26 @@ final class LabParserTests: XCTestCase {
         XCTAssertNil(parse("CMV (IgG)  40  U/ml  < 6", .india))
     }
 
+    /// The layout of a real Indian clotting report, with its notes. The values are made up.
+    func testClottingReport() {
+        let lines = [
+            "Hematology", "Activated Partial Thromboplastin Time (APTT) Test, Sodium Citrate", "Photo-Optical-Clot Detection",
+            "Date  05/Nov/2026  Unit  Bio Ref Interval", "01:49PM", "APTT  42.31  Sec  33.0 - 39.4", "Interpretation",
+            "( Activated Partial Thromboplastin Time; PTT )",
+            "APTT is the test which checks the “intrinsic coagulation” pathway and is useful for detecting screening of haemophilia A & B, screening of coagulation inhibitors like",
+            "Raised APTT is found in - Liver disease, DIC, heparin treatment, circulating inhibitors (Lupus Anticoagulant), and haemophilia (deficiency of Factor VIII & IX).",
+            "Prothrombin Time (PT INR), Sodium Citrate", "Date  05/Nov/2026  Unit  Bio Ref Interval", "01:49PM",
+            "Prothrombin Time (PT)  13.52  Sec  12.0 - 14.4", "MNPT Value  13.2  Sec", "INR  1.04  0.8 - 1.3"
+        ]
+        for country in [LabCountry.india, .germany] {
+            XCTAssertEqual(LabParser.parse(lines.map { ScannedLine(text: $0) }, country: country), [
+                ParsedResult(markerID: "aptt", value: 42.31, unit: "s", labRange: ValueRange(low: 33, high: 39.4)),
+                ParsedResult(markerID: "pt", value: 13.52, unit: "s", labRange: ValueRange(low: 12, high: 14.4)),
+                ParsedResult(markerID: "inr", value: 1.04, unit: "ratio", labRange: ValueRange(low: 0.8, high: 1.3))
+            ])
+        }
+    }
+
     func testResultsInWords() {
         let rows: [(text: String, marker: String, finding: Finding)] = [
             ("HCV, IgG  Non Reactive", "hcv_ab", .nonReactive), ("HBsAg  Non-Reactive  Non Reactive", "hbsag", .nonReactive),
@@ -537,6 +557,83 @@ final class LabParserTests: XCTestCase {
             ReportScanner.Piece(text: "Hämoglobin", confidence: 0.9, box: CGRect(x: 0.1, y: 0.8, width: 0.2, height: 0.02))
         ]
         XCTAssertEqual(ReportScanner.rows(from: pieces).map(\.text), ["Hämoglobin  14,8", "Ferritin"])
+    }
+}
+
+/// Draws reports with made-up values and reads them with the real text recognition.
+final class ScannerTests: XCTestCase {
+    private typealias Cell = (x: CGFloat, text: String)
+
+    private func image(_ rows: [(y: CGFloat, size: CGFloat, cells: [Cell])], font name: String, barcode: Bool = false) throws -> CGImage {
+        let size = CGSize(width: 1240, height: 900)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            for row in rows {
+                for cell in row.cells {
+                    let font = UIFont(name: name, size: row.size) ?? .systemFont(ofSize: row.size)
+                    (cell.text as NSString).draw(at: CGPoint(x: cell.x, y: row.y), withAttributes: [.font: font, .foregroundColor: UIColor.black])
+                }
+            }
+            if barcode {
+                UIColor.black.setFill()
+                for index in 0..<50 { context.fill(CGRect(x: 930 + index * 4, y: 12, width: index % 3 == 0 ? 3 : 1, height: 26)) }
+            }
+        }
+        return try XCTUnwrap(picture.cgImage)
+    }
+
+    private func read(_ image: CGImage, _ country: LabCountry) async throws -> [String: ParsedResult] {
+        let lines: [ScannedLine]
+        do { lines = try await ReportScanner.lines(in: [image]) } catch { throw XCTSkip("Text recognition is not available here: \(error)") }
+        print("SCANNED", lines.map(\.text))
+        if lines.isEmpty { throw XCTSkip("Text recognition returned nothing here") }
+        return Dictionary(uniqueKeysWithValues: LabParser.parse(lines, country: country).map { ($0.markerID, $0) })
+    }
+
+    private func check(_ found: [String: ParsedResult], _ expected: [(id: String, value: Double, unit: String, low: Double?, high: Double?)]) {
+        XCTAssertEqual(Set(found.keys), Set(expected.map(\.id)))
+        for item in expected {
+            XCTAssertEqual(found[item.id]?.value, item.value, item.id)
+            XCTAssertEqual(found[item.id]?.unit, item.unit, item.id)
+            XCTAssertEqual(found[item.id]?.labRange, ValueRange(low: item.low, high: item.high), item.id)
+        }
+    }
+
+    func testIndianClottingAndInfectionReport() async throws {
+        let picture = try image([
+            (16, 17, [(530, "Hematology")]), (44, 18, [(60, "Activated Partial Thromboplastin Time (APTT) Test, Sodium Citrate")]),
+            (92, 20, [(60, "Date"), (310, "05/Nov/2026"), (940, "Unit"), (1020, "Bio Ref Interval")]), (120, 20, [(310, "01:49PM")]),
+            (150, 17, [(76, "APTT"), (310, "42.31"), (940, "Sec"), (1020, "33.0 - 39.4")]),
+            (210, 16, [(60, "Raised APTT is found in - Liver disease, DIC, heparin treatment, and haemophilia (deficiency of Factor VIII & IX).")]),
+            (300, 18, [(60, "Prothrombin Time (PT INR), Sodium Citrate")]),
+            (350, 20, [(60, "Date"), (310, "05/Nov/2026"), (940, "Unit"), (1020, "Bio Ref Interval")]), (378, 20, [(310, "01:49PM")]),
+            (408, 17, [(76, "Prothrombin Time (PT)"), (310, "13.52"), (940, "Sec"), (1020, "12.0 - 14.4")]),
+            (436, 17, [(76, "MNPT Value"), (310, "13.2"), (940, "Sec")]), (464, 17, [(76, "INR"), (310, "1.04"), (1020, "0.8 - 1.3")]),
+            (540, 18, [(60, "HCV IgG Antibody (Hepatitis C Virus)*, Serum")]), (572, 17, [(76, "HCV, IgG"), (610, "Non Reactive")]),
+            (600, 17, [(76, "HCV,IgG Test Value"), (610, "0.0713"), (930, "S/CO"), (1090, "< 0.90")])
+        ], font: "Helvetica", barcode: true)
+        let found = try await read(picture, .india)
+        check(found, [("aptt", 42.31, "s", 33, 39.4), ("pt", 13.52, "s", 12, 14.4), ("inr", 1.04, "ratio", 0.8, 1.3), ("hcv_ab", 0.0713, "S/CO", nil, 0.9)])
+        XCTAssertEqual(found["hcv_ab"]?.finding, .nonReactive)
+    }
+
+    func testGermanPracticeReport() async throws {
+        let rows: [(String, String, String, String)] = [
+            ("Leukozyten", "6.1", "1000/µl", "3.9 - 10.2"), ("Erythrozyten", "4.90", "Mill/µl", "4.30 - 5.75"), ("Hämoglobin", "14.8", "g/dl", "13.5 - 17.2"),
+            ("MCV (Hk/Ery-Zahl)", "90", "fl", "80 - 99"), ("Glucose (nüchtern) i. cNaF-Pl.(enz.)", "92", "mg/dl", "< 100"),
+            ("ASAT (GOT) i.S.            (enz.)", "24", "U/l", "< 50"), ("HDL-Cholesterin i.S.       (enz.)", "52", "mg/dl", "> 40"),
+            ("Kreatinin i.S.             (enz.)", "0.92", "mg/dl", "0.72 - 1.25")
+        ]
+        let picture = try image(rows.enumerated().map { index, row in
+            (CGFloat(60 + index * 38), 22, [(60, row.0), (640, row.1), (780, row.2), (960, row.3)])
+        }, font: "Courier")
+        check(try await read(picture, .germany), [
+            ("wbc", 6.1, "1000/µL", 3.9, 10.2), ("rbc", 4.9, "Mill/µL", 4.3, 5.75), ("hemoglobin", 14.8, "g/dL", 13.5, 17.2), ("mcv", 90, "fL", 80, 99),
+            ("glucose", 92, "mg/dL", nil, 100), ("ast", 24, "U/L", nil, 50), ("hdl", 52, "mg/dL", 40, nil), ("creatinine", 0.92, "mg/dL", 0.72, 1.25)
+        ])
     }
 }
 

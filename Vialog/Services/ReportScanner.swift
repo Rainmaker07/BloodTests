@@ -46,12 +46,15 @@ enum ReportScanner {
         var box: CGRect
     }
 
-    /// Joins the columns of a table back into rows. A lone "<" is short, so the taller box sets the tolerance.
+    /// Joins the columns of a table back into rows. A lone "<" is short, so the taller box sets the tolerance,
+    /// but no more than normal text would, or a logo or barcode would pull several rows together.
     /// Vision's origin is bottom left.
     static func rows(from pieces: [Piece]) -> [ScannedLine] {
+        let heights = pieces.map(\.box.height).sorted()
+        let limit = heights.isEmpty ? 0 : heights[heights.count / 2] * 1.5
         var rows: [[Piece]] = []
         for piece in pieces.sorted(by: { $0.box.midY > $1.box.midY }) {
-            if let first = rows.last?.first, abs(first.box.midY - piece.box.midY) < max(first.box.height, piece.box.height) * 0.5 {
+            if let first = rows.last?.first, abs(first.box.midY - piece.box.midY) < min(max(first.box.height, piece.box.height), limit) * 0.5 {
                 rows[rows.count - 1].append(piece)
             } else {
                 rows.append([piece])
