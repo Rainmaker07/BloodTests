@@ -376,6 +376,15 @@ final class LabParserTests: XCTestCase {
         }
     }
 
+    func testLookalikeLettersAreRead() {
+        // "APTT" and "HCT" in Cyrillic, and "MCH" in Greek and Cyrillic, as text recognition can return them.
+        XCTAssertEqual(parse("\u{0410}\u{0420}\u{0422}\u{0422}  42.31  Sec  33.0 - 39.4", .india)?.markerID, "aptt")
+        XCTAssertEqual(parse("\u{041D}\u{0421}\u{0422}  44.1  %  40 - 50", .india)?.markerID, "hematocrit")
+        XCTAssertEqual(parse("\u{039C}\u{0421}\u{0397}  30.2  pg  27 - 33", .india)?.markerID, "mch")
+        XCTAssertEqual(parse("Leukozyten  6,1  1000/\u{03BC}l  3,9 - 10,2", .germany)?.unit, "1000/µL")
+        XCTAssertEqual(parse("\u{03B3}-GT  22  U/l  < 60", .germany)?.markerID, "ggt")
+    }
+
     func testResultsInWords() {
         let rows: [(text: String, marker: String, finding: Finding)] = [
             ("HCV, IgG  Non Reactive", "hcv_ab", .nonReactive), ("HBsAg  Non-Reactive  Non Reactive", "hbsag", .nonReactive),

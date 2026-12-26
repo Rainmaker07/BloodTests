@@ -69,9 +69,19 @@ enum LabParser {
             .sorted { ($0.characters.count, String($1.characters)) > ($1.characters.count, String($0.characters)) }
     }
 
+    /// Cyrillic and Greek letters that look Latin. Text recognition can return "APTT" in Cyrillic.
+    private static let lookalikes: [Character: Character] = [
+        "\u{0410}": "A", "\u{0412}": "B", "\u{0415}": "E", "\u{041A}": "K", "\u{041C}": "M", "\u{041D}": "H", "\u{041E}": "O", "\u{0420}":
+        "P", "\u{0421}": "C", "\u{0422}": "T", "\u{0423}": "Y", "\u{0425}": "X", "\u{0406}": "I", "\u{0405}": "S", "\u{0408}": "J",
+        "\u{0430}": "a", "\u{0432}": "b", "\u{0435}": "e", "\u{043A}": "k", "\u{043C}": "m", "\u{043D}": "h", "\u{043E}": "o", "\u{0440}":
+        "p", "\u{0441}": "c", "\u{0442}": "t", "\u{0443}": "y", "\u{0445}": "x", "\u{0456}": "i", "\u{0455}": "s", "\u{0458}": "j",
+        "\u{0391}": "A", "\u{0392}": "B", "\u{0395}": "E", "\u{0396}": "Z", "\u{0397}": "H", "\u{0399}": "I", "\u{039A}": "K", "\u{039C}":
+        "M", "\u{039D}": "N", "\u{039F}": "O", "\u{03A1}": "P", "\u{03A4}": "T", "\u{03A5}": "Y", "\u{03A7}": "X", "\u{03BF}": "o"
+    ]
+
     /// Lower case, no accents, plain digits, and "u" for every kind of micro sign.
     static func fold(_ text: String) -> String {
-        var folded = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
+        var folded = String(text.map { lookalikes[$0] ?? $0 }).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
         folded = folded.replacingOccurrences(of: "\u{00B5}", with: "u").replacingOccurrences(of: "\u{03BC}", with: "u")
         // Including the ways small "<", ">" and dashes come back from a scan.
         let replacements: [Character: Character] = [
