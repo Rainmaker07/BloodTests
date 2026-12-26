@@ -192,9 +192,11 @@ struct AppData: Codable, Equatable {
     mutating func useWholeDays() {
         for index in profiles.indices { profiles[index].birthDate = profiles[index].birthDate.asDay }
         for index in tests.indices { tests[index].date = tests[index].date.asDay }
-        for index in (intakes ?? []).indices {
-            intakes?[index].start = intakes![index].start.asDay
-            intakes?[index].end = intakes![index].end?.asDay
+        intakes = intakes?.map { intake in
+            var intake = intake
+            intake.start = intake.start.asDay
+            intake.end = intake.end?.asDay
+            return intake
         }
     }
 }
