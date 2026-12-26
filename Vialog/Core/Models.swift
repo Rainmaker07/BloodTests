@@ -72,6 +72,10 @@ struct Profile: Identifiable, Codable, Hashable {
     var ranges: [String: ValueRange] = [:]
     /// Optional, so people saved by older versions still open. Read it through `eating`.
     var diet: Diet?
+    /// Ids this person has on other phones, so a later update finds them again.
+    var sharedIDs: [UUID]?
+    /// Questions for the next doctor visit.
+    var questions: String?
 
     func age(on date: Date) -> Int {
         Calendar(identifier: .gregorian).dateComponents([.year], from: birthDate, to: date).year ?? 0
@@ -104,6 +108,8 @@ struct BloodTest: Identifiable, Codable, Hashable {
     var results: [LabResult] = []
     /// The lab, clinic or city. Optional, so tests saved by older versions still open.
     var place: String?
+    /// When it was last saved, so the newer version wins when a person is shared.
+    var modified: Date?
 
     /// "City Lab, Germany"
     var location: String {
@@ -136,6 +142,8 @@ struct AppData: Codable, Equatable {
     var displayCountry = LabCountry.germany
     /// Units chosen for single markers, by marker id.
     var displayUnits: [String: String] = [:]
+    /// Optional, so data saved by older versions still opens.
+    var intakes: [Intake]?
 }
 
 enum Num {

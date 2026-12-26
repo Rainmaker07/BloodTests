@@ -89,11 +89,6 @@ struct TestDetailView: View {
     @State private var asksToDelete = false
     @State private var pdf: SharedFile?
 
-    struct SharedFile: Identifiable {
-        let url: URL
-        var id: URL { url }
-    }
-
     var body: some View {
         ScrollView {
             if let profile = store.profile, let test = store.data.tests.first(where: { $0.id == testID }) {

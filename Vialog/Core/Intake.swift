@@ -1,0 +1,85 @@
+import Foundation
+
+/// A supplement or medicine someone takes, or took.
+struct Intake: Identifiable, Codable, Hashable {
+    enum Kind: String, Codable, CaseIterable, Identifiable {
+        case supplement, medicine
+        var id: String { rawValue }
+        var label: String { self == .supplement ? "Supplement" : "Medicine" }
+    }
+
+    var id = UUID()
+    var profileID: UUID
+    var name: String
+    var kind = Kind.supplement
+    /// As the person wrote it, such as "1000 µg daily".
+    var dose = ""
+    var start: Date
+    /// Nil while it is still being taken.
+    var end: Date?
+    var note = ""
+    /// The markers whose charts show it.
+    var markerIDs: [String] = []
+    var modified: Date?
+
+    func isActive(on date: Date) -> Bool {
+        let calendar = Calendar.current
+        if calendar.startOfDay(for: start) > date { return false }
+        guard let end else { return true }
+        return calendar.startOfDay(for: date) <= end
+    }
+
+    var title: String { dose.isEmpty ? name : "\(name), \(dose)" }
+
+    var period: String {
+        let from = start.formatted(date: .abbreviated, time: .omitted)
+        guard let end else { return "Since \(from)" }
+        return "\(from) to \(end.formatted(date: .abbreviated, time: .omitted))"
+    }
+}
+
+/// A known supplement or medicine and what it does to blood values. The texts are in intakes.txt.
+struct Substance: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let kind: Intake.Kind
+    let aliases: [String]
+    let markerIDs: [String]
+    /// May hold parts for one sex or diet, see `Audience`.
+    let effect: String
+
+    static let all: [Substance] = {
+        guard let url = Bundle.main.url(forResource: "intakes", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            assertionFailure("intakes.txt is missing")
+            return []
+        }
+        return Catalog.dataLines(text).compactMap(parseLine)
+    }()
+
+    /// id | name | kind | aliases (;) | marker ids (,) | effect
+    static func parseLine(_ line: String) -> Substance? {
+        let fields = line.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard fields.count == 6, let kind = Intake.Kind(rawValue: fields[2]), !fields[5].isEmpty else { return nil }
+        return Substance(id: fields[0], name: fields[1], kind: kind,
+                         aliases: ([fields[1]] + fields[3].components(separatedBy: ";")).map(simple).filter { !$0.isEmpty },
+                         markerIDs: fields[4].components(separatedBy: ",").filter { !$0.isEmpty }, effect: fields[5])
+    }
+
+    /// Finds "Vitamin B12 1000" or "Pantoprazol 20 mg". The longest name wins.
+    static func matching(_ name: String) -> Substance? {
+        let text = " \(simple(name)) "
+        var best: (substance: Substance, length: Int)?
+        for substance in all {
+            for alias in substance.aliases where text.contains(" \(alias) ") && alias.count > (best?.length ?? 0) {
+                best = (substance, alias.count)
+            }
+        }
+        return best?.substance
+    }
+
+    /// Lower case words without accents, separated by single spaces.
+    private static func simple(_ text: String) -> String {
+        LabParser.fold(text).split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+    }
+}

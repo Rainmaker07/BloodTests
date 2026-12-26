@@ -1,3 +1,4 @@
+import PDFKit
 import XCTest
 @testable import Vialog
 
@@ -873,6 +874,163 @@ final class CompatibilityTests: XCTestCase {
         XCTAssertEqual(saved.location, "City Lab, India")
         test.country = .other
         XCTAssertEqual(test.location, "City Lab")
+    }
+}
+
+final class IntakeTests: XCTestCase {
+    func testEveryLineIsValid() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "intakes", withExtension: "txt"))
+        for line in Catalog.dataLines(try String(contentsOf: url, encoding: .utf8)) {
+            let substance = try XCTUnwrap(Substance.parseLine(line), line)
+            XCTAssertFalse(substance.markerIDs.isEmpty, line)
+            for id in substance.markerIDs { XCTAssertNotNil(Catalog.byID[id], "\(substance.id): \(id)") }
+            for sex in Sex.allCases {
+                for diet in Diet.allCases { XCTAssertFalse(Audience(sex: sex, diet: diet).text(substance.effect).isEmpty, substance.id) }
+            }
+        }
+    }
+
+    func testNamesAreRecognised() {
+        XCTAssertEqual(Substance.matching("Vitamin B12 1000 µg")?.id, "b12")
+        XCTAssertEqual(Substance.matching("Pantoprazol 20 mg")?.id, "acid_blocker")
+        XCTAssertEqual(Substance.matching("L-Thyroxin 75")?.id, "thyroxine")
+        XCTAssertEqual(Substance.matching("Folsäure")?.id, "folic_acid")
+        XCTAssertEqual(Substance.matching("Vitamin D3 + K2")?.id, "vitamin_d")
+        XCTAssertNil(Substance.matching("Ashwagandha"))
+    }
+
+    func testActiveDays() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        var intake = Intake(profileID: UUID(), name: "Iron", start: start)
+        XCTAssertFalse(intake.isActive(on: start.addingTimeInterval(-3 * 86_400)))
+        XCTAssertTrue(intake.isActive(on: start.addingTimeInterval(900 * 86_400)))
+        intake.end = start.addingTimeInterval(10 * 86_400)
+        XCTAssertTrue(intake.isActive(on: start.addingTimeInterval(10 * 86_400)))
+        XCTAssertFalse(intake.isActive(on: start.addingTimeInterval(12 * 86_400)))
+    }
+}
+
+final class SharingTests: XCTestCase {
+    private let date = Date(timeIntervalSince1970: 1_780_000_000)
+
+    private func sender() -> (AppData, Profile) {
+        var data = AppData()
+        var person = Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0))
+        person.diet = .vegan
+        let other = Profile(name: "Sam", sex: .female, birthDate: Date(timeIntervalSince1970: 0))
+        data.profiles = [person, other]
+        data.tests = [test(person, [("ferritin", 12), ("tsh", 2)]), test(other, [("ferritin", 40)])]
+        data.intakes = [Intake(profileID: person.id, name: "Iron", start: date), Intake(profileID: other.id, name: "Zinc", start: date)]
+        return (data, person)
+    }
+
+    private func test(_ person: Profile, _ values: [(String, Double)], daysLater: Double = 0) -> BloodTest {
+        BloodTest(profileID: person.id, date: date.addingTimeInterval(daysLater * 86_400), country: .germany,
+                  results: values.map { LabResult(markerID: $0.0, value: $0.1, unit: Catalog.byID[$0.0]!.baseUnit.symbol) })
+    }
+
+    func testFileHoldsOnlyOnePersonAndNeedsTheCode() throws {
+        let (data, person) = sender()
+        let file = PersonFile(profile: person, data: data)
+        XCTAssertEqual(file.tests.count, 1)
+        XCTAssertEqual(file.intakes.map(\.name), ["Iron"])
+        let code = PersonFile.newCode()
+        XCTAssertEqual(code.count, 14)
+        XCTAssertNotEqual(code, PersonFile.newCode())
+        let encrypted = try file.encrypted(code: code, iterations: 1000)
+        XCTAssertNil(encrypted.range(of: Data("Alex".utf8)))
+        XCTAssertEqual(try PersonFile.open(encrypted, code: code.lowercased().replacingOccurrences(of: "-", with: " ")), file)
+        XCTAssertThrowsError(try PersonFile.open(encrypted, code: "AAAA-AAAA-AAAA"))
+        // A shared person is not a backup, and the other way round.
+        XCTAssertThrowsError(try Backup.decrypt(encrypted, password: PersonFile.clean(code)))
+        XCTAssertThrowsError(try PersonFile.open(Backup.encrypt(data, password: "ABCDEFGH", iterations: 1000), code: "ABCDEFGH"))
+    }
+
+    func testSendingTwiceAddsNothingTwice() {
+        var (data, person) = sender()
+        var phone = AppData()
+        phone.profiles = [Profile(name: "Robin", sex: .female, birthDate: date)]
+        XCTAssertEqual(PersonFile(profile: person, data: data).merge(into: &phone, as: nil), PersonFile.Counts(added: 1))
+        XCTAssertEqual(PersonFile(profile: person, data: data).merge(into: &phone, as: nil), PersonFile.Counts(unchanged: 1))
+        XCTAssertEqual(phone.profiles.count, 2)
+        XCTAssertEqual(phone.intakes?.count, 1)
+
+        // A new test and a corrected value.
+        data.tests[0].results[0].value = 15
+        data.tests[0].modified = date
+        data.tests.append(test(person, [("ferritin", 30)], daysLater: 90))
+        person = data.profiles[0]
+        XCTAssertEqual(PersonFile(profile: person, data: data).merge(into: &phone, as: nil), PersonFile.Counts(added: 1, updated: 1))
+        XCTAssertEqual(phone.tests.count, 2)
+        XCTAssertEqual(phone.tests[0].results[0].value, 15)
+    }
+
+    func testNewerVersionOnThisPhoneStays() {
+        var (data, person) = sender()
+        var phone = AppData()
+        data.tests[0].modified = date
+        PersonFile(profile: person, data: data).merge(into: &phone, as: nil)
+        phone.tests[0].note = "Checked"
+        phone.tests[0].modified = date.addingTimeInterval(60)
+        XCTAssertEqual(PersonFile(profile: person, data: data).merge(into: &phone, as: nil), PersonFile.Counts(unchanged: 1))
+        XCTAssertEqual(phone.tests[0].note, "Checked")
+        person.name = "Alexander"
+        XCTAssertEqual(phone.profiles[0].name, "Alex")
+    }
+
+    func testMergesIntoAPersonEnteredByHand() {
+        let (data, person) = sender()
+        var phone = AppData()
+        let local = Profile(name: "My partner", sex: .male, birthDate: date)
+        phone.profiles = [local]
+        // The same report, typed in here with one value less.
+        phone.tests = [test(local, [("ferritin", 12)])]
+        let file = PersonFile(profile: person, data: data)
+        XCTAssertNil(file.match(in: phone))
+        XCTAssertEqual(file.merge(into: &phone, as: local.id), PersonFile.Counts(updated: 1))
+        XCTAssertEqual(phone.profiles.map(\.name), ["My partner"])
+        XCTAssertEqual(phone.tests.count, 1)
+        XCTAssertEqual(phone.tests[0].results.count, 2)
+        // Next time this phone knows who it is.
+        XCTAssertEqual(file.match(in: phone)?.id, local.id)
+        XCTAssertEqual(file.merge(into: &phone, as: local.id), PersonFile.Counts(unchanged: 1))
+        XCTAssertEqual(phone.intakes?.map(\.profileID), [local.id])
+    }
+
+    func testFileTypeIsRegistered() throws {
+        let types = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]])
+        XCTAssertEqual(types.count, 1)
+        // The keys Xcode generates must still be there.
+        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription"))
+        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSFaceIDUsageDescription"))
+    }
+}
+
+final class SummaryTests: XCTestCase {
+    @MainActor
+    func testSummaryAndPDF() throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        let person = Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0))
+        store.save(person)
+        for (days, value) in [(0.0, 12.0), (200, 20), (400, 60)] {
+            store.save(BloodTest(profileID: person.id, date: Date.now.addingTimeInterval(-days * 86_400), country: .germany,
+                                 results: [LabResult(markerID: "ferritin", value: value, unit: "µg/L"), LabResult(markerID: "tsh", value: 2, unit: "mIU/L")]))
+        }
+        store.save(Intake(profileID: person.id, name: "Iron", dose: "50 mg", start: Date.now.addingTimeInterval(-86_400)))
+        let summary = DoctorSummary.make(profile: person, store: store, questions: "Do I need tablets?\n\nWhen should I test again?")
+        XCTAssertEqual(summary.outside.map(\.name), ["Ferritin"])
+        XCTAssertEqual(summary.outside[0].earlier.count, 2)
+        XCTAssertTrue(summary.outside[0].earlier[0].hasPrefix("20 ("))
+        XCTAssertEqual(summary.normal.map(\.name), ["TSH"])
+        XCTAssertEqual(summary.questions.count, 2)
+        XCTAssertTrue(summary.taking[0].hasPrefix("Iron, 50 mg (since"))
+
+        let file = try SummaryPDF.make(summary, includesNormal: true)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let text = try XCTUnwrap(PDFDocument(url: file)?.string)
+        for part in ["Ferritin", "Do I need tablets?", "Iron, 50 mg", "TSH"] { XCTAssertTrue(text.contains(part), part) }
     }
 }
 

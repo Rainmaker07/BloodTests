@@ -52,6 +52,7 @@ struct MarkerDetailView: View {
             if let profile = store.profile, let marker = store.marker(markerID) {
                 let history = store.history(of: markerID, profile: profile)
                 let unit = store.displayUnit(marker)
+                let intakes = store.intakes(for: profile).filter { $0.markerIDs.contains(markerID) }
                 VStack(alignment: .leading, spacing: 16) {
                     if let last = history.last {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -62,9 +63,16 @@ struct MarkerDetailView: View {
                         .accessibilityElement(children: .combine)
                         // Results in words have no place on a chart.
                         let numbers = history.filter { !$0.evaluation.isWordOnly }
-                        if !numbers.isEmpty { MarkerChart(history: numbers, unit: unit).card() }
+                        if !numbers.isEmpty { MarkerChart(history: numbers, unit: unit, intakes: intakes).card() }
                         if !last.evaluation.isWordOnly { rangeCard(last, unit: unit) }
                         AssessmentCard(assessment: .of(last, previous: history.dropLast().last, profile: profile), profile: profile)
+                        if !intakes.isEmpty {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text("What you take").font(.headline)
+                                ForEach(intakes) { IntakeRow(intake: $0, audience: profile.audience) }
+                            }
+                            .card()
+                        }
                         if last.evaluation.origin == .lab, let lab = last.evaluation.range,
                            let check = RangeCheck.of(lab: lab, value: last.evaluation.value, marker: marker,
                                                      sex: profile.sex, age: profile.age(on: last.test.date)) {
@@ -149,6 +157,7 @@ struct MarkerDetailView: View {
 struct MarkerChart: View {
     let history: [HistoryPoint]
     let unit: UnitOption
+    var intakes: [Intake] = []
 
     var body: some View {
         let values = history.map { unit.fromBase($0.evaluation.value) }
@@ -166,6 +175,16 @@ struct MarkerChart: View {
                 )
                 .foregroundStyle(Color.inRange.opacity(0.18))
                 .accessibilityHidden(true)
+            }
+            // Where a supplement or medicine was started.
+            ForEach(intakes.filter { x.contains($0.start) }) { intake in
+                RuleMark(x: .value("Start", intake.start))
+                    .foregroundStyle(Color.secondary)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
+                    .annotation(position: .top, alignment: .leading, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                        Text(intake.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .accessibilityLabel("Started \(intake.name)")
             }
             ForEach(history) { point in
                 LineMark(x: .value("Date", point.test.date), y: .value("Value", unit.fromBase(point.evaluation.value)))
@@ -186,7 +205,10 @@ struct MarkerChart: View {
     }
 
     private var xDomain: ClosedRange<Date> {
-        let dates = history.map(\.test.date)
+        // A start shortly before the first test still belongs to the picture.
+        let tested = history.map(\.test.date)
+        let earliest = (tested.min() ?? .now).addingTimeInterval(-120 * 86_400)
+        let dates = tested + intakes.map(\.start).filter { $0 >= earliest && $0 <= .now }
         let first = dates.min() ?? .now, last = dates.max() ?? .now
         let padding = max(last.timeIntervalSince(first) * 0.08, 14 * 86_400)
         return first.addingTimeInterval(-padding)...last.addingTimeInterval(padding)

@@ -8,6 +8,10 @@ struct SettingsView: View {
     @State private var editedProfile: Profile?
     @State private var addsProfile = false
     @State private var addsReminder = false
+    @State private var sharedProfile: Profile?
+    @State private var receives = false
+    @State private var incoming: IncomingFile?
+    @State private var receiveError: String?
     @State private var icon = UIApplication.shared.alternateIconName
 
     private let icons: [(name: String?, label: String)] = [(nil, "Two drops"), ("IconDrop", "Glass drop"), ("IconVial", "Vial")]
@@ -26,6 +30,7 @@ struct SettingsView: View {
                     }
                     Button("Add a person", systemImage: "plus") { addsProfile = true }
                 }
+                sharing
                 Section {
                     Picker("Show values as in", selection: Binding(
                         get: { store.data.displayCountry },
@@ -91,6 +96,30 @@ struct SettingsView: View {
             .sheet(item: $editedProfile) { ProfileEditor(profile: $0) }
             .sheet(isPresented: $addsProfile) { ProfileEditor(profile: nil) }
             .sheet(isPresented: $addsReminder) { ReminderEditor() }
+            .sheet(item: $sharedProfile) { SharePersonView(profile: $0) }
+            .sheet(item: $incoming) { ReceivePersonView(file: $0) }
+            .fileImporter(isPresented: $receives, allowedContentTypes: [.data]) { result in
+                do {
+                    incoming = try IncomingFile(url: result.get())
+                    receiveError = nil
+                } catch {
+                    receiveError = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    private var sharing: some View {
+        Section {
+            ForEach(store.data.profiles) { profile in
+                Button("Send \(profile.name)", systemImage: "square.and.arrow.up") { sharedProfile = profile }
+            }
+            Button("Open a received file", systemImage: "square.and.arrow.down") { receives = true }
+        } header: {
+            Text("Share with another phone")
+        } footer: {
+            Text(receiveError ?? "Sends one person as an encrypted file, for example by AirDrop. The other phone merges it with what it already has.")
+                .foregroundStyle(receiveError == nil ? Color.secondary : Color.outside)
         }
     }
 }

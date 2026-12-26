@@ -71,6 +71,7 @@ final class Store {
             data.profiles.removeAll { $0.id == profile.id }
             data.tests.removeAll { $0.profileID == profile.id }
             data.reminders.removeAll { $0.profileID == profile.id }
+            data.intakes?.removeAll { $0.profileID == profile.id }
             if data.selectedProfileID == profile.id { data.selectedProfileID = data.profiles.first?.id }
         }
     }
@@ -79,7 +80,9 @@ final class Store {
 
     @discardableResult
     func save(_ test: BloodTest) -> Bool {
-        update { data in
+        var test = test
+        test.modified = .now
+        return update { data in
             if let index = data.tests.firstIndex(where: { $0.id == test.id }) { data.tests[index] = test } else { data.tests.append(test) }
         }
     }
@@ -90,6 +93,29 @@ final class Store {
     func tests(for profile: Profile) -> [BloodTest] {
         data.tests.filter { $0.profileID == profile.id }.sorted { $0.date > $1.date }
     }
+
+    // MARK: Supplements and medicines
+
+    /// Those still taken first, then the newest.
+    func intakes(for profile: Profile) -> [Intake] {
+        (data.intakes ?? []).filter { $0.profileID == profile.id }.sorted {
+            if ($0.end == nil) != ($1.end == nil) { return $0.end == nil }
+            return $0.start > $1.start
+        }
+    }
+
+    @discardableResult
+    func save(_ intake: Intake) -> Bool {
+        var intake = intake
+        intake.modified = .now
+        return update { data in
+            var all = data.intakes ?? []
+            if let index = all.firstIndex(where: { $0.id == intake.id }) { all[index] = intake } else { all.append(intake) }
+            data.intakes = all
+        }
+    }
+
+    func delete(_ intake: Intake) { update { $0.intakes?.removeAll { $0.id == intake.id } } }
 
     // MARK: Markers
 

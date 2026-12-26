@@ -17,7 +17,8 @@ enum Backup {
     }
 
     private struct Envelope: Codable {
-        var app = "vialog"
+        /// "vialog" for backups. Shared persons have their own word, so neither opens as the other.
+        var app: String
         var version = 1
         var iterations: Int
         var salt: Data
@@ -27,22 +28,30 @@ enum Backup {
     static let minimumPasswordLength = 8
 
     static func encrypt(_ data: AppData, password: String, iterations: Int = 600_000) throws -> Data {
-        let salt = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
-        let key = try deriveKey(password, salt: salt, iterations: iterations)
-        guard let box = try AES.GCM.seal(JSONEncoder().encode(data), using: key).combined else { throw Failure.keyDerivation }
-        return try JSONEncoder().encode(Envelope(iterations: iterations, salt: salt, box: box))
+        try seal(data, kind: "vialog", password: password, iterations: iterations)
     }
 
     static func decrypt(_ file: Data, password: String) throws -> AppData {
-        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: file), envelope.app == "vialog",
+        let data = try open(AppData.self, from: file, kind: "vialog", password: password)
+        guard data.version <= AppData().version else { throw Failure.newerVersion }
+        return data
+    }
+
+    static func seal<Content: Encodable>(_ content: Content, kind: String, password: String, iterations: Int) throws -> Data {
+        let salt = SymmetricKey(size: .bits128).withUnsafeBytes { Data($0) }
+        let key = try deriveKey(password, salt: salt, iterations: iterations)
+        guard let box = try AES.GCM.seal(JSONEncoder().encode(content), using: key).combined else { throw Failure.keyDerivation }
+        return try JSONEncoder().encode(Envelope(app: kind, iterations: iterations, salt: salt, box: box))
+    }
+
+    static func open<Content: Decodable>(_ type: Content.Type, from file: Data, kind: String, password: String) throws -> Content {
+        guard let envelope = try? JSONDecoder().decode(Envelope.self, from: file), envelope.app == kind,
               (1...10_000_000).contains(envelope.iterations) else { throw Failure.notABackup }
         guard envelope.version == 1 else { throw Failure.newerVersion }
         let key = try deriveKey(password, salt: envelope.salt, iterations: envelope.iterations)
         guard let box = try? AES.GCM.SealedBox(combined: envelope.box),
               let plain = try? AES.GCM.open(box, using: key) else { throw Failure.wrongPassword }
-        let data = try JSONDecoder().decode(AppData.self, from: plain)
-        guard data.version <= AppData().version else { throw Failure.newerVersion }
-        return data
+        return try JSONDecoder().decode(type, from: plain)
     }
 
     private static func deriveKey(_ password: String, salt: Data, iterations: Int) throws -> SymmetricKey {

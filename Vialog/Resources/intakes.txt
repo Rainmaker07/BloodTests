@@ -1,0 +1,36 @@
+# id | name | supplement or medicine | other names (semicolon) | marker ids (comma) | what it does to blood values
+# General information. Never tell anyone to stop or change a medicine.
+b12|Vitamin B12|supplement|b12;b 12;cobalamin;methylcobalamin;cyanocobalamin;hydroxocobalamin|b12,holotc,homocysteine,mcv|Raises vitamin B12 in blood soon after you start. If you treat a shortage, ask your doctor when to test again.
+iron|Iron|supplement|eisen;ferrous;ferrum;iron bisglycinate;eisentabletten|ferritin,hemoglobin,iron,tsat,transferrin|Ferritin rises slowly over months. Iron in blood rises for some hours after a tablet, so ask whether to take it only after the blood test.
+vitamin_d|Vitamin D|supplement|vitamin d3;vitamin d2;vitamin d3 k2;d3;colecalciferol;cholecalciferol;ergocalciferol;dekristol|vitamin_d,calcium,pth|The level settles after about three months at the same dose. Too much can raise calcium.
+folic_acid|Folic acid|supplement|folate;folsaure;folat;vitamin b9|folate,homocysteine,mcv|Raises folate quickly. It can hide a lack of vitamin B12, so have both checked.
+iodine|Iodine|supplement|jod;iodide;kelp|tsh,ft4|Too much can disturb the thyroid, above all if you have a thyroid condition.
+zinc|Zinc|supplement|zink|zinc,copper|Raises zinc. Over months it can lower copper.
+selenium|Selenium|supplement|selen|selenium|Raises selenium. High doses over a long time are harmful.
+calcium|Calcium|supplement|kalzium|calcium,pth|Blood calcium usually changes little. Taken together with iron or thyroid tablets, it makes them work less well.
+magnesium|Magnesium|supplement|magnesiumcitrat|magnesium|Raises magnesium a little. With weak kidneys it can build up.
+omega3|Omega-3|supplement|algae oil;algenol;fish oil;fischol;dha;epa|triglycerides|High doses lower triglycerides.
+biotin|Biotin|supplement|vitamin b7;vitamin h;hair skin nails|tsh,ft4,ft3,troponin_t,vitamin_d,ferritin|High doses can make some lab tests wrong, such as TSH, free T4 and troponin. Tell the lab and your doctor, and ask how long before the test to pause it.
+vitamin_c|Vitamin C|supplement|ascorbic acid;ascorbinsaure|ferritin,iron|Helps the body absorb iron from plants when taken with a meal.
+vitamin_k|Vitamin K|supplement|vitamin k2;vitamin k1;k2;mk 7|inr,quick|Works against warfarin and phenprocoumon (Marcumar). Take it with these only if your doctor agrees.
+multivitamin|Multivitamin|supplement|multi;multivitamins;centrum;a z;veg1|b12,vitamin_d,folate,zinc,selenium|Can raise several vitamins at once. If it contains a lot of biotin, it can disturb some lab tests.
+creatine|Creatine|supplement|kreatin;creatine monohydrate|creatinine,egfr|Raises creatinine without harming healthy kidneys, so eGFR can look too low. Cystatin C is not affected.
+potassium|Potassium|supplement|kalium|potassium|Raises potassium. With kidney disease or some blood pressure medicines this can be dangerous.
+thyroxine|Levothyroxine|medicine|l thyroxin;l thyroxine;thyroxine;euthyrox;eltroxin;thyronorm|tsh,ft4,ft3|TSH needs about six to eight weeks to settle after a change of dose. Take the tablet after the blood test, unless your doctor says otherwise.
+metformin|Metformin|medicine|glucophage;siofor|hba1c,glucose,b12|Lowers blood sugar. Over years it can lower vitamin B12, so have that checked too.
+statin|Statin|medicine|atorvastatin;simvastatin;rosuvastatin;pravastatin;fluvastatin;pitavastatin;ezetimibe|ldl,nonhdl,cholesterol,alt,ck|Lowers LDL cholesterol within weeks. It can raise ALT or CK a little. Tell your doctor about muscle pain.
+acid_blocker|Acid blocker|medicine|omeprazole;omeprazol;pantoprazole;pantoprazol;esomeprazole;esomeprazol;lansoprazole;rabeprazole;ppi|b12,magnesium,ferritin|Taken for a long time, it can lower vitamin B12, magnesium and iron.
+pill|Hormonal birth control|medicine|birth control;contraceptive;antibabypille;pille;the pill;nuvaring|transferrin,shbg,cortisol,triglycerides,crp|[f:Methods with estrogen can raise transferrin, SHBG, cortisol, triglycerides and CRP. They make cycle hormones such as LH and FSH hard to judge.][m:This can change hormone and iron transport values.]
+cortisone|Cortisone tablets|medicine|prednisolone;prednisolon;prednisone;dexamethasone;dexamethason;methylprednisolone;hydrocortisone;cortison|glucose,hba1c,wbc,neutrophils,cortisol|Raises blood sugar and white cells and changes cortisol. Never stop it suddenly on your own.
+blood_thinner|Warfarin or phenprocoumon|medicine|warfarin;marcumar;phenprocoumon;falithrom;coumadin;acenocoumarol|inr,quick,pt,aptt|Raises INR on purpose. Your own target range counts, not the usual one.
+heparin|Heparin|medicine|enoxaparin;clexane;certoparin;tinzaparin|aptt,platelets|Can prolong aPTT. Rarely it lowers platelets, so your doctor may check them.
+doac|Apixaban, rivaroxaban or similar|medicine|apixaban;eliquis;rivaroxaban;xarelto;edoxaban;lixiana;dabigatran;pradaxa|aptt,pt,inr,quick|Can change clotting tests, which are not made to check these medicines. Tell the lab that you take it.
+diuretic|Water tablets|medicine|hydrochlorothiazide;hct;furosemide;furosemid;torasemide;torasemid;indapamide;spironolactone;spironolacton;xipamid|potassium,sodium,uric_acid,magnesium,creatinine|Can change potassium, sodium and magnesium, and raise uric acid. Regular checks are usual.
+ace|Blood pressure medicine (ACE inhibitor or sartan)|medicine|ramipril;lisinopril;enalapril;candesartan;valsartan;losartan;telmisartan;olmesartan;irbesartan|potassium,creatinine,egfr|Can raise potassium and creatinine a little, above all in the first weeks.
+nsaid|Ibuprofen or diclofenac|medicine|ibuprofen;diclofenac;naproxen;etoricoxib;nsaid|creatinine,egfr,potassium,hemoglobin|Taken often, it can strain the kidneys and cause slow bleeding in the stomach.
+allopurinol|Allopurinol or febuxostat|medicine|allopurinol;febuxostat|uric_acid|Lowers uric acid. Your doctor checks whether you reach your target.
+ssri|Antidepressant (SSRI or SNRI)|medicine|sertraline;sertralin;citalopram;escitalopram;fluoxetine;fluoxetin;paroxetine;paroxetin;venlafaxine;venlafaxin;duloxetine;duloxetin|sodium|Can lower sodium, mostly in the first weeks and in older people.
+testosterone|Testosterone|medicine|testogel;nebido;testosteron|testosterone,hematocrit,hemoglobin,hdl|Raises testosterone and often hematocrit, so regular checks are usual.
+semaglutide|Semaglutide or similar|medicine|ozempic;wegovy;rybelsus;tirzepatide;mounjaro;liraglutide;saxenda|hba1c,glucose,triglycerides|Lowers blood sugar over some months, and often triglycerides.
+insulin|Insulin|medicine|insulin glargine;lantus;novorapid;humalog|glucose,hba1c,potassium|Lowers blood sugar. Learn the signs of low blood sugar, and speak to your doctor if it happens.
+lithium|Lithium|medicine|quilonum;hypnorex|tsh,calcium,creatinine,egfr|Can affect the thyroid, calcium and kidneys, so regular checks are usual.

@@ -19,6 +19,8 @@ struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(AppLock.self) private var lock
     @Environment(\.scenePhase) private var phase
+    @State private var incoming: IncomingFile?
+    @State private var openError: String?
 
     var body: some View {
         Group {
@@ -40,6 +42,15 @@ struct RootView: View {
                 lock.didBecomeActive()
             default: break
             }
+        }
+        .onOpenURL { url in
+            do { incoming = try IncomingFile(url: url) } catch { openError = error.localizedDescription }
+        }
+        .sheet(item: $incoming) { ReceivePersonView(file: $0) }
+        .alert("The file could not be opened", isPresented: Binding(get: { openError != nil }, set: { if !$0 { openError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(openError ?? "")
         }
         .alert("Not saved", isPresented: Binding(get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } })) {
             Button("OK", role: .cancel) {}

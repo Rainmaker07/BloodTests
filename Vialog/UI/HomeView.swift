@@ -18,6 +18,7 @@ struct HomeView: View {
                         attention(latest)
                         systems(latest)
                     }
+                    tools(profile)
                     reminders(profile)
                 }
                 .padding(.horizontal, 20)
@@ -104,6 +105,34 @@ struct HomeView: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+
+    private func tools(_ profile: Profile) -> some View {
+        let taking = store.intakes(for: profile).filter { $0.isActive(on: .now) }
+        return VStack(alignment: .leading, spacing: 16) {
+            NavigationLink { IntakesView() } label: {
+                toolRow("What you take", symbol: "pills", detail: taking.isEmpty ? "Add supplements and medicines" : taking.map(\.name).joined(separator: ", "))
+            }
+            NavigationLink { SummaryView() } label: {
+                toolRow("Doctor summary", symbol: "stethoscope", detail: "A PDF with what is outside its range, and your questions")
+            }
+        }
+        .buttonStyle(.plain)
+        .card()
+    }
+
+    private func toolRow(_ title: String, symbol: String, detail: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(Color.brand).frame(width: 30).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer()
+            Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+        .contentShape(.rect)
     }
 
     @ViewBuilder
