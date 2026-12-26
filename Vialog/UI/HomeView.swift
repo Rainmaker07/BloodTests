@@ -14,6 +14,7 @@ struct HomeView: View {
                         EmptyNote(title: "No results yet", symbol: "drop", text: "Tap the plus button to type in a blood test or scan a report.")
                     } else {
                         summary(latest, profile: profile)
+                        assessment(latest, profile: profile)
                         attention(latest)
                         systems(latest)
                     }
@@ -44,6 +45,27 @@ struct HomeView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func assessment(_ latest: [HistoryPoint], profile: Profile) -> some View {
+        if let overview = Overview.of(latest, profile: profile) {
+            NavigationLink { OverviewView() } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Assessment").font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    Text(overview.title).font(.title3.bold()).foregroundStyle(overview.urgent.isEmpty ? Color.primary : Color.outside)
+                    Text(overview.text).font(.subheadline)
+                    Text("General information, not medical advice.").font(.footnote).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                .card()
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     @ViewBuilder

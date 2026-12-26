@@ -64,6 +64,7 @@ struct MarkerDetailView: View {
                         let numbers = history.filter { !$0.evaluation.isWordOnly }
                         if !numbers.isEmpty { MarkerChart(history: numbers, unit: unit).card() }
                         if !last.evaluation.isWordOnly { rangeCard(last, unit: unit) }
+                        AssessmentCard(assessment: .of(last, previous: history.dropLast().last, profile: profile))
                         if last.evaluation.origin == .lab, let lab = last.evaluation.range,
                            let check = RangeCheck.of(lab: lab, value: last.evaluation.value, marker: marker,
                                                      sex: profile.sex, age: profile.age(on: last.test.date)) {

@@ -569,6 +569,101 @@ final class LabParserTests: XCTestCase {
     }
 }
 
+final class AssessmentTests: XCTestCase {
+    private let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 11, day: 4))!
+    private func profile(_ sex: Sex = .male, born: Int = 1988) -> Profile {
+        Profile(name: "Alex", sex: sex, birthDate: Calendar(identifier: .gregorian).date(from: DateComponents(year: born, month: 5, day: 1))!)
+    }
+
+    private func point(_ id: String, _ value: Double, _ range: ValueRange? = nil, daysAgo: Double = 0, sex: Sex = .male, born: Int = 1988) throws -> HistoryPoint {
+        let marker = try XCTUnwrap(Catalog.byID[id], id)
+        let person = profile(sex, born: born)
+        let day = date.addingTimeInterval(-daysAgo * 86400)
+        let result = LabResult(markerID: id, value: value, unit: marker.baseUnit.symbol, labRange: range)
+        return HistoryPoint(test: BloodTest(profileID: person.id, date: day, country: .germany, results: [result]), result: result, marker: marker,
+                            evaluation: .of(result, marker: marker, profile: person, date: day))
+    }
+
+    private func overview(_ values: [(String, Double)]) throws -> Overview {
+        let points = try values.map { try point($0.0, $0.1) }
+        return try XCTUnwrap(Overview.of(points, profile: profile()))
+    }
+
+    func testEveryAdviceLineIsValid() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "advice", withExtension: "txt"))
+        var seen = Set<String>()
+        for line in Catalog.dataLines(try String(contentsOf: url, encoding: .utf8)) {
+            let entries = try XCTUnwrap(Advice.parseLine(line), line)
+            for entry in entries {
+                XCTAssertTrue(seen.insert(entry.key).inserted, "Twice: \(entry.key)")
+                XCTAssertNotNil(Catalog.byID[entry.key.components(separatedBy: " ")[0]], entry.key)
+            }
+        }
+        XCTAssertGreaterThan(seen.count, 200)
+    }
+
+    func testOneMarker() throws {
+        let low = Assessment.of(try point("ferritin", 12), previous: try point("ferritin", 60, daysAgo: 200), profile: profile())
+        XCTAssertEqual(low.title, "Low")
+        XCTAssertTrue(low.text.contains("this is a change"))
+        XCTAssertTrue(low.steps.contains { $0.contains("lentils") })
+        XCTAssertNil(low.warning)
+
+        let normal = Assessment.of(try point("ferritin", 100), previous: nil, profile: profile())
+        XCTAssertEqual(normal.title, "In range")
+        XCTAssertTrue(normal.steps.isEmpty)
+
+        XCTAssertNotNil(Assessment.of(try point("potassium", 6.2), previous: nil, profile: profile()).warning)
+        XCTAssertNil(Assessment.of(try point("potassium", 5.3), previous: nil, profile: profile()).warning)
+        // Without a text of its own, a result still gets a neutral note.
+        XCTAssertFalse(Assessment.of(try point("mpv", 6), previous: nil, profile: profile()).text.isEmpty)
+    }
+
+    func testSugarIsRatedEvenIfTheLabCallsItNormal() throws {
+        let result = Assessment.of(try point("hba1c", 5.9, ValueRange(low: 4, high: 6)), previous: nil, profile: profile())
+        XCTAssertTrue(result.text.contains("Your lab counts this as normal"))
+        XCTAssertTrue(result.text.contains("prediabetes"))
+        XCTAssertFalse(result.steps.isEmpty)
+    }
+
+    func testNoAdviceForChildren() throws {
+        let child = try point("ferritin", 5, ValueRange(low: 15, high: 100), born: 2016)
+        XCTAssertTrue(Assessment.of(child, previous: nil, profile: profile(born: 2016)).steps.isEmpty)
+        XCTAssertTrue(try XCTUnwrap(Overview.of([child], profile: profile(born: 2016))).patterns.isEmpty)
+    }
+
+    func testResultsThatFitTogether() throws {
+        XCTAssertEqual(try overview([("ferritin", 9), ("hemoglobin", 11), ("mcv", 74)]).patterns.map(\.id), ["pattern-iron"])
+        XCTAssertEqual(try overview([("tsh", 7), ("ft4", 1.2)]).patterns.first?.title, "TSH is high, but free T4 is normal")
+        XCTAssertEqual(try overview([("tsh", 0.05), ("ft4", 2.5)]).patterns.first?.title, "Signs of an overactive thyroid")
+        XCTAssertEqual(try overview([("ldl", 160), ("nonhdl", 190)]).patterns.map(\.id), ["pattern-cholesterol"])
+        XCTAssertEqual(try overview([("triglycerides", 210), ("hdl", 34), ("glucose", 108)]).patterns.map(\.id), ["pattern-metabolic"])
+        XCTAssertEqual(try overview([("ast", 90), ("ck", 1500), ("alt", 60), ("ggt", 20)]).patterns.map(\.id), ["pattern-muscle"])
+        XCTAssertEqual(try overview([("alt", 90), ("ggt", 120)]).patterns.map(\.id), ["pattern-liver"])
+        XCTAssertEqual(try overview([("bilirubin", 1.8), ("alt", 20), ("alp", 70), ("hemoglobin", 15)]).patterns.map(\.id), ["pattern-gilbert"])
+        XCTAssertEqual(try overview([("aptt", 41), ("pt", 16), ("inr", 1.1)]).patterns.map(\.id), ["pattern-clotting"])
+        XCTAssertEqual(try overview([("creatinine", 1.3), ("egfr", 75)]).patterns.map(\.id), ["pattern-kidneys"])
+    }
+
+    func testOverviewSortsResults() throws {
+        let all = try overview([("ferritin", 100), ("tsh", 2), ("uric_acid", 8), ("potassium", 6.3)])
+        XCTAssertEqual(all.title, "Please contact a doctor")
+        XCTAssertEqual(all.urgent.map(\.id), ["potassium"])
+        XCTAssertEqual(all.others.map(\.id), ["uric_acid"])
+        XCTAssertEqual(all.goodSystems, [.blood, .thyroid])
+        XCTAssertEqual(try overview([("ferritin", 100), ("tsh", 2)]).title, "Everything is in range")
+    }
+
+    func testOldResultsAreNotCombined() throws {
+        let apart = try XCTUnwrap(Overview.of([try point("alt", 90), try point("ggt", 120, daysAgo: 200)], profile: profile()))
+        XCTAssertTrue(apart.patterns.isEmpty)
+        XCTAssertEqual(apart.others.count, 2)
+        let old = try XCTUnwrap(Overview.of([try point("alt", 90), try point("ggt", 120, daysAgo: 800)], profile: profile()))
+        XCTAssertEqual(old.others.map(\.id), ["alt"])
+        XCTAssertTrue(old.note.contains("left out"))
+    }
+}
+
 /// Draws reports with made-up values and reads them with the real text recognition.
 final class ScannerTests: XCTestCase {
     private typealias Cell = (x: CGFloat, text: String)

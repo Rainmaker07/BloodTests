@@ -1,0 +1,181 @@
+import Foundation
+
+struct AdviceLink: Hashable {
+    let title: String
+    let url: URL
+
+    private init(_ title: String, _ url: String) {
+        self.title = title
+        self.url = URL(string: url)!
+    }
+
+    /// Opened in Safari when tapped. The app itself loads nothing.
+    static let all: [String: AdviceLink] = [
+        "labs": AdviceLink("MedlinePlus: understand your lab results", "https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/"),
+        "iron": AdviceLink("NHS: iron deficiency anaemia", "https://www.nhs.uk/conditions/iron-deficiency-anaemia/"),
+        "cholesterol": AdviceLink("NHS: lower your cholesterol", "https://www.nhs.uk/conditions/high-cholesterol/how-to-lower-your-cholesterol/"),
+        "sugar": AdviceLink("CDC: prevent type 2 diabetes", "https://www.cdc.gov/diabetes/prevention-type-2/prediabetes-prevent-type-2.html"),
+        "diagnosis": AdviceLink("ADA: diabetes diagnosis", "https://diabetes.org/about-diabetes/diagnosis"),
+        "b12": AdviceLink("NIH: vitamin B12", "https://ods.od.nih.gov/factsheets/VitaminB12-Consumer/"),
+        "folate": AdviceLink("NIH: folate", "https://ods.od.nih.gov/factsheets/Folate-Consumer/"),
+        "vitamin_d": AdviceLink("NIH: vitamin D", "https://ods.od.nih.gov/factsheets/VitaminD-Consumer/"),
+        "potassium": AdviceLink("NIH: potassium", "https://ods.od.nih.gov/pdf/factsheets/Potassium-Consumer.pdf"),
+        "uric": AdviceLink("Mayo Clinic: gout diet", "https://www.mayoclinic.org/healthy-lifestyle/nutrition-and-healthy-eating/in-depth/gout-diet/art-20048524"),
+        "liver": AdviceLink("MSD Manual: fatty liver", "https://www.msdmanuals.com/professional/hepatic-and-biliary-disorders/approach-to-the-patient-with-liver-disease/metabolic-dysfunction-associated-steatotic-liver-disease-masld"),
+        "thyroid": AdviceLink("MedlinePlus: thyroid diseases", "https://medlineplus.gov/thyroiddiseases.html"),
+        "clotting": AdviceLink("MSD Manual: clotting disorders", "https://www.msdmanuals.com/professional/hematology-and-oncology/coagulation-disorders/overview-of-coagulation-disorders"),
+        "ranges": AdviceLink("MSD Manual: lab ranges", "https://www.msdmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges")
+    ]
+}
+
+/// What a low or high value can mean and what usually helps. The texts are in advice.txt.
+struct Advice: Hashable {
+    let meaning: String
+    let steps: [String]
+    let link: AdviceLink
+
+    static let entries: [String: Advice] = {
+        guard let url = Bundle.main.url(forResource: "advice", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else {
+            assertionFailure("advice.txt is missing")
+            return [:]
+        }
+        var entries: [String: Advice] = [:]
+        for line in Catalog.dataLines(text) {
+            for (key, advice) in parseLine(line) ?? [] { entries[key] = advice }
+        }
+        return entries
+    }()
+
+    /// marker ids | low or high | meaning | steps | link
+    static func parseLine(_ line: String) -> [(key: String, advice: Advice)]? {
+        let fields = line.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard fields.count == 5, let side = RangeStatus(rawValue: fields[1]), side.isOutside,
+              !fields[2].isEmpty, let link = AdviceLink.all[fields[4]] else { return nil }
+        let steps = fields[3].components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !steps.isEmpty else { return nil }
+        let advice = Advice(meaning: fields[2], steps: steps, link: link)
+        return fields[0].components(separatedBy: ",").map { (key: key($0, side), advice: advice) }
+    }
+
+    static func of(_ markerID: String, _ side: RangeStatus) -> Advice? { entries[key(markerID, side)] }
+
+    private static func key(_ markerID: String, _ side: RangeStatus) -> String { "\(markerID) \(side.rawValue)" }
+}
+
+/// General information about one result or a group of results. Fixed texts chosen by rules, never a diagnosis.
+struct Assessment: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let text: String
+    var steps: [String] = []
+    var links: [AdviceLink] = []
+    /// Set for values far enough out that a doctor should be asked quickly.
+    var warning: String?
+    /// The markers this is about.
+    var markerIDs: [String] = []
+
+    static let disclaimer = "This is general information, not medical advice or a diagnosis. Vialog does not know your symptoms, medicines, medical history or whether you are pregnant. Talk to your doctor before you act on it, and never stop a medicine on your own."
+
+    // MARK: One marker
+
+    static func of(_ point: HistoryPoint, previous: HistoryPoint?, profile: Profile) -> Assessment {
+        let id = point.marker.id
+        let evaluation = point.evaluation
+        let warning = Warning.text(for: point)
+        let age = profile.age(on: point.test.date)
+        guard age >= 18 else {
+            return Assessment(id: id, title: evaluation.status.label,
+                              text: "Children and teenagers need different ranges and advice. Please go through this result with a doctor.",
+                              warning: warning, markerIDs: [id])
+        }
+        let side = concern(point, age: age)
+        var parts: [String] = []
+        if let band = SugarBand.of(point) { parts.append(band.text(isInLabRange: evaluation.status == .normal)) }
+        if evaluation.finding == .borderline, evaluation.status == .high {
+            parts.append("The result is borderline, so it is neither clearly positive nor clearly negative.")
+        }
+        guard let side else {
+            if evaluation.status == .normal {
+                parts.append("This result is within the range used here. Nothing needs to change because of this value alone.")
+                if ["ldl", "nonhdl", "cholesterol", "apob"].contains(id) {
+                    parts.append("With diabetes, heart disease or a high heart risk, your goal can be lower.")
+                }
+            } else {
+                parts.append("There is no range to compare this result with. What it means depends on your situation, so please ask your doctor.")
+            }
+            if let change = trend(point, previous: previous) { parts.append(change) }
+            return Assessment(id: id, title: evaluation.status == .normal ? "In range" : "No range", text: parts.joined(separator: " "),
+                              warning: warning, markerIDs: [id])
+        }
+        let advice = Advice.of(id, side)
+        parts.append(advice?.meaning ?? "This result is \(side == .low ? "below" : "above") the range used here. Small differences like this often have no meaning. Ask your doctor if it stays that way or you have symptoms.")
+        if let change = trend(point, previous: previous) { parts.append(change) }
+        var links = [advice?.link].compactMap { $0 }
+        if SugarBand.of(point) != nil, let diagnosis = AdviceLink.all["diagnosis"] { links.append(diagnosis) }
+        return Assessment(id: id, title: evaluation.status == side ? evaluation.finding?.label ?? side.label : "Worth a look", text: parts.joined(separator: " "),
+                          steps: advice?.steps ?? [], links: links, warning: warning, markerIDs: [id])
+    }
+
+    /// Low or high if the result deserves attention. Also true for sugar values a lab still prints as normal.
+    static func concern(_ point: HistoryPoint, age: Int) -> RangeStatus? {
+        if point.evaluation.status.isOutside { return point.evaluation.status }
+        return age >= 18 && SugarBand.of(point) != nil ? .high : nil
+    }
+
+    private static func trend(_ point: HistoryPoint, previous: HistoryPoint?) -> String? {
+        guard let previous, !point.evaluation.isWordOnly, !previous.evaluation.isWordOnly else { return nil }
+        let before = previous.evaluation.status
+        let now = point.evaluation.status
+        guard before != .unknown, now != .unknown else { return nil }
+        if before.isOutside, now == .normal { return "Your result before this one was outside its range, so this is an improvement." }
+        if before == .normal, now.isOutside { return "Your result before this one was in range, so this is a change." }
+        if before == now, now.isOutside { return "Your result before this one was \(now.label.lowercased()) too, so it is worth asking your doctor about it." }
+        return nil
+    }
+}
+
+/// Sugar limits of the American Diabetes Association for adults.
+enum SugarBand {
+    case prediabetes, diabetes
+
+    static func of(_ point: HistoryPoint) -> SugarBand? {
+        guard !point.evaluation.isWordOnly else { return nil }
+        let value = point.evaluation.value + 1e-9
+        switch point.marker.id {
+        case "hba1c": return value >= 6.5 ? .diabetes : value >= 5.7 ? .prediabetes : nil
+        case "glucose": return value >= 126 ? .diabetes : value >= 100 ? .prediabetes : nil
+        default: return nil
+        }
+    }
+
+    func text(isInLabRange: Bool) -> String {
+        let start = isInLabRange ? "Your lab counts this as normal, but it is" : "This is"
+        switch self {
+        case .prediabetes: return "\(start) in the range the American Diabetes Association calls prediabetes."
+        case .diabetes: return "\(start) in the range used to diagnose diabetes. Without clear symptoms, a diagnosis needs a second test. If you already have diabetes, compare it with the goal you agreed with your doctor."
+        }
+    }
+}
+
+/// Values that should not wait. Deliberately few, in each marker's base unit.
+enum Warning {
+    private static let limits: [String: (low: Double?, high: Double?)] = [
+        "potassium": (2.8, 6), "sodium": (125, 155), "calcium": (1.9, 3), "hemoglobin": (8, nil), "platelets": (50, 1000),
+        "neutrophils": (1, nil), "wbc": (1.5, 30), "glucose": (54, 250), "glucose_random": (54, 300), "egfr": (30, nil),
+        "triglycerides": (nil, 1000), "inr": (nil, 5), "crp": (nil, 100), "ck": (nil, 5000), "alt": (nil, 500), "ast": (nil, 500),
+        "bilirubin": (nil, 5), "magnesium": (0.4, nil), "phosphate": (0.32, nil), "lactate": (nil, 4)
+    ]
+    /// Any value above the range counts for these.
+    private static let alwaysHigh: Set<String> = ["troponin_t", "troponin_i"]
+
+    static func text(for point: HistoryPoint) -> String? {
+        let id = point.marker.id
+        guard !point.evaluation.isWordOnly else { return nil }
+        let value = point.evaluation.value
+        let limit = limits[id]
+        let isFar = limit?.low.map { value < $0 } == true || limit?.high.map { value >= $0 } == true
+        guard isFar || (alwaysHigh.contains(id) && point.evaluation.status == .high) else { return nil }
+        return "This value is far outside the usual range. First check that it was entered correctly. If it is new and nobody has explained it to you, contact a doctor today. If you feel seriously ill, call 112 (999 in the UK)."
+    }
+}
