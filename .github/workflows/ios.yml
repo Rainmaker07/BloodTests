@@ -76,7 +76,14 @@ jobs:
           xcrun simctl ui "$DEVICE" appearance light
           xcrun simctl ui "$DEVICE" content_size accessibility-large
           for screen in home test editor welcome; do shot "$screen-large" "$screen"; done
-      - name: Keep the pictures
+      # Small copies in the log, where they can be read without downloading the archive. Made-up data only.
+      - name: Print the pictures
+        continue-on-error: true
+        run: |
+          for f in "$RUNNER_TEMP"/screens/*.jpg; do
+            sips -Z 800 -s formatOptions 55 "$f" --out "$RUNNER_TEMP/small.jpg" >/dev/null
+            echo "SCREEN|$(basename "$f" .jpg)|$(base64 -i "$RUNNER_TEMP/small.jpg" | tr -d '\n')"
+          done
         if: always()
         uses: actions/upload-artifact@v4
         with:
