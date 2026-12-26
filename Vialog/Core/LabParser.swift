@@ -104,6 +104,12 @@ enum LabParser {
             }
         }
         guard let match else { return nil }
+        // "HCV, IgG" and "Rubella IgG" are antibodies against one germ, not total IgG.
+        if ["igg", "iga", "igm", "ige"].contains(match.name.markers[0].id) {
+            let words = String(search[..<match.end]).split(separator: " ").filter { $0.contains(where: \.isLetter) }
+            let before = words.dropLast(String(match.name.characters).split(separator: " ").count)
+            guard before.allSatisfy({ ["total", "serum", "s", "gesamt", "quantitative"].contains($0) }) else { return nil }
+        }
         // Whole word only, as "Filtrationsrate" and "Konzentration" contain it too. INR is itself a ratio.
         if match.name.markers[0].id != "inr", row.firstMatch(of: #/\bratio\b/#) != nil { return nil }
 
@@ -204,6 +210,7 @@ enum LabParser {
     static func repairUnit(_ word: Substring) -> String {
         if word.wholeMatch(of: #/f[1i|!]/#) != nil { return "fl" }
         if word == "pq" || word == "p9" { return "pg" }
+        if ["s/c0", "5/co", "5/c0", "s/c.o.", "s/c.o", "s/cutoff", "s/cut-off"].contains(word) { return "s/co" }
         if word == "o/o" || word == "°/o" { return "%" }
         if word == "9/dl" || word == "9/l" { return "g\(word.dropFirst())" }
         if word.hasPrefix("rng/") || word.hasPrefix("rnmol/") { return repairUnit(Substring("m\(word.dropFirst(2))")) }
@@ -223,6 +230,7 @@ enum LabParser {
         "pg": ["pg/cell", "pg/zelle", "picogram", "picograms"],
         "mm/h": ["mm/1h", "mm/1sth", "mm", "mm1sth"],
         "mosmol/kg": ["mosm/kg", "mosmol/l", "mosm/l", "mosmol/kgh2o"],
+        "COI": ["c.o.i.", "c.o.i", "cutoff|index", "cut-off|index"],
         "s": ["sec", "secs", "sek", "seconds", "sekunden"]
     ]
 

@@ -297,6 +297,37 @@ final class LabParserTests: XCTestCase {
         XCTAssertEqual(parse("T4 (frei)  1.2  ng/dl", .germany)?.markerID, "ft4")
     }
 
+    func testInfectionTests() {
+        // As printed on a real Indian report.
+        let hcv = parse("HCV,IgG Test Value  0.0625  S/CO  < 0.90", .india)
+        XCTAssertEqual(hcv, ParsedResult(markerID: "hcv_ab", value: 0.0625, unit: "S/CO", labRange: ValueRange(low: nil, high: 0.9)))
+        XCTAssertEqual(parse("HCV,IgG Test Value  0.0625  S/CO  < 0.90", .germany), hcv)
+        for heading in ["HCV IgG Antibody (Hepatitis C Virus)*, Serum", "HCV, IgG  Non Reactive", "Comment  Ref. Range"] {
+            XCTAssertNil(parse(heading, .india), heading)
+        }
+        let rows: [(text: String, marker: String, value: Double, unit: String)] = [
+            ("Anti-HCV  0,08  COI  < 0,9", "hcv_ab", 0.08, "COI"), ("Anti HCV  0.08  S/C0  < 1.0", "hcv_ab", 0.08, "S/CO"),
+            ("HBsAg (Hepatitis B Surface Antigen)  0.21  S/CO  < 1.00", "hbsag", 0.21, "S/CO"),
+            ("HBs-Antigen  0,4  Index  < 1,0", "hbsag", 0.4, "index"), ("Anti-HBs  153  IU/l  > 10", "hbs_ab", 153, "IU/L"),
+            ("Anti-HBs quantitativ  153  mIU/ml  > 10", "hbs_ab", 153, "mIU/mL"),
+            ("HIV 1 & 2 Antibodies, Serum  0.12  S/CO  < 1.00", "hiv_screen", 0.12, "S/CO"),
+            ("HIV-1/2 Ag/Ab  0,12  COI  < 0,9", "hiv_screen", 0.12, "COI"),
+            ("Röteln-IgG  45  IU/ml  > 10", "rubella_igg", 45, "IU/mL")
+        ]
+        for row in rows {
+            let result = parse(row.text, row.text.contains("0,") ? .germany : .india)
+            XCTAssertEqual(result?.markerID, row.marker, row.text)
+            XCTAssertEqual(result?.value, row.value, row.text)
+            XCTAssertEqual(result?.unit, row.unit, row.text)
+            XCTAssertNil(result?.warning, row.text)
+        }
+        // Total antibodies still work, but those against one germ are never taken for them.
+        XCTAssertEqual(parse("IgG  1050  mg/dl  700 - 1600", .germany)?.markerID, "igg")
+        XCTAssertEqual(parse("Serum IgG  1050  mg/dl  700 - 1600", .india)?.markerID, "igg")
+        XCTAssertNil(parse("Toxoplasma IgG  3.2  IU/ml  < 8", .india))
+        XCTAssertNil(parse("CMV (IgG)  40  U/ml  < 6", .india))
+    }
+
     func testNotesBetweenRowsAreIgnored() {
         for note in ["Kleines Blutbild i. EDTA-Blut", "Risiko (siehe Diagnostikinfo 378):", "Sehr hohes Risiko/Sekundärprävention: < 55 mg/dl und",
                      "Reduktion um mindestens 50 %", "Hohes Risiko: < 70 mg/dl und Reduktion um mindestens 50 %", "Niedriges/moderates Risiko: < 100 mg/dl",
