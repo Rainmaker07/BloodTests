@@ -1034,6 +1034,155 @@ final class SummaryTests: XCTestCase {
     }
 }
 
+final class NextTestsTests: XCTestCase {
+    private let today = Date(timeIntervalSince1970: 1_780_000_000)
+
+    @MainActor
+    private func list(age: Int = 30, diet: Diet = .vegan, _ values: [(String, Double)], daysAgo: Double = 10, taking: [String] = []) -> [NextTest] {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        var person = Profile(name: "Alex", sex: .female, birthDate: today.addingTimeInterval(-(Double(age) + 0.5) * 365.25 * 86_400))
+        person.diet = diet
+        store.save(person)
+        store.save(BloodTest(profileID: person.id, date: today.addingTimeInterval(-daysAgo * 86_400), country: .germany,
+                             results: values.map { LabResult(markerID: $0.0, value: $0.1, unit: Catalog.byID[$0.0]!.baseUnit.symbol) }))
+        let intakes = taking.map { Intake(profileID: person.id, name: $0, start: today.addingTimeInterval(-86_400)) }
+        return NextTests.list(store.latest(for: person), profile: person, intakes: intakes, today: today)
+    }
+
+    @MainActor
+    func testLowValueIsRepeated() throws {
+        let test = try XCTUnwrap(list([("ferritin", 8)]).first)
+        XCTAssertEqual(test.id, "iron")
+        XCTAssertEqual(test.reason, .outside)
+        // Twelve weeks after the test, not after today.
+        XCTAssertEqual(try XCTUnwrap(test.due).timeIntervalSince(today) / 86_400, 74, accuracy: 0.01)
+    }
+
+    @MainActor
+    func testDangerousValueDoesNotWait() throws {
+        let test = try XCTUnwrap(list([("potassium", 7.5)]).first)
+        XCTAssertEqual(test.reason, .urgent)
+        XCTAssertNil(test.due)
+    }
+
+    @MainActor
+    func testVeganWithoutB12Result() {
+        XCTAssertTrue(list([("tsh", 2)]).contains { $0.markerIDs.contains("b12") && $0.reason == .untested })
+        XCTAssertTrue(list([("b12", 400)], daysAgo: 500).contains { $0.markerIDs.contains("b12") && $0.reason == .old })
+        XCTAssertFalse(list([("b12", 400)]).contains { $0.markerIDs.contains("b12") })
+    }
+
+    @MainActor
+    func testMedicinesAgeAndChildren() {
+        XCTAssertTrue(list(diet: Diet.none, [("tsh", 2)], taking: ["Metformin 500"]).contains { $0.id == "b12" })
+        XCTAssertFalse(list(age: 30, [("tsh", 2)]).contains { $0.id == "cholesterol" })
+        XCTAssertTrue(list(age: 40, [("tsh", 2)]).contains { $0.id == "cholesterol" })
+        XCTAssertTrue(list(age: 10, [("ferritin", 5)]).isEmpty)
+    }
+
+    @MainActor
+    func testNothingIsListedTwice() {
+        let tests = list(age: 50, [("ferritin", 8), ("hemoglobin", 10), ("b12", 100), ("ldl", 200)], taking: ["Metformin", "Omeprazole"])
+        XCTAssertEqual(Set(tests.map(\.id)).count, tests.count)
+        let markers = tests.flatMap(\.markerIDs)
+        XCTAssertEqual(Set(markers).count, markers.count)
+    }
+}
+
+final class ReportFileTests: XCTestCase {
+    @MainActor
+    private func makeStore() -> Store { Store(url: URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/vialog.json")) }
+
+    @MainActor
+    private func fill(_ store: Store) throws -> (Profile, BloodTest, Attachment) {
+        let person = Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0))
+        store.save(person)
+        let attachment = Attachment(kind: .pdf)
+        try store.reports.write(Data("report".utf8), for: attachment)
+        var test = BloodTest(profileID: person.id, date: .now, country: .germany, results: [LabResult(markerID: "ferritin", value: 50, unit: "µg/L")])
+        test.attachments = [attachment]
+        store.save(test)
+        return (person, store.data.tests[0], attachment)
+    }
+
+    @MainActor
+    func testDeletingATestDeletesItsReport() throws {
+        let store = makeStore()
+        let (_, test, attachment) = try fill(store)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.reports.url(attachment).path))
+        store.delete(test)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.reports.url(attachment).path))
+    }
+
+    @MainActor
+    func testBackupBringsReportsBack() throws {
+        let store = makeStore()
+        let (_, _, attachment) = try fill(store)
+        var data = store.data
+        data.reportFiles = store.reports.contents(of: data.attachments)
+        let file = try Backup.encrypt(data, password: "long enough", iterations: 1000)
+        let other = makeStore()
+        try other.restore(Backup.decrypt(file, password: "long enough"))
+        XCTAssertEqual(try Data(contentsOf: other.reports.url(attachment)), Data("report".utf8))
+        // The files must not end up in the app's own data as well.
+        XCTAssertNil(other.data.reportFiles)
+    }
+
+    @MainActor
+    func testReportsAreSharedOnlyWhenChosen() throws {
+        let store = makeStore()
+        let (person, test, attachment) = try fill(store)
+        let without = PersonFile(profile: person, data: store.data)
+        XCTAssertNil(without.tests[0].attachments)
+        let other = makeStore()
+        XCTAssertEqual(try other.add(without, as: nil), PersonFile.Counts(added: 1))
+        let with = PersonFile(profile: person, data: store.data, reportFiles: store.reports.contents(of: [attachment]))
+        _ = try other.add(with, as: nil)
+        XCTAssertEqual(other.data.tests[0].attachments, [attachment])
+        XCTAssertEqual(try Data(contentsOf: other.reports.url(attachment)), Data("report".utf8))
+        // Sending it again without reports keeps the one already there.
+        _ = try other.add(without, as: nil)
+        XCTAssertEqual(other.data.tests[0].attachments, [attachment])
+        XCTAssertEqual(other.data.tests[0].id, test.id)
+    }
+
+    @MainActor
+    func testUnusedFilesAreRemovedAtStart() throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/vialog.json")
+        let store = Store(url: url)
+        let (_, _, attachment) = try fill(store)
+        let unused = Attachment(kind: .jpg)
+        try store.reports.write(Data("x".utf8), for: unused)
+        let reopened = Store(url: url)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: reopened.reports.url(attachment).path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: reopened.reports.url(unused).path))
+    }
+}
+
+final class ComparisonTests: XCTestCase {
+    @MainActor
+    func testColumnsAndGaps() throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        let person = Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0))
+        store.save(person)
+        store.save(BloodTest(profileID: person.id, date: .now, country: .germany, results: [LabResult(markerID: "ferritin", value: 80, unit: "µg/L")]))
+        store.save(BloodTest(profileID: person.id, date: Date.now.addingTimeInterval(-90 * 86_400), country: .germany,
+                             results: [LabResult(markerID: "ferritin", value: 10, unit: "µg/L"), LabResult(markerID: "tsh", value: 2, unit: "mIU/L")]))
+        let table = Comparison.make(profile: person, store: store)
+        XCTAssertEqual(table.tests.count, 2)
+        let ferritin = try XCTUnwrap(table.rows.first { $0.id == "ferritin" })
+        XCTAssertEqual(ferritin.cells.map { $0?.text }, ["80", "10"])
+        XCTAssertTrue(ferritin.isEverOutside)
+        let tsh = try XCTUnwrap(table.rows.first { $0.id == "tsh" })
+        XCTAssertNil(tsh.cells[0])
+        XCTAssertFalse(tsh.isEverOutside)
+    }
+}
+
 final class StorageTests: XCTestCase {
     private var url: URL!
 

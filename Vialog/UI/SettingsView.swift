@@ -203,9 +203,14 @@ struct ProfileEditor: View {
 struct ReminderEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    @State private var title = "Repeat blood test"
-    @State private var date = Calendar.current.date(byAdding: .month, value: 3, to: .now) ?? .now
+    @State private var title: String
+    @State private var date: Date
     @State private var denied = false
+
+    init(title: String = "Repeat blood test", date: Date? = nil) {
+        _title = State(initialValue: title)
+        _date = State(initialValue: date ?? Calendar.current.date(byAdding: .month, value: 3, to: .now) ?? .now)
+    }
 
     var body: some View {
         NavigationStack {
@@ -254,6 +259,7 @@ struct BackupView: View {
     @State private var repeated = ""
     @State private var restorePassword = ""
     @State private var file: BackupFile?
+    @State private var includesReports = true
     @State private var exports = false
     @State private var imports = false
     @State private var isWorking = false
@@ -266,6 +272,9 @@ struct BackupView: View {
             Section {
                 SecureField("Password", text: $password).textContentType(.newPassword)
                 SecureField("Repeat password", text: $repeated).textContentType(.newPassword)
+                if !store.data.attachments.isEmpty {
+                    Toggle("Include original reports (\(store.reports.size(of: store.data.attachments).formatted(.byteCount(style: .file))))", isOn: $includesReports)
+                }
                 Button("Create backup file", action: create)
                     .disabled(password.count < Backup.minimumPasswordLength || password != repeated || isWorking)
             } header: {
@@ -299,10 +308,14 @@ struct BackupView: View {
         .fileImporter(isPresented: $imports, allowedContentTypes: [.data], onCompletion: open)
         .confirmationDialog("Replace everything in the app?", isPresented: $asksToReplace, titleVisibility: .visible, presenting: restored) { data in
             Button("Replace with \(data.profiles.count) people and \(data.tests.count) tests", role: .destructive) {
-                if store.update({ $0 = data }) {
+                do {
+                    try store.restore(data)
+                    guard store.data.tests == data.tests else { return }
                     restorePassword = ""
                     message = "Backup restored."
                     Task { await Reminders.rescheduleAll(data.reminders) }
+                } catch {
+                    message = error.localizedDescription
                 }
             }
         }
@@ -314,12 +327,14 @@ struct BackupView: View {
     }
 
     private func create() {
-        let data = store.data, password = password
+        var data = store.data
+        if includesReports, !data.attachments.isEmpty { data.reportFiles = store.reports.contents(of: data.attachments) }
+        let content = data, password = password
         isWorking = true
         Task { @MainActor in
             defer { isWorking = false }
             do {
-                file = BackupFile(data: try await Task.detached { try Backup.encrypt(data, password: password) }.value)
+                file = BackupFile(data: try await Task.detached { try Backup.encrypt(content, password: password) }.value)
                 exports = true
             } catch {
                 message = error.localizedDescription

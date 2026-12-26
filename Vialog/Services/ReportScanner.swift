@@ -4,7 +4,25 @@ import UIKit
 import Vision
 import VisionKit
 
-/// Reads text from photos and PDFs on the phone. Nothing is uploaded or kept.
+/// A page or document as it was scanned, and the pictures its text is read from.
+struct ScannedReport {
+    var images: [CGImage] = []
+    var originals: [(kind: Attachment.Kind, data: Data)] = []
+
+    /// Redrawn as a new picture, which also drops the place and time a photo carries.
+    mutating func add(_ image: UIImage) {
+        guard let upright = image.uprightCGImage else { return }
+        images.append(upright)
+        if let data = UIImage(cgImage: upright).smaller(than: 2400).jpegData(compressionQuality: 0.7) { originals.append((.jpg, data)) }
+    }
+
+    mutating func add(pdf: Data) throws {
+        images += try ReportScanner.pages(ofPDF: pdf)
+        originals.append((.pdf, pdf))
+    }
+}
+
+/// Reads text from photos and PDFs on the phone. Nothing is uploaded.
 enum ReportScanner {
     enum Failure: LocalizedError {
         case unreadable
@@ -68,6 +86,15 @@ enum ReportScanner {
 }
 
 extension UIImage {
+    func smaller(than side: CGFloat) -> UIImage {
+        let longest = max(size.width, size.height)
+        guard longest > side else { return self }
+        let target = CGSize(width: size.width * side / longest, height: size.height * side / longest)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: target, format: format).image { _ in draw(in: CGRect(origin: .zero, size: target)) }
+    }
+
     /// Redraws the photo upright, as `cgImage` ignores the camera's orientation.
     var uprightCGImage: CGImage? {
         if imageOrientation == .up { return cgImage }

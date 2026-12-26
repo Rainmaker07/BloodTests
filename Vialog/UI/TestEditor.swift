@@ -89,6 +89,10 @@ struct TestEditor: View {
     @State private var note = ""
     @State private var fasting = false
     @State private var drafts: [DraftResult] = []
+    @State private var attachments: [Attachment] = []
+    /// Scanned here but not saved yet.
+    @State private var originals: [UUID: Data] = [:]
+    @AppStorage("keepsReports") private var keepsReports = true
     @State private var isReady = false
 
     @State private var picksMarker = false
@@ -121,6 +125,11 @@ struct TestEditor: View {
                         Button("Photos", systemImage: "photo") { showsPhotos = true }
                         Button("PDF or image file", systemImage: "doc") { showsFiles = true }
                     }
+                    Toggle("Keep the original report", isOn: $keepsReports)
+                    ForEach(Array(attachments.enumerated()), id: \.element.id) { index, attachment in
+                        Label("\(attachment.kind == .pdf ? "PDF" : "Page") \(index + 1)", systemImage: attachment.kind == .pdf ? "doc" : "photo")
+                    }
+                    .onDelete { attachments.remove(atOffsets: $0) }
                 }
                 Section {
                     ForEach($drafts) { $draft in
@@ -162,18 +171,24 @@ struct TestEditor: View {
             MarkerPicker(used: Set(drafts.map(\.markerID))) { drafts.append(DraftResult(marker: $0, country: country)) }
         }
         .fullScreenCover(isPresented: $showsCamera) {
-            DocumentCamera { images in scan { images.compactMap(\.uprightCGImage) } }.ignoresSafeArea()
+            DocumentCamera { images in
+                scan {
+                    var report = ScannedReport()
+                    images.forEach { report.add($0) }
+                    return report
+                }
+            }.ignoresSafeArea()
         }
         .photosPicker(isPresented: $showsPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
             photos = []
             scan {
-                var images: [CGImage] = []
+                var report = ScannedReport()
                 for item in items {
-                    if let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data)?.uprightCGImage { images.append(image) }
+                    if let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { report.add(image) }
                 }
-                return images
+                return report
             }
         }
         .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.pdf, .image]) { result in
@@ -182,8 +197,9 @@ struct TestEditor: View {
                 let isScoped = url.startAccessingSecurityScopedResource()
                 defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
                 let data = try Data(contentsOf: url)
-                if let image = UIImage(data: data)?.uprightCGImage { return [image] }
-                return try ReportScanner.pages(ofPDF: data)
+                var report = ScannedReport()
+                if let image = UIImage(data: data) { report.add(image) } else { try report.add(pdf: data) }
+                return report
             }
         }
     }
@@ -199,22 +215,30 @@ struct TestEditor: View {
             note = test.note
             fasting = test.fasting
             drafts = test.results.map(DraftResult.init)
+            attachments = test.attachments ?? []
         } else if let profile = store.profile, let last = store.tests(for: profile).first {
             country = last.country
         }
     }
 
-    private func scan(_ load: @escaping @MainActor () async throws -> [CGImage]) {
+    private func scan(_ load: @escaping @MainActor () async throws -> ScannedReport) {
         isScanning = true
         Task { @MainActor in
             defer { isScanning = false }
             do {
-                let images = try await load()
-                guard !images.isEmpty else { throw ReportScanner.Failure.unreadable }
-                let lines = try await ReportScanner.lines(in: images)
+                let report = try await load()
+                guard !report.images.isEmpty else { throw ReportScanner.Failure.unreadable }
+                let lines = try await ReportScanner.lines(in: report.images)
                 let found = LabParser.parse(lines, country: country, markers: store.allMarkers)
                 let new = found.filter { result in !drafts.contains { $0.markerID == result.markerID } }
                 drafts += new.map(DraftResult.init)
+                if keepsReports {
+                    for original in report.originals {
+                        let attachment = Attachment(kind: original.kind)
+                        originals[attachment.id] = original.data
+                        attachments.append(attachment)
+                    }
+                }
                 let unsure = new.filter { $0.warning != nil }.count
                 if found.isEmpty {
                     message = "No known markers were found. Try a flat, well-lit photo, or type the values in."
@@ -250,7 +274,19 @@ struct TestEditor: View {
         saved.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         saved.fasting = fasting
         saved.results = results
-        if store.save(saved) { dismiss() }
+        saved.attachments = attachments.isEmpty ? nil : attachments
+        do {
+            for attachment in attachments {
+                if let data = originals[attachment.id] { try store.reports.write(data, for: attachment) }
+            }
+        } catch {
+            message = "The original report could not be kept. \(error.localizedDescription)"
+            return
+        }
+        if store.save(saved) {
+            store.reports.delete((test?.attachments ?? []).filter { !attachments.contains($0) })
+            dismiss()
+        }
     }
 }
 

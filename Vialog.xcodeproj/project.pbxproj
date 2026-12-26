@@ -245,7 +245,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Vialog;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Vialog uses the camera to scan lab reports. Images are read on your phone and not kept.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Vialog uses the camera to scan lab reports. Images are read on your phone and never uploaded.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Vialog uses Face ID to keep your results private.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -275,7 +275,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Vialog;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Vialog uses the camera to scan lab reports. Images are read on your phone and not kept.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Vialog uses the camera to scan lab reports. Images are read on your phone and never uploaded.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Vialog uses Face ID to keep your results private.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

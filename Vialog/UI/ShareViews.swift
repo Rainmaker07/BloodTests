@@ -24,6 +24,7 @@ struct SharePersonView: View {
     let profile: Profile
     @State private var code = PersonFile.newCode()
     @State private var file: SharedFile?
+    @State private var includesReports = false
     @State private var isWorking = false
     @State private var error: String?
 
@@ -41,6 +42,13 @@ struct SharePersonView: View {
                     Text("Code")
                 } footer: {
                     Text("The other phone asks for this code. Tell it in person or on the phone, not in the same message as the file.")
+                }
+                if !attachments.isEmpty {
+                    Section {
+                        Toggle("Include original reports", isOn: $includesReports)
+                    } footer: {
+                        Text("Adds \(store.reports.size(of: attachments).formatted(.byteCount(style: .file))). Reports can show an address or insurance number.")
+                    }
                 }
                 Section {
                     Button(action: share) {
@@ -65,8 +73,11 @@ struct SharePersonView: View {
         }
     }
 
+    private var attachments: [Attachment] { store.tests(for: profile).flatMap { $0.attachments ?? [] } }
+
     private func share() {
-        let person = PersonFile(profile: profile, data: store.data), code = code
+        let files = includesReports ? store.reports.contents(of: attachments) : nil
+        let person = PersonFile(profile: profile, data: store.data, reportFiles: files), code = code
         isWorking = true
         error = nil
         Task { @MainActor in
@@ -184,12 +195,11 @@ struct ReceivePersonView: View {
     }
 
     private func add(_ person: PersonFile, known: Profile?) {
-        var counts = PersonFile.Counts()
-        let id = known?.id ?? target
-        if store.update({ counts = person.merge(into: &$0, as: id) }) {
-            result = counts
-        } else {
-            error = store.saveError
+        do {
+            result = try store.add(person, as: known?.id ?? target)
+            if result == nil { error = store.saveError }
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 }

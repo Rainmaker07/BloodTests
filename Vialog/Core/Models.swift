@@ -110,6 +110,8 @@ struct BloodTest: Identifiable, Codable, Hashable {
     var place: String?
     /// When it was last saved, so the newer version wins when a person is shared.
     var modified: Date?
+    /// Original reports, if they were kept.
+    var attachments: [Attachment]?
 
     /// "City Lab, Germany"
     var location: String {
@@ -144,6 +146,10 @@ struct AppData: Codable, Equatable {
     var displayUnits: [String: String] = [:]
     /// Optional, so data saved by older versions still opens.
     var intakes: [Intake]?
+    /// Original reports by file name. Only filled inside a backup file, never in the app's own data.
+    var reportFiles: [String: Data]?
+
+    var attachments: [Attachment] { tests.flatMap { $0.attachments ?? [] } }
 }
 
 enum Num {

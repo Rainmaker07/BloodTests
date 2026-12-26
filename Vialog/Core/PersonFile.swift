@@ -24,10 +24,19 @@ struct PersonFile: Codable, Equatable {
     var tests: [BloodTest]
     var customMarkers: [CustomMarker]
     var intakes: [Intake]
+    /// Original reports by file name, if the sender chose to include them.
+    var reportFiles: [String: Data]?
 
-    init(profile: Profile, data: AppData) {
+    init(profile: Profile, data: AppData, reportFiles: [String: Data]? = nil) {
         self.profile = profile
-        tests = data.tests.filter { $0.profileID == profile.id }
+        self.reportFiles = reportFiles
+        // Without its file, a report must not be announced to the other phone.
+        tests = data.tests.filter { $0.profileID == profile.id }.map { test in
+            var test = test
+            let sent = (test.attachments ?? []).filter { reportFiles?[$0.fileName] != nil }
+            test.attachments = sent.isEmpty ? nil : sent
+            return test
+        }
         let used = Set(tests.flatMap { $0.results.map(\.markerID) })
         customMarkers = data.customMarkers.filter { used.contains($0.id) }
         intakes = (data.intakes ?? []).filter { $0.profileID == profile.id }
@@ -91,7 +100,9 @@ struct PersonFile: Codable, Equatable {
             test.profileID = localID
             if let index = data.tests.firstIndex(where: { $0.id == test.id }) {
                 let known = data.tests[index]
+                test.keepReports(of: known)
                 if known.isEqual(to: test) || (test.modified ?? .distantPast) < (known.modified ?? .distantPast) {
+                    data.tests[index].keepReports(of: test)
                     counts.unchanged += 1
                 } else {
                     data.tests[index] = test
@@ -102,6 +113,7 @@ struct PersonFile: Codable, Equatable {
                 let known = Set(data.tests[index].results.map(\.markerID))
                 let missing = test.results.filter { !known.contains($0.markerID) }
                 data.tests[index].results += missing
+                data.tests[index].keepReports(of: test)
                 if missing.isEmpty { counts.unchanged += 1 } else { counts.updated += 1 }
             } else {
                 data.tests.append(test)
@@ -124,6 +136,13 @@ struct PersonFile: Codable, Equatable {
 }
 
 extension BloodTest {
+    /// Adds reports that only the other version has, so sharing never loses one.
+    mutating func keepReports(of other: BloodTest) {
+        let own = attachments ?? []
+        let all = own + (other.attachments ?? []).filter { !own.contains($0) }
+        attachments = all.isEmpty ? nil : all
+    }
+
     func isEqual(to other: BloodTest) -> Bool {
         var copy = other
         copy.modified = modified

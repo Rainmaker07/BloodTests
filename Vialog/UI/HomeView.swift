@@ -113,6 +113,10 @@ struct HomeView: View {
             NavigationLink { IntakesView() } label: {
                 toolRow("What you take", symbol: "pills", detail: taking.isEmpty ? "Add supplements and medicines" : taking.map(\.name).joined(separator: ", "))
             }
+            NavigationLink { NextTestsView() } label: {
+                let next = NextTests.list(store.latest(for: profile), profile: profile, intakes: store.intakes(for: profile))
+                toolRow("What to test next", symbol: "calendar.badge.clock", detail: next.isEmpty ? "Nothing to suggest right now" : next.map(\.title).joined(separator: ", "))
+            }
             NavigationLink { SummaryView() } label: {
                 toolRow("Doctor summary", symbol: "stethoscope", detail: "A PDF with what is outside its range, and your questions")
             }

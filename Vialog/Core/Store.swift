@@ -10,10 +10,15 @@ final class Store {
     var saveError: String?
 
     @ObservationIgnored private let url: URL
+    @ObservationIgnored let reports: ReportFiles
 
     init(url: URL? = nil) {
-        self.url = url ?? URL.applicationSupportDirectory.appending(path: "vialog.json")
+        let url = url ?? URL.applicationSupportDirectory.appending(path: "vialog.json")
+        self.url = url
+        reports = ReportFiles(folder: url.deletingPathExtension().appendingPathExtension("reports"))
         load()
+        // Only with data that was really read, or every report would look unused.
+        if loadError == nil, !data.profiles.isEmpty { reports.clean(keeping: data.attachments) }
     }
 
     func load() {
@@ -67,13 +72,15 @@ final class Store {
     }
 
     func delete(_ profile: Profile) {
-        update { data in
+        let files = tests(for: profile).flatMap { $0.attachments ?? [] }
+        let isDone = update { data in
             data.profiles.removeAll { $0.id == profile.id }
             data.tests.removeAll { $0.profileID == profile.id }
             data.reminders.removeAll { $0.profileID == profile.id }
             data.intakes?.removeAll { $0.profileID == profile.id }
             if data.selectedProfileID == profile.id { data.selectedProfileID = data.profiles.first?.id }
         }
+        if isDone { reports.delete(files) }
     }
 
     // MARK: Tests
@@ -87,7 +94,25 @@ final class Store {
         }
     }
 
-    func delete(_ test: BloodTest) { update { $0.tests.removeAll { $0.id == test.id } } }
+    func delete(_ test: BloodTest) {
+        if update({ $0.tests.removeAll { $0.id == test.id } }) { reports.delete(test.attachments ?? []) }
+    }
+
+    /// Replaces everything with a backup, including its original reports.
+    func restore(_ backup: AppData) throws {
+        var data = backup
+        data.reportFiles = nil
+        try reports.restore(backup.reportFiles ?? [:], for: data.attachments)
+        guard update({ $0 = data }) else { return }
+        reports.clean(keeping: data.attachments)
+    }
+
+    /// Adds a received person, including original reports if they were sent along.
+    func add(_ person: PersonFile, as target: UUID?) throws -> PersonFile.Counts? {
+        try reports.restore(person.reportFiles ?? [:], for: person.tests.flatMap { $0.attachments ?? [] })
+        var counts = PersonFile.Counts()
+        return update({ counts = person.merge(into: &$0, as: target) }) ? counts : nil
+    }
 
     /// Newest first.
     func tests(for profile: Profile) -> [BloodTest] {

@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 
 struct TestsView: View {
@@ -25,6 +26,13 @@ struct TestsView: View {
         }
         .background(AppBackground())
         .navigationTitle("Tests")
+        .toolbar {
+            if let profile = store.profile, store.tests(for: profile).count > 1 {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink { CompareView() } label: { Label("Compare tests", systemImage: "tablecells") }
+                }
+            }
+        }
     }
 }
 
@@ -88,6 +96,7 @@ struct TestDetailView: View {
     @State private var isEditing = false
     @State private var asksToDelete = false
     @State private var pdf: SharedFile?
+    @State private var shownReport: URL?
 
     var body: some View {
         ScrollView {
@@ -99,6 +108,7 @@ struct TestDetailView: View {
                         Text(test.fasting ? "\(test.location), fasting" : test.location).foregroundStyle(.secondary)
                         if !test.note.isEmpty { Text(test.note) }
                     }
+                    if let attachments = test.attachments, !attachments.isEmpty { originals(attachments) }
                     let outside = points.filter { $0.evaluation.status.isOutside }
                     if !outside.isEmpty { section("Outside range", outside, profile: profile) }
                     ForEach(BodySystem.allCases) { system in
@@ -128,9 +138,22 @@ struct TestDetailView: View {
             }
         }
         .background(AppBackground())
+        .quickLookPreview($shownReport)
         .sheet(item: $pdf) { file in
             ShareSheet(url: file.url).onDisappear { try? FileManager.default.removeItem(at: file.url) }
         }
+    }
+
+    private func originals(_ attachments: [Attachment]) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Original report").font(.headline)
+            ForEach(Array(attachments.enumerated()), id: \.element.id) { index, attachment in
+                Button { shownReport = store.reports.url(attachment) } label: {
+                    Label("\(attachment.kind == .pdf ? "PDF" : "Page") \(index + 1)", systemImage: attachment.kind == .pdf ? "doc" : "photo")
+                }
+            }
+        }
+        .card()
     }
 
     private func section(_ title: String, _ points: [HistoryPoint], profile: Profile) -> some View {
