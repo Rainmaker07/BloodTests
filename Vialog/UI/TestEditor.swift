@@ -10,6 +10,8 @@ struct DraftResult: Identifiable {
     var low = ""
     var high = ""
     var warning: String?
+    /// The result in words. Enough on its own if the report gives no number.
+    var finding: Finding?
 
     init(marker: Marker, country: LabCountry) {
         markerID = marker.id
@@ -19,7 +21,8 @@ struct DraftResult: Identifiable {
     init(_ result: LabResult) {
         id = result.id
         markerID = result.markerID
-        value = Self.text(result.value)
+        value = result.isWordOnly == true ? "" : Self.text(result.value)
+        finding = result.finding
         unit = result.unit
         low = result.labRange?.low.map(Self.text) ?? ""
         high = result.labRange?.high.map(Self.text) ?? ""
@@ -27,7 +30,8 @@ struct DraftResult: Identifiable {
 
     init(_ parsed: ParsedResult) {
         markerID = parsed.markerID
-        value = Self.text(parsed.value)
+        value = parsed.hasNumber ? Self.text(parsed.value) : ""
+        finding = parsed.finding
         unit = parsed.unit
         low = parsed.labRange?.low.map(Self.text) ?? ""
         high = parsed.labRange?.high.map(Self.text) ?? ""
@@ -38,6 +42,7 @@ struct DraftResult: Identifiable {
     mutating func change(to marker: Marker, country: LabCountry) {
         guard marker.id != markerID else { return }
         markerID = marker.id
+        if !Finding.applies(to: marker.id) { finding = nil }
         if marker.unit(unit) == nil {
             unit = marker.usualUnit(in: country).symbol
             warning = "Check the unit"
@@ -63,9 +68,12 @@ struct DraftResult: Identifiable {
 
     func result() -> LabResult? {
         // Typed numbers: a single comma is always a decimal comma here, whichever country the lab is in.
+        if let finding, value.trimmingCharacters(in: .whitespaces).isEmpty {
+            return LabResult(id: id, markerID: markerID, value: 0, unit: unit, finding: finding, isWordOnly: true)
+        }
         guard let number = Num.parse(value, commaDecimal: true),
               let range = ValueRange(lowText: low, highText: high, commaDecimal: true) else { return nil }
-        return LabResult(id: id, markerID: markerID, value: number, unit: unit, labRange: range.isEmpty ? nil : range)
+        return LabResult(id: id, markerID: markerID, value: number, unit: unit, labRange: range.isEmpty ? nil : range, finding: finding)
     }
 }
 
@@ -252,7 +260,7 @@ private struct DraftRow: View {
     @State private var changesMarker = false
 
     private var check: RangeCheck? {
-        guard let profile = store.profile, let result = draft.result(), let lab = result.labRange,
+        guard let profile = store.profile, let result = draft.result(), let lab = result.labRange, result.isWordOnly != true,
               let unit = marker.unit(result.unit) else { return nil }
         return RangeCheck.of(lab: lab.map(unit.toBase), value: unit.toBase(result.value), marker: marker, sex: profile.sex, age: profile.age(on: date))
     }
@@ -284,6 +292,13 @@ private struct DraftRow: View {
                 } else {
                     Text(draft.unit).foregroundStyle(.secondary)
                 }
+            }
+            if Finding.applies(to: marker.id) {
+                Picker("Result in words", selection: $draft.finding) {
+                    Text("Not given").tag(Finding?.none)
+                    ForEach(Finding.allCases) { Text($0.label).tag(Optional($0)) }
+                }
+                .font(.subheadline)
             }
             HStack {
                 VStack(alignment: .leading) {
@@ -318,6 +333,7 @@ private struct DraftRow: View {
             }
         }
         .onChange(of: draft.value) { draft.warning = nil }
+        .onChange(of: draft.finding) { if draft.finding != nil { draft.warning = nil } }
         .sheet(isPresented: $changesMarker) {
             MarkerPicker(used: used, current: marker) { draft.change(to: $0, country: country) }
         }

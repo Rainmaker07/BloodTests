@@ -138,10 +138,11 @@ struct ResultRow: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(point.marker.name).fontWeight(.medium)
                 Spacer()
-                Text(Num.text(unit.fromBase(point.evaluation.value))).font(.title3.bold()) + Text(" \(unit.symbol)").font(.footnote)
+                Text(point.evaluation.text(in: unit)).font(.title3.bold())
+                if !point.evaluation.isWordOnly { Text(unit.symbol).font(.footnote) }
             }
             HStack {
-                Text(scale?.zone.label ?? status.label).fontWeight(.semibold).foregroundStyle(scale?.zone.textColor ?? status.color)
+                Text(point.evaluation.isWordOnly ? status.label : point.evaluation.label).fontWeight(.semibold).foregroundStyle(scale?.zone.textColor ?? status.color)
                 Spacer()
                 // The bar prints the limits itself.
                 if scale == nil, let normal { Text(normal).foregroundStyle(.secondary) }

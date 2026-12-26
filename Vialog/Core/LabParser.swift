@@ -13,14 +13,44 @@ struct ParsedResult: Hashable {
     var labRange: ValueRange?
     /// Why a person should check this row, if anything looked unsure.
     var warning: String?
+    var finding: Finding?
+    /// False if the report only gave a word, such as "Non Reactive".
+    var hasNumber = true
 }
 
 /// Turns rows such as "Hämoglobin 14,8 g/dl 13,5 - 17,5" into results.
 enum LabParser {
     static func parse(_ lines: [ScannedLine], country: LabCountry, markers: [Marker] = Catalog.markers) -> [ParsedResult] {
         let names = nameIndex(markers)
-        var seen = Set<String>()
-        return lines.compactMap { parseLine($0, country: country, names: names) }.filter { seen.insert($0.markerID).inserted }
+        var results: [ParsedResult] = []
+        for found in lines.compactMap({ parseLine($0, country: country, names: names) }) {
+            if let index = results.firstIndex(where: { $0.markerID == found.markerID }) {
+                results[index] = merge(results[index], found)
+            } else {
+                results.append(found)
+            }
+        }
+        return results
+    }
+
+    /// Infection tests often take two rows: "HCV, IgG  Non Reactive" and "HCV, IgG Test Value  0.0625".
+    private static func merge(_ first: ParsedResult, _ second: ParsedResult) -> ParsedResult {
+        guard first.hasNumber != second.hasNumber else { return first }
+        var result = first.hasNumber ? first : second
+        let words = first.hasNumber ? second : first
+        guard result.finding == nil, let finding = words.finding else { return result }
+        result.finding = finding
+        checkAgreement(&result)
+        return result
+    }
+
+    private static func checkAgreement(_ result: inout ParsedResult) {
+        guard let finding = result.finding, result.hasNumber, let marker = Catalog.byID[result.markerID],
+              let range = result.labRange ?? marker.rules.first?.range else { return }
+        let expected = finding.status(for: result.markerID), number = range.status(of: result.value)
+        if finding != .borderline, expected != .unknown, number != .unknown, expected != number {
+            result.warning = "The word and the number disagree"
+        }
     }
 
     // MARK: Names
@@ -115,8 +145,17 @@ enum LabParser {
 
         var rest = String(characters[match.end...]).split(separator: " ", omittingEmptySubsequences: false)
             .map(repairUnit).joined(separator: " ")
-        // The name can end inside brackets, as in "Bilirubin (direkt)".
+        if Finding.applies(to: match.name.markers[0].id) {
+            // Other tests for the same germ, which measure the virus itself.
+            if row.firstMatch(of: #/\b(?:rna|dna|pcr|copies|viral load|viruslast|western blot|genotype|genotyp)\b/#) != nil { return nil }
+            // In "HIV 1 & 2 Ag/Ab" the digits are part of the name.
+            if match.name.markers[0].id == "hiv_screen", let types = rest.prefixMatch(
+                of: #/(?:[\s,\-\/&+]|and|und|antigen|antibodies|antibody|antikorper|ag|ab|p24|i{1,3}(?![a-z])|o(?![a-z])|[12](?![\d.,]))+/#) {
+                rest = " " + String(rest[types.range.upperBound...])
+            }
+        }
         var leadingUnit = ""
+        // The name can end inside brackets, as in "Bilirubin (direkt)".
         if inBrackets[match.end - 1], let bracket = rest.firstIndex(of: ")") {
             leadingUnit = String(rest[..<bracket])
             rest = String(rest[rest.index(after: bracket)...])
@@ -137,7 +176,17 @@ enum LabParser {
             leadingUnit += " " + String(unit.output.1)
             rest = String(rest[unit.range.upperBound...])
         }
-        guard let number = rest.firstMatch(of: #/([<>≤≥]?)\s*(\d+(?:[.,]\d+)*)/#) else { return nil }
+        let found = rest.firstMatch(of: #/([<>≤≥]?)\s*(\d+(?:[.,]\d+)*)/#)
+        let wording = Finding.applies(to: match.name.markers[0].id) ? Finding.first(in: rest) : nil
+        // "Non Reactive" alone, or "Non Reactive  < 0.90", where the number is only the limit.
+        if let wording, found == nil || (wording.start < found!.range.lowerBound && !found!.output.1.isEmpty) {
+            guard Finding.isResultRow(rest) else { return nil }
+            // Always asks, as the word could come from the reference column.
+            let marker = match.name.markers[0]
+            return ParsedResult(markerID: marker.id, value: 0, unit: marker.usualUnit(in: country).symbol,
+                                warning: "Only a word was found", finding: wording.finding, hasNumber: false)
+        }
+        guard let number = found else { return nil }
         let digits = String(number.output.2)
         guard let value = Num.parse(digits, commaDecimal: country.usesDecimalComma) else { return nil }
         let tail = String(rest[number.range.upperBound...])
@@ -168,6 +217,8 @@ enum LabParser {
             }
         }
         if chosen == nil {
+            // A sentence about the test, such as "HIV may take up to 6 weeks to show".
+            if Finding.applies(to: match.name.markers[0].id) && !Finding.isResultRow(rest) { return nil }
             // Without a unit, prefers one that gives a believable value, and always asks.
             let marker = match.name.markers[0]
             let usual = marker.usualUnit(in: country)
@@ -189,7 +240,9 @@ enum LabParser {
         }
         if isUnlikely(chosen.unit.toBase(amount), for: chosen.marker) { warning = unusualValue }
         if line.confidence < 0.5 { warning = "Hard to read" }
-        return ParsedResult(markerID: chosen.marker.id, value: amount, unit: chosen.unit.symbol, labRange: range, warning: warning)
+        var result = ParsedResult(markerID: chosen.marker.id, value: amount, unit: chosen.unit.symbol, labRange: range, warning: warning, finding: wording?.finding)
+        checkAgreement(&result)
+        return result
     }
 
     static let unusualValue = "Unusual value"

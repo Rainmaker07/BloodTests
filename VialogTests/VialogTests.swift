@@ -142,6 +142,29 @@ final class EvaluationTests: XCTestCase {
         XCTAssertFalse(try marker("glucose").isSimilar(to: try marker("ast")))
     }
 
+    func testWordResultsAreSavedAndRated() throws {
+        let profile = Profile(name: "Alex", sex: .male, birthDate: birth)
+        func evaluate(_ id: String, _ finding: Finding) throws -> (LabResult, Evaluation) {
+            let parsed = ParsedResult(markerID: id, value: 0, unit: "S/CO", finding: finding, hasNumber: false)
+            let result = try XCTUnwrap(DraftResult(parsed).result())
+            let saved = try JSONDecoder().decode(LabResult.self, from: JSONEncoder().encode(result))
+            XCTAssertEqual(saved, result)
+            return (saved, .of(saved, marker: try XCTUnwrap(Catalog.byID[id]), profile: profile, date: date))
+        }
+        let (result, negative) = try evaluate("hiv_screen", .nonReactive)
+        XCTAssertEqual(result.isWordOnly, true)
+        XCTAssertEqual(negative.status, .normal)
+        XCTAssertEqual(negative.text(in: UnitOption(symbol: "S/CO", factor: 1, offset: 0)), "Non-reactive")
+        XCTAssertEqual(DraftResult(result).value, "")
+        XCTAssertEqual(try evaluate("hiv_screen", .reactive).1.status, .high)
+        // Here it can mean protection, so it is not marked as a problem.
+        XCTAssertEqual(try evaluate("hbs_ab", .reactive).1.status, .unknown)
+
+        // Tests saved before this existed still open.
+        let old = Data(#"{"id":"1","markerID":"ast","value":24,"unit":"U/L","isCalculated":false}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(LabResult.self, from: old).finding)
+    }
+
     func testRangeScale() throws {
         func scale(_ value: Double, _ low: Double?, _ high: Double?) -> RangeScale? {
             RangeScale(Evaluation(value: value, range: ValueRange(low: low, high: high), origin: .lab))
@@ -302,7 +325,7 @@ final class LabParserTests: XCTestCase {
         let hcv = parse("HCV,IgG Test Value  0.0625  S/CO  < 0.90", .india)
         XCTAssertEqual(hcv, ParsedResult(markerID: "hcv_ab", value: 0.0625, unit: "S/CO", labRange: ValueRange(low: nil, high: 0.9)))
         XCTAssertEqual(parse("HCV,IgG Test Value  0.0625  S/CO  < 0.90", .germany), hcv)
-        for heading in ["HCV IgG Antibody (Hepatitis C Virus)*, Serum", "HCV, IgG  Non Reactive", "Comment  Ref. Range"] {
+        for heading in ["HCV IgG Antibody (Hepatitis C Virus)*, Serum", "Comment  Ref. Range"] {
             XCTAssertNil(parse(heading, .india), heading)
         }
         let rows: [(text: String, marker: String, value: Double, unit: String)] = [
@@ -321,11 +344,47 @@ final class LabParserTests: XCTestCase {
             XCTAssertEqual(result?.unit, row.unit, row.text)
             XCTAssertNil(result?.warning, row.text)
         }
+        for name in ["HIV I & II Antibody", "HIV 1 & 2 Ag/Ab Test Value", "HIV-1/2 + p24", "HIV Ag/Ab Combo (HIV 1/2, p24)", "HIV 1 and 2 Antibodies, Serum"] {
+            XCTAssertEqual(parse("\(name)  0.12  S/CO  < 1.00", .india)?.value, 0.12, name)
+            XCTAssertEqual(parse("\(name)  0.12  S/CO  < 1.00", .india)?.markerID, "hiv_screen", name)
+        }
+        XCTAssertNil(parse("HIV-1 RNA PCR  20  copies/ml", .india))
         // Total antibodies still work, but those against one germ are never taken for them.
         XCTAssertEqual(parse("IgG  1050  mg/dl  700 - 1600", .germany)?.markerID, "igg")
         XCTAssertEqual(parse("Serum IgG  1050  mg/dl  700 - 1600", .india)?.markerID, "igg")
         XCTAssertNil(parse("Toxoplasma IgG  3.2  IU/ml  < 8", .india))
         XCTAssertNil(parse("CMV (IgG)  40  U/ml  < 6", .india))
+    }
+
+    func testResultsInWords() {
+        let rows: [(text: String, marker: String, finding: Finding)] = [
+            ("HCV, IgG  Non Reactive", "hcv_ab", .nonReactive), ("HBsAg  Non-Reactive  Non Reactive", "hbsag", .nonReactive),
+            ("Hepatitis B Surface Antigen (HBsAg), Serum  Negative", "hbsag", .nonReactive), ("HIV 1 & 2 Antibody  Non Reactive", "hiv_screen", .nonReactive),
+            ("HIV I & II  NON REACTIVE", "hiv_screen", .nonReactive), ("HIV-Suchtest  negativ", "hiv_screen", .nonReactive),
+            ("HBsAg  nicht nachweisbar", "hbsag", .nonReactive), ("Anti-HCV  nicht reaktiv", "hcv_ab", .nonReactive),
+            // The first word is the result, the second the reference.
+            ("HBsAg  Reactive  Non Reactive", "hbsag", .reactive), ("Anti-HBs  positiv", "hbs_ab", .reactive),
+            ("Anti-HCV  grenzwertig  negativ", "hcv_ab", .borderline), ("Anti-HCV  Non Reactive  < 0.90", "hcv_ab", .nonReactive)
+        ]
+        for row in rows {
+            let result = parse(row.text, .india)
+            XCTAssertEqual(result?.markerID, row.marker, row.text)
+            XCTAssertEqual(result?.finding, row.finding, row.text)
+            XCTAssertEqual(result?.hasNumber, false, row.text)
+            XCTAssertNotNil(result?.warning, row.text)
+        }
+        for note in ["A non reactive HIV result does not exclude recent infection within the last weeks", "HIV positive persons should see a specialist soon",
+                     "Glucose  negative", "HBV DNA not detected",
+                     "HIV infection can take up to 6 weeks to show in this test"] {
+            XCTAssertNil(parse(note, .india), note)
+        }
+
+        // Two rows of the same test become one result.
+        let lines = ["HCV IgG Antibody (Hepatitis C Virus)*, Serum", "HCV, IgG  Non Reactive", "HCV,IgG Test Value  0.0625  S/CO  < 0.90"]
+        let both = LabParser.parse(lines.map { ScannedLine(text: $0) }, country: .india)
+        XCTAssertEqual(both, [ParsedResult(markerID: "hcv_ab", value: 0.0625, unit: "S/CO", labRange: ValueRange(low: nil, high: 0.9), finding: .nonReactive)])
+        let conflict = LabParser.parse(["HBsAg  Non Reactive", "HBsAg Test Value  5.2  S/CO  < 0.90"].map { ScannedLine(text: $0) }, country: .india)
+        XCTAssertEqual(conflict.map(\.warning), ["The word and the number disagree"])
     }
 
     func testNotesBetweenRowsAreIgnored() {

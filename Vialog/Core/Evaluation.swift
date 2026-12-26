@@ -17,10 +17,28 @@ struct Evaluation: Hashable {
     let value: Double
     let range: ValueRange?
     let origin: RangeOrigin
-    var status: RangeStatus { range?.status(of: value) ?? .unknown }
+    var finding: Finding?
+    /// Set when the report gave words but no number.
+    var wordStatus: RangeStatus?
+    var isWordOnly: Bool { wordStatus != nil }
+    var status: RangeStatus { wordStatus ?? range?.status(of: value) ?? .unknown }
+    /// "Non-reactive" if the report says so, else "In range" and the like.
+    var label: String { finding?.label ?? RangeScale(self)?.zone.label ?? status.label }
+
+    func text(in unit: UnitOption) -> String { isWordOnly ? finding?.label ?? "" : Num.text(unit.fromBase(value)) }
 
     /// The report's own range wins, then the personal range, then the built-in one.
     static func of(_ result: LabResult, marker: Marker, profile: Profile, date: Date) -> Evaluation {
+        if result.isWordOnly == true {
+            return Evaluation(value: 0, range: nil, origin: .none, finding: result.finding,
+                              wordStatus: result.finding?.status(for: marker.id) ?? .unknown)
+        }
+        var evaluation = byNumber(result, marker: marker, profile: profile, date: date)
+        evaluation.finding = result.finding
+        return evaluation
+    }
+
+    private static func byNumber(_ result: LabResult, marker: Marker, profile: Profile, date: Date) -> Evaluation {
         let unit = marker.unit(result.unit) ?? marker.baseUnit
         let value = unit.toBase(result.value)
         if let lab = result.labRange, !lab.isEmpty {

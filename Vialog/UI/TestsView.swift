@@ -71,11 +71,11 @@ struct ChangeRow: View {
             Text(point.marker.name)
             Spacer()
             if let previous {
-                Text(Num.text(unit.fromBase(previous.evaluation.value))).foregroundStyle(.secondary)
+                Text(previous.evaluation.text(in: unit)).foregroundStyle(.secondary)
                 Image(systemName: "arrow.right").font(.caption2).foregroundStyle(.secondary).accessibilityLabel("changed to")
             }
-            Text(Num.text(unit.fromBase(point.evaluation.value))).bold().foregroundStyle(point.evaluation.status.isOutside ? Color.outside : .primary)
-            Text(unit.symbol).font(.footnote)
+            Text(point.evaluation.text(in: unit)).bold().foregroundStyle(point.evaluation.status.isOutside ? Color.outside : .primary)
+            if !point.evaluation.isWordOnly { Text(unit.symbol).font(.footnote) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -156,7 +156,7 @@ struct TestDetailView: View {
             let unit = point.marker.unit(point.result.unit) ?? point.marker.baseUnit
             return ReportRow(
                 name: point.marker.name + (point.result.isCalculated ? " (calculated)" : ""),
-                value: "\(Num.text(point.result.value)) \(unit.symbol)",
+                value: point.evaluation.isWordOnly ? point.evaluation.text(in: unit) : "\(Num.text(point.result.value)) \(unit.symbol)",
                 range: point.evaluation.range?.map(unit.fromBase).text() ?? "",
                 status: point.evaluation.status
             )

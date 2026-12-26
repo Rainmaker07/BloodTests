@@ -55,13 +55,15 @@ struct MarkerDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if let last = history.last {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(Num.text(unit.fromBase(last.evaluation.value))).font(.system(size: 48, weight: .bold))
-                            Text(unit.symbol).font(.title3)
-                            Text(last.evaluation.status.label).font(.headline).foregroundStyle(last.evaluation.status.color)
+                            Text(last.evaluation.text(in: unit)).font(.system(size: last.evaluation.isWordOnly ? 34 : 48, weight: .bold))
+                            if !last.evaluation.isWordOnly { Text(unit.symbol).font(.title3) }
+                            Text(last.evaluation.isWordOnly ? last.evaluation.status.label : last.evaluation.finding?.label ?? last.evaluation.status.label).font(.headline).foregroundStyle(last.evaluation.status.color)
                         }
                         .accessibilityElement(children: .combine)
-                        MarkerChart(history: history, unit: unit).card()
-                        rangeCard(last, unit: unit)
+                        // Results in words have no place on a chart.
+                        let numbers = history.filter { !$0.evaluation.isWordOnly }
+                        if !numbers.isEmpty { MarkerChart(history: numbers, unit: unit).card() }
+                        if !last.evaluation.isWordOnly { rangeCard(last, unit: unit) }
                         if last.evaluation.origin == .lab, let lab = last.evaluation.range,
                            let check = RangeCheck.of(lab: lab, value: last.evaluation.value, marker: marker,
                                                      sex: profile.sex, age: profile.age(on: last.test.date)) {
@@ -127,7 +129,7 @@ struct MarkerDetailView: View {
                         Text(source(point, shown: unit)).font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(Num.text(unit.fromBase(point.evaluation.value))).font(.title3.bold())
+                    Text(point.evaluation.text(in: unit)).font(.title3.bold())
                         .foregroundStyle(point.evaluation.status.isOutside ? Color.outside : .primary)
                 }
                 .accessibilityElement(children: .combine)
@@ -138,7 +140,7 @@ struct MarkerDetailView: View {
 
     private func source(_ point: HistoryPoint, shown unit: UnitOption) -> String {
         if point.result.isCalculated { return "Calculated by Vialog" }
-        if point.result.unit == unit.symbol { return point.test.country.label }
+        if point.evaluation.isWordOnly || point.result.unit == unit.symbol { return point.test.country.label }
         return "\(point.test.country.label), reported as \(Num.text(point.result.value)) \(point.result.unit)"
     }
 }

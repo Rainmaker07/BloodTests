@@ -85,6 +85,10 @@ struct LabResult: Identifiable, Codable, Hashable {
     /// The range printed on the report, in `unit`.
     var labRange: ValueRange?
     var isCalculated = false
+    /// The result in words, for infection tests. Optional, so tests saved by older versions still open.
+    var finding: Finding?
+    /// True if the report gave no number. `value` is then meaningless and never shown.
+    var isWordOnly: Bool?
 }
 
 struct BloodTest: Identifiable, Codable, Hashable {
