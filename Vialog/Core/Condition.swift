@@ -8,15 +8,15 @@ enum Condition: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .diabetes1: return "Type 1 diabetes"
-        case .diabetes2: return "Type 2 diabetes"
-        case .heart: return "Heart disease, or a stroke in the past"
-        case .hypertension: return "High blood pressure"
-        case .kidney: return "Chronic kidney disease"
-        case .hypothyroid: return "Underactive thyroid"
-        case .hyperthyroid: return "Overactive thyroid"
-        case .hemochromatosis: return "Hemochromatosis (iron overload)"
-        case .celiac: return "Celiac disease"
+        case .diabetes1: return tr("Type 1 diabetes")
+        case .diabetes2: return tr("Type 2 diabetes")
+        case .heart: return tr("Heart disease, or a stroke in the past")
+        case .hypertension: return tr("High blood pressure")
+        case .kidney: return tr("Chronic kidney disease")
+        case .hypothyroid: return tr("Underactive thyroid")
+        case .hyperthyroid: return tr("Overactive thyroid")
+        case .hemochromatosis: return tr("Hemochromatosis (iron overload)")
+        case .celiac: return tr("Celiac disease")
         }
     }
 }

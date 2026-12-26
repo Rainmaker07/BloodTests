@@ -5,7 +5,7 @@ enum BarStyle: String, CaseIterable, Identifiable {
     case sections, blend
     static let settingKey = "barStyle"
     var id: String { rawValue }
-    var label: String { self == .sections ? "Sections" : "Blend" }
+    var label: String { self == .sections ? tr("Sections") : tr("Blend") }
 }
 
 enum RangeZone: Hashable {
@@ -13,11 +13,11 @@ enum RangeZone: Hashable {
 
     var label: String {
         switch self {
-        case .low: return "Low"
-        case .nearLow: return "In range, near the low limit"
-        case .middle: return "In range"
-        case .nearHigh: return "In range, near the high limit"
-        case .high: return "High"
+        case .low: return tr("Low")
+        case .nearLow: return tr("In range, near the low limit")
+        case .middle: return tr("In range")
+        case .nearHigh: return tr("In range, near the high limit")
+        case .high: return tr("High")
         }
     }
 }

@@ -21,13 +21,13 @@ struct IntakesView: View {
                 let done = advice.filter { profile.hasDiscussed($0.key(latest)) }
                 VStack(alignment: .leading, spacing: 16) {
                     if all.isEmpty {
-                        EmptyNote(title: "Nothing added yet", symbol: "pills", text: "Add the supplements and medicines you take. Their start appears on the charts, so you can see what changed.")
+                        EmptyNote(title: tr("Nothing added yet"), symbol: "pills", text: tr("Add the supplements and medicines you take. Their start appears on the charts, so you can see what changed."))
                     }
-                    section("Taking now", all.filter { $0.isActive(on: .now) }, profile: profile)
+                    section(tr("Taking now"), all.filter { $0.isActive(on: .now) }, profile: profile)
                     recommendations(advice.filter { !done.contains($0) }, latest: latest, profile: profile, hasTests: !store.tests(for: profile).isEmpty)
                     if !done.isEmpty { discussed(done, latest: latest, profile: profile) }
-                    section("Planned or stopped", all.filter { !$0.isActive(on: .now) }, profile: profile)
-                    Label(profile.audience.text("General information, not medical advice. Ask your doctor or pharmacist before you start a supplement[f:, above all if you are pregnant or breastfeeding]. Never start, stop or change a medicine without your doctor.[vegan: Capsules can contain gelatin, so check that a product is vegan.]"), systemImage: "info.circle")
+                    section(tr("Planned or stopped"), all.filter { !$0.isActive(on: .now) }, profile: profile)
+                    Label(profile.audience.text(tr("General information, not medical advice. Ask your doctor or pharmacist before you start a supplement[f:, above all if you are pregnant or breastfeeding]. Never start, stop or change a medicine without your doctor.[vegan: Capsules can contain gelatin, so check that a product is vegan.]")), systemImage: "info.circle")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 20)
@@ -261,7 +261,7 @@ struct IntakeEditor: View {
                 if intake != nil { Button("Delete", role: .destructive) { asksToDelete = true } }
             }
             .formBackground()
-            .navigationTitle(intake == nil ? "Add" : "Edit")
+            .navigationTitle(intake == nil ? tr("Add") : tr("Edit"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
@@ -282,15 +282,15 @@ struct IntakeEditor: View {
     }
 
     private var reminderNote: String {
-        if denied { return "Notifications are off. Allow them for Vialog in the Settings app, then try again." }
-        if let count = intake?.takenCount(days: 14), intake?.remindAt != nil { return "Ticked off on \(count.taken) of the last \(count.of) days." }
-        return "Home then shows it to tick off. The notification does not say what it is about."
+        if denied { return tr("Notifications are off. Allow them for Vialog in the Settings app, then try again.") }
+        if let count = intake?.takenCount(days: 14), intake?.remindAt != nil { return tr("Ticked off on \(count.taken) of the last \(count.of) days.") }
+        return tr("Home then shows it to tick off. The notification does not say what it is about.")
     }
 
     private var suggestions: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack {
-                ForEach(["Vitamin B12", "Vitamin D", "Iron", "Omega-3", "Iodine", "Zinc"], id: \.self) { option in
+                ForEach([tr("Vitamin B12"), tr("Vitamin D"), tr("Iron"), tr("Omega-3"), tr("Iodine"), tr("Zinc")], id: \.self) { option in
                     Button(option) { name = option }.buttonStyle(.bordered).buttonBorderShape(.capsule)
                 }
             }

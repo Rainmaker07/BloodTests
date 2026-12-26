@@ -6,7 +6,7 @@ struct Attachment: Identifiable, Codable, Hashable {
     var id = UUID()
     var kind: Kind
 
-    var label: String { kind == .pdf ? "PDF" : "Page" }
+    var label: String { kind == .pdf ? "PDF" : tr("Page") }
     var symbol: String { kind == .pdf ? "doc" : "photo" }
 
     /// Made only from the id, so a received file can never choose its own path.

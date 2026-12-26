@@ -8,16 +8,16 @@ enum Background: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .northernEuropean: return "Northern, Western or Central European"
-        case .southernEuropean: return "Southern European (Mediterranean)"
-        case .easternEuropean: return "Eastern European"
-        case .middleEastern: return "Middle Eastern or North African"
-        case .black: return "Black African or Caribbean"
-        case .southAsian: return "South Asian"
-        case .eastAsian: return "East Asian"
-        case .southeastAsian: return "Southeast Asian"
-        case .latinAmerican: return "Latin American"
-        case .other: return "Another background"
+        case .northernEuropean: return tr("Northern, Western or Central European")
+        case .southernEuropean: return tr("Southern European (Mediterranean)")
+        case .easternEuropean: return tr("Eastern European")
+        case .middleEastern: return tr("Middle Eastern or North African")
+        case .black: return tr("Black African or Caribbean")
+        case .southAsian: return tr("South Asian")
+        case .eastAsian: return tr("East Asian")
+        case .southeastAsian: return tr("Southeast Asian")
+        case .latinAmerican: return tr("Latin American")
+        case .other: return tr("Another background")
         }
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 enum Sex: String, Codable, CaseIterable, Identifiable {
     case female, male
     var id: String { rawValue }
-    var label: String { self == .female ? "Female" : "Male" }
+    var label: String { self == .female ? tr("Female") : tr("Male") }
 }
 
 enum LabCountry: String, Codable, CaseIterable, Identifiable {
@@ -11,10 +11,10 @@ enum LabCountry: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .germany: return "Germany"
-        case .uk: return "UK"
-        case .india: return "India"
-        case .other: return "Other"
+        case .germany: return tr("Germany")
+        case .uk: return tr("UK")
+        case .india: return tr("India")
+        case .other: return tr("Other")
         }
     }
     /// German reports write 14,8 where British and Indian ones write 14.8.
@@ -25,10 +25,10 @@ enum RangeStatus: String {
     case low, normal, high, unknown
     var label: String {
         switch self {
-        case .low: return "Low"
-        case .normal: return "In range"
-        case .high: return "High"
-        case .unknown: return "No range"
+        case .low: return tr("Low")
+        case .normal: return tr("In range")
+        case .high: return tr("High")
+        case .unknown: return tr("No range")
         }
     }
     var isOutside: Bool { self == .low || self == .high }
@@ -74,10 +74,10 @@ struct ValueRange: Codable, Hashable {
 
     func text(locale: Locale = .current) -> String {
         switch (low, high) {
-        case let (low?, high?): return "\(Num.text(low, locale: locale)) to \(Num.text(high, locale: locale))"
+        case let (low?, high?): return tr("\(Num.text(low, locale: locale)) to \(Num.text(high, locale: locale))")
         case let (low?, nil): return "> \(Num.text(low, locale: locale))"
         case let (nil, high?): return "< \(Num.text(high, locale: locale))"
-        default: return "not set"
+        default: return tr("not set")
         }
     }
 }

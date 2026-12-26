@@ -48,13 +48,8 @@ struct Advice: Hashable {
     }
 
     static let entries: [String: Entry] = {
-        guard let url = Bundle.main.url(forResource: "advice", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
-            assertionFailure("advice.txt is missing")
-            return [:]
-        }
         var entries: [String: Entry] = [:]
-        for line in Catalog.dataLines(text) {
+        for line in Catalog.lines(of: "advice") {
             for (key, entry) in parseLine(line) ?? [] { entries[key] = entry }
         }
         return entries
@@ -95,7 +90,7 @@ struct Assessment: Identifiable, Hashable {
     var factors: [PersonalFactor] = []
 
     static func disclaimer(for audience: Audience) -> String {
-        audience.text("This is general information, not medical advice or a diagnosis. Vialog does not know your symptoms, medicines[f:, medical history or whether you are pregnant][m: or medical history]. Talk to your doctor before you act on it, and never stop a medicine on your own.")
+        audience.text(tr("This is general information, not medical advice or a diagnosis. Vialog does not know your symptoms, medicines[f:, medical history or whether you are pregnant][m: or medical history]. Talk to your doctor before you act on it, and never stop a medicine on your own."))
     }
 
     // MARK: One marker
@@ -114,12 +109,12 @@ struct Assessment: Identifiable, Hashable {
         let age = profile.age(on: point.test.date)
         guard age >= 18 else {
             return Assessment(id: id, title: evaluation.status.label,
-                              text: "Children and teenagers need different ranges and advice. Please go through this result with a doctor.",
+                              text: tr("Children and teenagers need different ranges and advice. Please go through this result with a doctor."),
                               warning: warning, markerIDs: [id])
         }
         if point.test.isPregnant == true {
             return Assessment(id: id, title: evaluation.status.label,
-                              text: "This test was taken in pregnancy. Many values change then, for example hemoglobin, albumin, alkaline phosphatase, D-dimer, cholesterol and white cells, so the usual ranges and advice do not fit. Please go through this result with your doctor or midwife.",
+                              text: tr("This test was taken in pregnancy. Many values change then, for example hemoglobin, albumin, alkaline phosphatase, D-dimer, cholesterol and white cells, so the usual ranges and advice do not fit. Please go through this result with your doctor or midwife."),
                               links: [AdviceLink("Review: lab values in pregnancy", "https://pmc.ncbi.nlm.nih.gov/articles/PMC6295771/")], warning: warning, markerIDs: [id])
         }
         let side = concern(point, age: age)
@@ -128,28 +123,28 @@ struct Assessment: Identifiable, Hashable {
         var parts: [String] = []
         if let band = SugarBand.of(point) { parts.append(band.text(isInLabRange: evaluation.status == .normal)) }
         if evaluation.finding == .borderline, evaluation.status == .high {
-            parts.append("The result is borderline, so it is neither clearly positive nor clearly negative.")
+            parts.append(tr("The result is borderline, so it is neither clearly positive nor clearly negative."))
         }
         guard let side else {
             if evaluation.status == .normal {
-                parts.append("This result is within the range used here. Nothing needs to change because of this value alone.")
+                parts.append(tr("This result is within the range used here. Nothing needs to change because of this value alone."))
                 if ["ldl", "nonhdl", "cholesterol", "apob"].contains(id) {
-                    parts.append("With diabetes, heart disease or a high heart risk, your goal can be lower.")
+                    parts.append(tr("With diabetes, heart disease or a high heart risk, your goal can be lower."))
                 }
             } else {
-                parts.append("There is no range to compare this result with. What it means depends on your situation, so please ask your doctor.")
+                parts.append(tr("There is no range to compare this result with. What it means depends on your situation, so please ask your doctor."))
             }
             if let change = trend(point, previous: previous) { parts.append(change) }
-            return Assessment(id: id, title: evaluation.status == .normal ? "In range" : "No range", text: parts.joined(separator: " "),
+            return Assessment(id: id, title: evaluation.status == .normal ? tr("In range") : tr("No range"), text: parts.joined(separator: " "),
                               links: [guide?.link].compactMap { $0 }, warning: warning, markerIDs: [id],
                               dietNote: guide?.text, dietSteps: guide?.steps ?? [])
         }
         let advice = Advice.of(id, side, for: profile.audience)
-        parts.append(advice?.meaning ?? "This result is \(side == .low ? "below" : "above") the range used here. Small differences like this often have no meaning. Ask your doctor if it stays that way or you have symptoms.")
+        parts.append(advice?.meaning ?? tr("This result is \(side == .low ? tr("below") : tr("above")) the range used here. Small differences like this often have no meaning. Ask your doctor if it stays that way or you have symptoms."))
         if let change = trend(point, previous: previous) { parts.append(change) }
         var links = [advice?.link].compactMap { $0 }
         if SugarBand.of(point) != nil, let diagnosis = AdviceLink.all["diagnosis"] { links.append(diagnosis) }
-        return Assessment(id: id, title: evaluation.status == side ? evaluation.finding?.label ?? side.label : "Worth a look", text: parts.joined(separator: " "),
+        return Assessment(id: id, title: evaluation.status == side ? evaluation.finding?.label ?? side.label : tr("Worth a look"), text: parts.joined(separator: " "),
                           steps: advice?.steps ?? [], links: links, warning: warning, markerIDs: [id], dietNote: guide?.text)
     }
 
@@ -164,9 +159,9 @@ struct Assessment: Identifiable, Hashable {
         let before = previous.evaluation.status
         let now = point.evaluation.status
         guard before != .unknown, now != .unknown else { return nil }
-        if before.isOutside, now == .normal { return "Your result before this one was outside its range, so this is an improvement." }
-        if before == .normal, now.isOutside { return "Your result before this one was in range, so this is a change." }
-        if before == now, now.isOutside { return "Your result before this one was \(now.label.lowercased()) too, so it is worth asking your doctor about it." }
+        if before.isOutside, now == .normal { return tr("Your result before this one was outside its range, so this is an improvement.") }
+        if before == .normal, now.isOutside { return tr("Your result before this one was in range, so this is a change.") }
+        if before == now, now.isOutside { return tr("Your result before this one was \(now.label.lowercasedFirst) too, so it is worth asking your doctor about it.") }
         return nil
     }
 }
@@ -187,10 +182,12 @@ enum SugarBand {
     }
 
     func text(isInLabRange: Bool) -> String {
-        let start = isInLabRange ? "Your lab counts this as normal, but it is" : "This is"
         switch self {
-        case .prediabetes: return "\(start) in the range the American Diabetes Association calls prediabetes."
-        case .diabetes: return "\(start) in the range used to diagnose diabetes. Without clear symptoms, a diagnosis needs a second test. If you already have diabetes, compare it with the goal you agreed with your doctor."
+        case .prediabetes: return isInLabRange
+            ? tr("Your lab counts this as normal, but it is in the range the American Diabetes Association calls prediabetes.")
+            : tr("This is in the range the American Diabetes Association calls prediabetes.")
+        case .diabetes: return (isInLabRange ? tr("Your lab counts this as normal, but it is in the range used to diagnose diabetes.") : tr("This is in the range used to diagnose diabetes."))
+            + tr(" Without clear symptoms, a diagnosis needs a second test. If you already have diabetes, compare it with the goal you agreed with your doctor.")
         }
     }
 }
@@ -216,11 +213,11 @@ enum Warning {
         let age = Overview.days(from: point.test.date, to: today)
         let day = point.test.date.formatted(date: .abbreviated, time: .omitted)
         if age > Overview.maximumAge {
-            return "This value was far outside the usual range on \(day). That is more than a year ago, so ask your doctor for a new test soon, unless it was checked since then."
+            return tr("This value was far outside the usual range on \(day). That is more than a year ago, so ask your doctor for a new test soon, unless it was checked since then.")
         }
         if age > 30 {
-            return "This value was far outside the usual range on \(day). First check that it was entered correctly. If nobody has looked at it since then, contact a doctor today. If you feel seriously ill, call 112 (999 in the UK)."
+            return tr("This value was far outside the usual range on \(day). First check that it was entered correctly. If nobody has looked at it since then, contact a doctor today. If you feel seriously ill, call 112 (999 in the UK).")
         }
-        return "This value is far outside the usual range. First check that it was entered correctly. If it is new and nobody has explained it to you, contact a doctor today. If you feel seriously ill, call 112 (999 in the UK)."
+        return tr("This value is far outside the usual range. First check that it was entered correctly. If it is new and nobody has explained it to you, contact a doctor today. If you feel seriously ill, call 112 (999 in the UK).")
     }
 }

@@ -74,7 +74,7 @@ struct CompareView: View {
                     .frame(width: columnWidth, height: rowHeight)
                     .overlay(alignment: .top) { Divider() }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(row.marker.name), \(date), \(row.cells[index].map { "\($0.text) \(row.unit), \($0.status.label)" } ?? "not measured")")
+                    .accessibilityLabel("\(row.marker.name), \(date), \(row.cells[index].map { "\($0.text) \(row.unit), \($0.status.label)" } ?? tr("not measured"))")
             }
         }
     }

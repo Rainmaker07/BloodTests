@@ -13,7 +13,7 @@ struct HomeView: View {
                 let recent = Overview.recent(latest)
                 VStack(alignment: .leading, spacing: 16) {
                     if latest.isEmpty {
-                        EmptyNote(title: "No results yet", symbol: "drop", text: "Tap the plus button to type in a blood test or scan a report.")
+                        EmptyNote(title: tr("No results yet"), symbol: "drop", text: tr("Tap the plus button to type in a blood test or scan a report."))
                     } else {
                         assessment(latest, recent: recent, profile: profile)
                         attention(recent, changes: Changes.of(profile, store: store))
@@ -46,7 +46,7 @@ struct HomeView: View {
         return NavigationLink { OverviewView() } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(overview?.title ?? "No values to rate yet").font(.title2.bold())
+                    Text(overview?.title ?? tr("No values to rate yet")).font(.title2.bold())
                         .foregroundStyle(overview?.urgent.isEmpty == false ? Color.outside : .primary)
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
@@ -77,12 +77,12 @@ struct HomeView: View {
             }
             ForEach(showsAll ? sorted : Array(sorted.prefix(3))) { point in
                 NavigationLink { MarkerDetailView(markerID: point.marker.id) } label: {
-                    ResultRow(point: point, note: new.contains(point.marker.id) ? "Was in range before" : nil)
+                    ResultRow(point: point, note: new.contains(point.marker.id) ? tr("Was in range before") : nil)
                 }
                 .buttonStyle(.plain)
             }
             if sorted.count > 3 {
-                Button(showsAll ? "Show fewer" : "Show all \(sorted.count)") { withAnimation { showsAll.toggle() } }.font(.subheadline.weight(.semibold))
+                Button(showsAll ? tr("Show fewer") : tr("Show all \(sorted.count)")) { withAnimation { showsAll.toggle() } }.font(.subheadline.weight(.semibold))
             }
             if !better.isEmpty {
                 Label("Back in range: \(better.map(\.point.marker.name).joined(separator: ", "))", systemImage: "checkmark.circle.fill")
@@ -104,7 +104,7 @@ struct HomeView: View {
                 NavigationLink { MarkersView(system: group.system) } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(group.system.label).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
-                        Text(rated.isEmpty ? "\(group.points.count) without a range" : "\(good.count) of \(rated.count) in range")
+                        Text(rated.isEmpty ? tr("\(group.points.count) without a range") : tr("\(good.count) of \(rated.count) in range"))
                             .font(.subheadline)
                     }
                     .card(tint: group.system.tint, radius: 22)
@@ -118,14 +118,14 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 16) {
             NavigationLink { NextTestsView() } label: {
                 let next = NextTests.list(store.latest(for: profile), profile: profile, intakes: store.intakes(for: profile))
-                toolRow("What to test next", symbol: "calendar.badge.clock", detail: next.isEmpty ? "Nothing to suggest right now" : next.map(\.title).joined(separator: ", "))
+                toolRow(tr("What to test next"), symbol: "calendar.badge.clock", detail: next.isEmpty ? tr("Nothing to suggest right now") : next.map(\.title).joined(separator: ", "))
             }
             NavigationLink { BodyView() } label: {
                 let last = BodyValue.Kind.allCases.compactMap { kind in store.bodyValues(for: profile, kind).last.map { "\($0.text) \(kind.unit)" } }
-                toolRow("Body values", symbol: "heart.text.square", detail: last.isEmpty ? "Blood pressure, weight and waist" : last.joined(separator: ", "))
+                toolRow(tr("Body values"), symbol: "heart.text.square", detail: last.isEmpty ? tr("Blood pressure, weight and waist") : last.joined(separator: ", "))
             }
             NavigationLink { SummaryView() } label: {
-                toolRow("Doctor summary", symbol: "stethoscope", detail: "A PDF with what is outside its range, and your questions")
+                toolRow(tr("Doctor summary"), symbol: "stethoscope", detail: tr("A PDF with what is outside its range, and your questions"))
             }
         }
         .buttonStyle(.plain)
@@ -168,7 +168,7 @@ struct HomeView: View {
                         .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityValue(isTaken ? "Taken" : "Not taken yet")
+                    .accessibilityValue(isTaken ? tr("Taken") : tr("Not taken yet"))
                 }
             }
             .card()
@@ -212,7 +212,7 @@ struct ResultRow: View {
         let unit = store.displayUnit(point.marker)
         let status = point.evaluation.status
         let scale = RangeScale(point.evaluation)
-        let normal = point.evaluation.range.map { "Normal \($0.map(unit.fromBase).text())" }
+        let normal = point.evaluation.range.map { tr("Normal \($0.map(unit.fromBase).text())") }
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(point.marker.name).fontWeight(.medium)

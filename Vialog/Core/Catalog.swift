@@ -5,19 +5,19 @@ enum BodySystem: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .blood: return "Blood and iron"
-        case .heart: return "Heart"
-        case .sugar: return "Sugar"
-        case .liver: return "Liver"
-        case .kidneys: return "Kidneys"
-        case .thyroid: return "Thyroid"
-        case .vitamins: return "Vitamins"
-        case .salts: return "Minerals"
-        case .hormones: return "Hormones"
-        case .immune: return "Inflammation"
-        case .clotting: return "Clotting"
-        case .screening: return "Screening"
-        case .custom: return "Your own"
+        case .blood: return tr("Blood and iron")
+        case .heart: return tr("Heart")
+        case .sugar: return tr("Sugar")
+        case .liver: return tr("Liver")
+        case .kidneys: return tr("Kidneys")
+        case .thyroid: return tr("Thyroid")
+        case .vitamins: return tr("Vitamins")
+        case .salts: return tr("Minerals")
+        case .hormones: return tr("Hormones")
+        case .immune: return tr("Inflammation")
+        case .clotting: return tr("Clotting")
+        case .screening: return tr("Screening")
+        case .custom: return tr("Your own")
         }
     }
 }
@@ -69,7 +69,7 @@ extension Marker {
         func words(_ name: String) -> Set<String> {
             Set(name.lowercased().split { !$0.isLetter }.map(String.init).filter { $0.count > 3 }).subtracting(common)
         }
-        return id != other.id && !words(name).isDisjoint(with: words(other.name))
+        return id != other.id && !words(Catalog.englishName(id) ?? name).isDisjoint(with: words(Catalog.englishName(other.id) ?? other.name))
     }
 
     init(custom: CustomMarker) {
@@ -77,7 +77,7 @@ extension Marker {
             id: custom.id, name: custom.name, system: .custom,
             units: [UnitOption(symbol: custom.unit, factor: 1, offset: 0)],
             rules: custom.range.isEmpty ? [] : [RangeRule(sex: nil, ages: 0...150, range: custom.range)],
-            ukUnit: nil, aliases: [], info: "A marker you added, with your own range."
+            ukUnit: nil, aliases: [], info: tr("A marker you added, with your own range.")
         )
     }
 }
@@ -87,8 +87,21 @@ enum Catalog {
 
     static let byID: [String: Marker] = Dictionary(markers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
-    /// The lines of one of the app's own text files, without comments.
+    /// The names in English, whatever the phone's language is.
+    private static let englishNames = Dictionary(uniqueKeysWithValues: english("markers").map { line -> (String, String) in
+        let fields = line.components(separatedBy: "|")
+        return (fields[0].trimmingCharacters(in: .whitespaces), fields[1])
+    })
+
+    static func englishName(_ markerID: String) -> String? { englishNames[markerID] }
+
+    /// The lines of one of the app's own text files, without comments, in the phone's language.
     static func lines(of name: String) -> [String] {
+        guard AppLanguage.isGerman, let texts = Translation.german[name] else { return english(name) }
+        return texts.applied(to: english(name))
+    }
+
+    static func english(_ name: String) -> [String] {
         guard let url = Bundle.main.url(forResource: name, withExtension: "txt"), let text = try? String(contentsOf: url, encoding: .utf8) else {
             assertionFailure("\(name).txt is missing")
             return []

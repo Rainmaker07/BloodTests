@@ -7,9 +7,9 @@ struct BodyValue: Identifiable, Codable, Hashable {
         var id: String { rawValue }
         var label: String {
             switch self {
-            case .bloodPressure: return "Blood pressure"
-            case .weight: return "Weight"
-            case .waist: return "Waist"
+            case .bloodPressure: return tr("Blood pressure")
+            case .weight: return tr("Weight")
+            case .waist: return tr("Waist")
             }
         }
         var unit: String {
@@ -78,19 +78,19 @@ struct BodyNote: Hashable {
         let upper = item.value, lower = item.second ?? 0
         let link = AdviceLink("NICE: high blood pressure", "https://www.nice.org.uk/guidance/ng136")
         if isPregnant, upper >= 140 || lower >= 90 {
-            return BodyNote(level: .urgent, title: "High in pregnancy", text: "Contact your midwife, maternity unit or doctor today. With a bad headache, trouble seeing, pain below the ribs or sudden swelling, go to hospital or call 112 (999 in the UK).",
+            return BodyNote(level: .urgent, title: tr("High in pregnancy"), text: tr("Contact your midwife, maternity unit or doctor today. With a bad headache, trouble seeing, pain below the ribs or sudden swelling, go to hospital or call 112 (999 in the UK)."),
                             link: AdviceLink("NHS: high blood pressure in pregnancy", "https://www.nhs.uk/pregnancy/related-conditions/complications/high-blood-pressure/"))
         }
         if upper >= 180 || lower >= 120 {
-            return BodyNote(level: .urgent, title: "Very high", text: "Sit quietly for a few minutes and measure again. If it stays this high, contact a doctor today. With chest pain, shortness of breath, confusion, weakness or trouble seeing or speaking, call 112 (999 in the UK) now.", link: link)
+            return BodyNote(level: .urgent, title: tr("Very high"), text: tr("Sit quietly for a few minutes and measure again. If it stays this high, contact a doctor today. With chest pain, shortness of breath, confusion, weakness or trouble seeing or speaking, call 112 (999 in the UK) now."), link: link)
         }
         if upper >= 135 || lower >= 85 {
-            return BodyNote(level: .look, title: "High for a value at home", text: "One reading says little. UK guidance uses the average of several days, measured twice in the morning and twice in the evening. If that average is 135/85 or more, see your doctor.", link: link)
+            return BodyNote(level: .look, title: tr("High for a value at home"), text: tr("One reading says little. UK guidance uses the average of several days, measured twice in the morning and twice in the evening. If that average is 135/85 or more, see your doctor."), link: link)
         }
         if upper < 90 || lower < 60 {
-            return BodyNote(level: .look, title: "Low", text: "This is often harmless. Talk to a doctor if you feel dizzy or faint, or take blood pressure medicine.")
+            return BodyNote(level: .look, title: tr("Low"), text: tr("This is often harmless. Talk to a doctor if you feel dizzy or faint, or take blood pressure medicine."))
         }
-        return BodyNote(level: .fine, title: "Not high", text: "Below the limit of 135/85 that is used for values measured at home.", link: link)
+        return BodyNote(level: .fine, title: tr("Not high"), text: tr("Below the limit of 135/85 that is used for values measured at home."), link: link)
     }
 
     private static let obesityLink = AdviceLink("NICE: overweight and obesity", "https://www.nice.org.uk/guidance/ng246")
@@ -102,13 +102,13 @@ struct BodyNote: Hashable {
         let earlier: Set<Background> = [.southAsian, .eastAsian, .southeastAsian, .middleEastern, .black]
         let isEarlier = !earlier.isDisjoint(with: profile.backgrounds ?? [])
         let over = isEarlier ? 23.0 : 25, obese = isEarlier ? 27.5 : 30
-        let name = bmi < 18.5 ? "underweight" : bmi < over ? "a healthy weight" : bmi < obese ? "overweight" : "obesity"
+        let name = bmi < 18.5 ? tr("underweight") : bmi < over ? tr("a healthy weight") : bmi < obese ? tr("overweight") : tr("obesity")
         let isFine = bmi >= 18.5 && bmi < over
-        var text = "Your BMI is \(bmi.formatted(.number.precision(.fractionLength(1)))), which counts as \(name) for adults."
-        if isEarlier { text += " With your background, lower limits apply (23 and 27.5), because risks start at a lower weight." }
-        text += " BMI does not tell muscle from fat, so look at your waist too."
-        if !isFine { text += " Your doctor can tell you what it means for you." }
-        return BodyNote(level: isFine ? .fine : .look, title: "BMI \(bmi.formatted(.number.precision(.fractionLength(1))))", text: text, link: obesityLink)
+        var text = tr("Your BMI is \(bmi.formatted(.number.precision(.fractionLength(1)))), which counts as \(name) for adults.")
+        if isEarlier { text += tr(" With your background, lower limits apply (23 and 27.5), because risks start at a lower weight.") }
+        text += tr(" BMI does not tell muscle from fat, so look at your waist too.")
+        if !isFine { text += tr(" Your doctor can tell you what it means for you.") }
+        return BodyNote(level: isFine ? .fine : .look, title: tr("BMI \(bmi.formatted(.number.precision(.fractionLength(1))))"), text: text, link: obesityLink)
     }
 
     private static func waist(_ item: BodyValue, profile: Profile) -> BodyNote? {
@@ -116,9 +116,9 @@ struct BodyNote: Hashable {
         let ratio = item.value / height
         let isFine = ratio < 0.5
         let share = ratio.formatted(.number.precision(.fractionLength(2)))
-        return BodyNote(level: isFine ? .fine : .look, title: "Waist to height \(share)",
-                        text: isFine ? "Your waist is less than half your height, as UK guidance advises."
-                            : "UK guidance advises keeping the waist below half the height. At 0.5 or more, the risk of diabetes and heart disease is increased, and at 0.6 or more it is high.",
+        return BodyNote(level: isFine ? .fine : .look, title: tr("Waist to height \(share)"),
+                        text: isFine ? tr("Your waist is less than half your height, as UK guidance advises.")
+                            : tr("UK guidance advises keeping the waist below half the height. At 0.5 or more, the risk of diabetes and heart disease is increased, and at 0.6 or more it is high."),
                         link: obesityLink)
     }
 }

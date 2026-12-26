@@ -16,7 +16,7 @@ struct MarkersView: View {
                 }
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if latest.isEmpty {
-                        EmptyNote(title: "No markers to show", symbol: "chart.xyaxis.line", text: "Markers appear here once you have a result for them.")
+                        EmptyNote(title: tr("No markers to show"), symbol: "chart.xyaxis.line", text: tr("Markers appear here once you have a result for them."))
                     }
                     ForEach(BodySystem.allCases) { group in
                         let points = latest.filter { $0.marker.system == group }
@@ -37,7 +37,7 @@ struct MarkersView: View {
             }
         }
         .background(AppBackground())
-        .navigationTitle(system?.label ?? "Markers")
+        .navigationTitle(system?.label ?? tr("Markers"))
         .toolbar { if system == nil { PersonMenu() } }
         .searchable(text: $search, prompt: "Find a marker")
     }
@@ -124,7 +124,7 @@ struct MarkerDetailView: View {
                 Text(last.evaluation.origin.label).font(.footnote).foregroundStyle(.secondary)
                 if let target {
                     let isReached = target.status(of: last.evaluation.value, bound: last.evaluation.bound) == .normal
-                    Label("Your goal: \(target.map(unit.fromBase).text()) \(unit.symbol), \(isReached ? "reached" : "not reached")", systemImage: "target")
+                    Label("Your goal: \(target.map(unit.fromBase).text()) \(unit.symbol), \(isReached ? tr("reached") : tr("not reached"))", systemImage: "target")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(isReached ? Color.inRange : .primary).padding(.top, 4)
                 }
             }
@@ -160,9 +160,9 @@ struct MarkerDetailView: View {
     }
 
     private func source(_ point: HistoryPoint, shown unit: UnitOption) -> String {
-        if point.result.isCalculated { return "Calculated by Vialog" }
+        if point.result.isCalculated { return tr("Calculated by Vialog") }
         if point.evaluation.isWordOnly || point.result.unit == unit.symbol { return point.test.location }
-        return "\(point.test.location), reported as \(point.result.valueText) \(point.result.unit)"
+        return tr("\(point.test.location), reported as \(point.result.valueText) \(point.result.unit)")
     }
 }
 
@@ -207,7 +207,7 @@ struct MarkerChart: View {
             }
             // Keeps its place, so the chart does not jump under the finger.
             if all.count > 1 {
-                Text(picked.map { "\($0.test.date.formatted(date: .long, time: .omitted)): \($0.evaluation.text(in: unit)) \(unit.symbol)" } ?? "Touch the chart to read a value")
+                Text(picked.map { "\($0.test.date.formatted(date: .long, time: .omitted)): \($0.evaluation.text(in: unit)) \(unit.symbol)" } ?? tr("Touch the chart to read a value"))
                     .font(.subheadline.weight(picked == nil ? .regular : .semibold))
                     .foregroundStyle(picked == nil ? Color.secondary : .primary)
             }
@@ -315,13 +315,13 @@ struct RangeEditor: View {
                     .pickerStyle(.segmented)
                     if isAutomatic {
                         let auto = marker.automaticRange(sex: profile.sex, age: profile.age(on: .now))
-                        LabeledContent("\(profile.sex.label), \(profile.age(on: .now))", value: auto.map { "\($0.map(unit.fromBase).text()) \(unit.symbol)" } ?? "No automatic range")
+                        LabeledContent("\(profile.sex.label), \(profile.age(on: .now))", value: auto.map { "\($0.map(unit.fromBase).text()) \(unit.symbol)" } ?? tr("No automatic range"))
                     } else {
                         LabeledContent("From") { TextField("No lower limit", text: $low).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
                         LabeledContent("To") { TextField("No upper limit", text: $high).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
                     }
                 } footer: {
-                    Text(error ?? "In \(unit.symbol), for \(profile.name). Results that have their own lab range keep it.")
+                    Text(error ?? tr("In \(unit.symbol), for \(profile.name). Results that have their own lab range keep it."))
                         .foregroundStyle(error == nil ? Color.secondary : Color.outside)
                 }
                 Section {
@@ -361,13 +361,13 @@ struct RangeEditor: View {
             changed.ranges[marker.id] = nil
         } else {
             guard let range = ValueRange(lowText: low, highText: high, commaDecimal: true), !range.isEmpty else {
-                error = "Enter at least one limit. The first must be lower than the second."
+                error = tr("Enter at least one limit. The first must be lower than the second.")
                 return
             }
             changed.ranges[marker.id] = range.map(unit.toBase)
         }
         guard let goal = ValueRange(lowText: goalLow, highText: goalHigh, commaDecimal: true) else {
-            error = "Please check your goal. The first number must be lower than the second."
+            error = tr("Please check your goal. The first number must be lower than the second.")
             return
         }
         var targets = changed.targets ?? [:]

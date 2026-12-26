@@ -6,8 +6,8 @@ struct PersonFile: Codable, Equatable {
         case notAPerson, wrongCode
         var errorDescription: String? {
             switch self {
-            case .notAPerson: return "This file does not hold a shared person."
-            case .wrongCode: return "The code is wrong, or the file is damaged."
+            case .notAPerson: return tr("This file does not hold a shared person.")
+            case .wrongCode: return tr("The code is wrong, or the file is damaged.")
             }
         }
     }

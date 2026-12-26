@@ -57,7 +57,7 @@ struct SharePersonView: View {
                     }
                     .disabled(isWorking)
                 } footer: {
-                    Text(error ?? "Choose AirDrop, then your partner's phone. The other phone needs this version of Vialog or a newer one.")
+                    Text(error ?? tr("Choose AirDrop, then your partner's phone. The other phone needs this version of Vialog or a newer one."))
                         .foregroundStyle(error == nil ? Color.secondary : Color.outside)
                 }
             }
@@ -134,7 +134,7 @@ struct ReceivePersonView: View {
                         }
                         .disabled(PersonFile.clean(code).isEmpty || isWorking)
                     } footer: {
-                        Text(error ?? "The sender sees this code in Vialog. You can leave out the dashes.")
+                        Text(error ?? tr("The sender sees this code in Vialog. You can leave out the dashes."))
                             .foregroundStyle(error == nil ? Color.secondary : Color.outside)
                     }
                 }
@@ -168,11 +168,11 @@ struct ReceivePersonView: View {
                     ForEach(store.data.profiles) { Text($0.name).tag(Optional($0.id)) }
                 }
             }
-            Button(known == nil ? "Add" : "Update \(known?.name ?? "")") { add(person, known: known) }
+            Button(known == nil ? tr("Add") : tr("Update \(known?.name ?? "")")) { add(person, known: known) }
         } footer: {
             Text(error ?? (known == nil
-                ? "If this person is already on your phone, choose them under \"Add as\". A test entered on both phones is kept only once."
-                : "New tests are added and changed ones updated. Nothing is deleted."))
+                ? tr("If this person is already on your phone, choose them under \"Add as\". A test entered on both phones is kept only once.")
+                : tr("New tests are added and changed ones updated. Nothing is deleted.")))
                 .foregroundStyle(error == nil ? Color.secondary : Color.outside)
         }
     }

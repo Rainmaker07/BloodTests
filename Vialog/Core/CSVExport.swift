@@ -7,7 +7,7 @@ enum CSVExport {
         // Where a comma is the decimal point, spreadsheets expect semicolons between the columns.
         let separator = locale.decimalSeparator == "," ? ";" : ","
         func number(_ value: Double?) -> String { value.map { $0.formatted(.number.grouping(.never).precision(.significantDigits(1...10)).locale(locale)) } ?? "" }
-        var rows = [["Date", "Place", "Country", "Marker", "Limit", "Value", "Unit", "Result in words", "Range from", "Range to", "Status", "Calculated"]]
+        var rows = [[tr("Date"), tr("Place"), tr("Country"), tr("Marker"), tr("Limit"), tr("Value"), tr("Unit"), tr("Result in words"), tr("Range from"), tr("Range to"), tr("Status"), tr("Calculated")]]
         for test in store.tests(for: profile).reversed() {
             let date = test.date.formatted(.iso8601.year().month().day())
             for point in store.points(in: test, profile: profile) {
@@ -15,7 +15,7 @@ enum CSVExport {
                 let range = point.evaluation.range?.map(unit.fromBase), words = point.evaluation.isWordOnly
                 rows.append([date, test.place ?? "", test.country.label, point.marker.name, point.result.bound?.rawValue ?? "",
                              words ? "" : number(point.result.value), words ? "" : unit.symbol, point.result.finding?.label ?? "",
-                             number(range?.low), number(range?.high), point.evaluation.status.label, point.result.isCalculated ? "yes" : ""])
+                             number(range?.low), number(range?.high), point.evaluation.status.label, point.result.isCalculated ? tr("yes") : ""])
             }
         }
         return rows.map { $0.map { field($0, separator: separator) }.joined(separator: separator) }.joined(separator: "\r\n") + "\r\n"

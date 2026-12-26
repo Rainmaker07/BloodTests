@@ -9,19 +9,19 @@ struct IntakeAdvice: Identifiable, Hashable {
 
         func title(_ basis: Basis) -> String {
             switch self {
-            case .caution: return "Please check"
-            case .review: return "Ask about your dose"
-            case .consider: return "Worth considering"
-            case .wait: return "Too early to tell"
+            case .caution: return tr("Please check")
+            case .review: return tr("Ask about your dose")
+            case .consider: return tr("Worth considering")
+            case .wait: return tr("Too early to tell")
             case .unseen:
                 switch basis {
-                case .results: return "Not clear from your results"
-                case .intakes: return "No result yet"
-                case .diet: return "Harder to get on your diet"
-                case .person: return "Good to know"
+                case .results: return tr("Not clear from your results")
+                case .intakes: return tr("No result yet")
+                case .diet: return tr("Harder to get on your diet")
+                case .person: return tr("Good to know")
                 }
-            case .fine: return "Fits your results"
-            case .notNeeded: return "No reason to take these now"
+            case .fine: return tr("Fits your results")
+            case .notNeeded: return tr("No reason to take these now")
             }
         }
     }
@@ -32,10 +32,10 @@ struct IntakeAdvice: Identifiable, Hashable {
 
         var title: String {
             switch self {
-            case .intakes: return "Based on what you take"
-            case .results: return "Based on your results"
-            case .diet: return "Based on your diet"
-            case .person: return "Based on your age, sex and background"
+            case .intakes: return tr("Based on what you take")
+            case .results: return tr("Based on your results")
+            case .diet: return tr("Based on your diet")
+            case .person: return tr("Based on your age, sex and background")
             }
         }
     }
@@ -74,29 +74,29 @@ struct IntakeAdvice: Identifiable, Hashable {
     }
 
     private static let nutrients = [
-        Nutrient(id: "b12", name: "Vitamin B12", markerIDs: ["holotc", "b12"], alsoIn: ["multivitamin", "b_complex"], weeks: 12,
-                 low: "[vegan:Everyone who eats vegan needs vitamin B12 as a supplement or from foods with it added. ]Ask your doctor how much you need now, because a shortage is treated with a higher dose.",
-                 high: "This is common with a supplement and usually harmless. Mention it to your doctor.",
-                 fine: "[vegan:Keep taking it. On a vegan diet you need it all the time.]"),
-        Nutrient(id: "iron", name: "Iron", markerIDs: ["ferritin"], weeks: 12,
-                 low: "Iron tablets can help when a test shows low stores. Ask your doctor about the dose and the cause.",
-                 high: "Too much iron is harmful, and ferritin also rises with inflammation. Ask your doctor soon whether you still need it.",
-                 fine: "Ask your doctor how long to go on, because iron is usually taken only until the stores are full."),
-        Nutrient(id: "vitamin_d", name: "Vitamin D", markerIDs: ["vitamin_d"], alsoIn: ["multivitamin"], weeks: 12,
-                 low: "A supplement is the usual way to raise it, above all from autumn to spring. Ask your doctor or pharmacist about the dose.[vegan: Vitamin D2 and vitamin D3 from lichen are vegan.]",
-                 high: "Too much can raise calcium in your blood. Ask your doctor soon whether to take less or pause it."),
-        Nutrient(id: "folic_acid", name: "Folic acid", markerIDs: ["folate"], alsoIn: ["multivitamin", "b_complex"], weeks: 12,
-                 low: "Have vitamin B12 checked before you take it, because folic acid can hide a lack of vitamin B12.",
-                 high: "This is common with a supplement. Ask your doctor whether you still need it."),
-        Nutrient(id: "zinc", name: "Zinc", markerIDs: ["zinc"], alsoIn: ["multivitamin"], weeks: 12,
-                 low: "Ask your doctor whether a supplement for a limited time makes sense. An infection or a meal before the test can lower the value too.",
-                 high: "Ask your doctor whether to take less or pause it. Too much zinc can cause a lack of copper."),
-        Nutrient(id: "selenium", name: "Selenium", markerIDs: ["selenium"], alsoIn: ["multivitamin"], weeks: 12,
-                 low: "Ask your doctor about a small dose. The step between enough and too much is small.",
-                 high: "Too much selenium is harmful. Ask your doctor soon whether to pause it."),
-        Nutrient(id: "magnesium", name: "Magnesium", markerIDs: ["magnesium"], weeks: 8,
-                 low: "Ask your doctor about a supplement and the cause. With weak kidneys, take it only if your doctor agrees.",
-                 high: "Magnesium can build up when the kidneys are weak. Ask your doctor soon whether to pause it.")
+        Nutrient(id: "b12", name: tr("Vitamin B12"), markerIDs: ["holotc", "b12"], alsoIn: ["multivitamin", "b_complex"], weeks: 12,
+                 low: tr("[vegan:Everyone who eats vegan needs vitamin B12 as a supplement or from foods with it added. ]Ask your doctor how much you need now, because a shortage is treated with a higher dose."),
+                 high: tr("This is common with a supplement and usually harmless. Mention it to your doctor."),
+                 fine: tr("[vegan:Keep taking it. On a vegan diet you need it all the time.]")),
+        Nutrient(id: "iron", name: tr("Iron"), markerIDs: ["ferritin"], weeks: 12,
+                 low: tr("Iron tablets can help when a test shows low stores. Ask your doctor about the dose and the cause."),
+                 high: tr("Too much iron is harmful, and ferritin also rises with inflammation. Ask your doctor soon whether you still need it."),
+                 fine: tr("Ask your doctor how long to go on, because iron is usually taken only until the stores are full.")),
+        Nutrient(id: "vitamin_d", name: tr("Vitamin D"), markerIDs: ["vitamin_d"], alsoIn: ["multivitamin"], weeks: 12,
+                 low: tr("A supplement is the usual way to raise it, above all from autumn to spring. Ask your doctor or pharmacist about the dose.[vegan: Vitamin D2 and vitamin D3 from lichen are vegan.]"),
+                 high: tr("Too much can raise calcium in your blood. Ask your doctor soon whether to take less or pause it.")),
+        Nutrient(id: "folic_acid", name: tr("Folic acid"), markerIDs: ["folate"], alsoIn: ["multivitamin", "b_complex"], weeks: 12,
+                 low: tr("Have vitamin B12 checked before you take it, because folic acid can hide a lack of vitamin B12."),
+                 high: tr("This is common with a supplement. Ask your doctor whether you still need it.")),
+        Nutrient(id: "zinc", name: tr("Zinc"), markerIDs: ["zinc"], alsoIn: ["multivitamin"], weeks: 12,
+                 low: tr("Ask your doctor whether a supplement for a limited time makes sense. An infection or a meal before the test can lower the value too."),
+                 high: tr("Ask your doctor whether to take less or pause it. Too much zinc can cause a lack of copper.")),
+        Nutrient(id: "selenium", name: tr("Selenium"), markerIDs: ["selenium"], alsoIn: ["multivitamin"], weeks: 12,
+                 low: tr("Ask your doctor about a small dose. The step between enough and too much is small."),
+                 high: tr("Too much selenium is harmful. Ask your doctor soon whether to pause it.")),
+        Nutrient(id: "magnesium", name: tr("Magnesium"), markerIDs: ["magnesium"], weeks: 8,
+                 low: tr("Ask your doctor about a supplement and the cause. With weak kidneys, take it only if your doctor agrees."),
+                 high: tr("Magnesium can build up when the kidneys are weak. Ask your doctor soon whether to pause it."))
     ]
 
     static func list(_ latest: [HistoryPoint], profile: Profile, intakes: [Intake], today: Date = .now) -> [IntakeAdvice] {
@@ -158,8 +158,8 @@ struct IntakeAdvice: Identifiable, Hashable {
                   (taken["allopurinol"] ?? []).contains(where: {
                       $0.name.localizedCaseInsensitiveContains("allopurinol") && today.timeIntervalSince($0.start) < 90 * 86_400
                   }) else { return nil }
-            return IntakeAdvice(id: "caution_allopurinol", title: "New allopurinol", basis: .person, verdict: .caution,
-                                text: "With East Asian, Southeast Asian or African ancestry, a gene variant (HLA-B*5801) that can lead to a severe skin reaction is more common. US guidelines suggest a test before the first tablet for some of these groups. Ask your doctor about it. If you get a rash, fever or sore mouth, contact a doctor immediately.")
+            return IntakeAdvice(id: "caution_allopurinol", title: tr("New allopurinol"), basis: .person, verdict: .caution,
+                                text: tr("With East Asian, Southeast Asian or African ancestry, a gene variant (HLA-B*5801) that can lead to a severe skin reaction is more common. US guidelines suggest a test before the first tablet for some of these groups. Ask your doctor about it. If you get a rash, fever or sore mouth, contact a doctor immediately."))
         }
 
         func advice(for nutrient: Nutrient) -> IntakeAdvice? {
@@ -179,23 +179,23 @@ struct IntakeAdvice: Identifiable, Hashable {
 
             guard let point = tested else {
                 if nutrient.id == "iron", isTaking {
-                    return add(.review, "You take \(names), but there is no ferritin result. Iron should only be taken when a test shows that you need it, so ask your doctor for one.")
+                    return add(.review, tr("You take \(names), but there is no ferritin result. Iron should only be taken when a test shows that you need it, so ask your doctor for one."))
                 } else if nutrient.id == "b12", profile.eating == .vegan, !isTaking {
-                    return add(.consider, "There is no result yet, but you do not need one to start. \(guide?.text ?? "")", steps: guide?.steps ?? [])
+                    return add(.consider, tr("There is no result yet, but you do not need one to start. \(guide?.text ?? "")"), steps: guide?.steps ?? [])
                 } else if isTaking {
-                    return add(.unseen, "You take \(names). There is no result yet, so the app cannot say whether it fits.")
+                    return add(.unseen, tr("You take \(names). There is no result yet, so the app cannot say whether it fits."))
                 } else if let guide, ["b12", "vitamin_d"].contains(nutrient.id) {
-                    return add(.unseen, "There is no result yet. \(guide.text) Ask your doctor about a test.")
+                    return add(.unseen, tr("There is no result yet. \(guide.text) Ask your doctor about a test."))
                 } else if !factors.isEmpty {
-                    return add(.consider, "There is no result yet.")
+                    return add(.consider, tr("There is no result yet."))
                 }
                 return nil
             }
 
             let id = point.marker.id
             let testDate = point.test.date
-            let result = "\(point.marker.name) was \(point.evaluation.status == .normal ? "in range" : point.evaluation.status.label.lowercased()) on \(Self.day(testDate))."
-            let old = today.timeIntervalSince(testDate) > 365 * 86_400 ? " That is more than a year ago, so ask for a new test first." : ""
+            let result = tr("\(point.marker.name) was \(point.evaluation.status == .normal ? tr("in range") : point.evaluation.status.label.lowercasedFirst) on \(Self.day(testDate)).")
+            let old = today.timeIntervalSince(testDate) > 365 * 86_400 ? tr(" That is more than a year ago, so ask for a new test first.") : ""
             let start = sources.map(\.start).min() ?? today
             let ready = start.addingTimeInterval(Double(nutrient.weeks) * 7 * 86_400)
 
@@ -209,25 +209,25 @@ struct IntakeAdvice: Identifiable, Hashable {
                 if !isTaking {
                     return add(.consider, "\(result)\(old) \(audience.text(nutrient.low))", steps: guide?.steps ?? [], marker: id)
                 } else if testDate < ready {
-                    let when = ready > today ? "A new test from about \(Self.day(ready)) can show whether it works." : "You have now taken it long enough, so ask for a new test."
-                    return add(.wait, "\(result) You have taken \(names) since \(Self.day(start)), so that test could not show the full effect. \(when)", marker: id)
+                    let when = ready > today ? tr("A new test from about \(Self.day(ready)) can show whether it works.") : tr("You have now taken it long enough, so ask for a new test.")
+                    return add(.wait, tr("\(result) You have taken \(names) since \(Self.day(start)), so that test could not show the full effect. \(when)"), marker: id)
                 } else {
-                    return add(.review, "\(result) You had taken \(names) for more than \(nutrient.weeks) weeks by then.\(old) Ask your doctor about the dose, how you take it, and whether your body absorbs it.", marker: id)
+                    return add(.review, tr("\(result) You had taken \(names) for more than \(nutrient.weeks) weeks by then.\(old) Ask your doctor about the dose, how you take it, and whether your body absorbs it."), marker: id)
                 }
             case .high:
                 if isTaking {
-                    return add(.review, "\(result) You take \(names).\(old) \(audience.text(nutrient.high))", marker: id)
+                    return add(.review, tr("\(result) You take \(names).\(old) \(audience.text(nutrient.high))"), marker: id)
                 }
             default:
                 let inflamed = nutrient.id == "iron" && (sideThen("crp") == .high || sideThen("hscrp") == .high)
                 if inflamed {
-                    return add(.unseen, "\(result) But CRP was high, and inflammation can make ferritin look better than it is. Ask your doctor about your iron.", marker: id)
+                    return add(.unseen, tr("\(result) But CRP was high, and inflammation can make ferritin look better than it is. Ask your doctor about your iron."), marker: id)
                 } else if isTaking {
-                    return add(.fine, "\(result) You take \(names).\(old) \(audience.text(nutrient.fine))", marker: id)
+                    return add(.fine, tr("\(result) You take \(names).\(old) \(audience.text(nutrient.fine))"), marker: id)
                 } else if nutrient.id == "b12", profile.eating == .vegan {
-                    return add(.consider, "\(result) But the stores run down slowly, and everyone who eats vegan needs a supplement or enough foods with it added.", steps: guide?.steps ?? [], marker: id)
+                    return add(.consider, tr("\(result) But the stores run down slowly, and everyone who eats vegan needs a supplement or enough foods with it added."), steps: guide?.steps ?? [], marker: id)
                 } else if nutrient.id == "iron", sideThen("hemoglobin") == .low {
-                    return add(.unseen, "\(result) But hemoglobin was low, so ask your doctor to look for the cause before you take iron.", marker: id)
+                    return add(.unseen, tr("\(result) But hemoglobin was low, so ask your doctor to look for the cause before you take iron."), marker: id)
                 } else if !factors.isEmpty {
                     // In range, but there is still a reason to think about it.
                     return add(.consider, "\(result)\(old)", marker: id)
@@ -246,22 +246,22 @@ struct IntakeAdvice: Identifiable, Hashable {
             found.append(IntakeAdvice(id: "caution_\(id)", title: title, basis: .person, verdict: .caution, text: text))
         }
         if profile.expects {
-            if takes("ace") { add("pregnant_ace", "Blood pressure medicine in pregnancy", "ACE inhibitors and sartans can harm the baby. Contact your doctor today about another medicine. Do not stop on your own.") }
-            if takes("statin") { add("pregnant_statin", "Statin in pregnancy", "Statins are usually not taken in pregnancy. Contact your doctor soon and ask what to do.") }
-            if takes("nsaid") { add("pregnant_nsaid", "Painkiller in pregnancy", "Ibuprofen, diclofenac and similar painkillers can harm the baby, above all in the second half of pregnancy. Ask your doctor or midwife before you take another one.") }
-            add("pregnant", "Supplements in pregnancy", "Your needs are different now, so Vialog makes no other suggestions. Ask your doctor or midwife about folic acid, iodine, iron\(profile.eating == .vegan ? ", vitamin B12, vitamin D and omega-3, and tell them that you eat vegan" : " and vitamin D").")
+            if takes("ace") { add("pregnant_ace", tr("Blood pressure medicine in pregnancy"), tr("ACE inhibitors and sartans can harm the baby. Contact your doctor today about another medicine. Do not stop on your own.")) }
+            if takes("statin") { add("pregnant_statin", tr("Statin in pregnancy"), tr("Statins are usually not taken in pregnancy. Contact your doctor soon and ask what to do.")) }
+            if takes("nsaid") { add("pregnant_nsaid", tr("Painkiller in pregnancy"), tr("Ibuprofen, diclofenac and similar painkillers can harm the baby, above all in the second half of pregnancy. Ask your doctor or midwife before you take another one.")) }
+            add("pregnant", tr("Supplements in pregnancy"), tr("Your needs are different now, so Vialog makes no other suggestions. Ask your doctor or midwife about folic acid, iodine, iron\(profile.eating == .vegan ? tr(", vitamin B12, vitamin D and omega-3, and tell them that you eat vegan") : tr(" and vitamin D"))."))
         }
         if profile.has(.hemochromatosis), takes("iron") || takes("vitamin_c") || takes("multivitamin") {
-            add("hemochromatosis", "Hemochromatosis and supplements", "Iron adds to the iron stored in your body, and vitamin C makes you absorb more of it. A multivitamin can contain both. Ask your doctor now whether to go on.")
+            add("hemochromatosis", tr("Hemochromatosis and supplements"), tr("Iron adds to the iron stored in your body, and vitamin C makes you absorb more of it. A multivitamin can contain both. Ask your doctor now whether to go on."))
         }
         if profile.has(.kidney), takes("potassium") || takes("magnesium") {
-            add("kidney_minerals", "Kidney disease and minerals", "Potassium and magnesium can build up when the kidneys are weak, and that can be dangerous. Ask your doctor now whether to go on.")
+            add("kidney_minerals", tr("Kidney disease and minerals"), tr("Potassium and magnesium can build up when the kidneys are weak, and that can be dangerous. Ask your doctor now whether to go on."))
         }
         if profile.has(.kidney), takes("nsaid") {
-            add("kidney_nsaid", "Kidney disease and painkillers", "Ibuprofen, diclofenac and similar painkillers can harm the kidneys further. Ask your doctor or pharmacist for another painkiller.")
+            add("kidney_nsaid", tr("Kidney disease and painkillers"), tr("Ibuprofen, diclofenac and similar painkillers can harm the kidneys further. Ask your doctor or pharmacist for another painkiller."))
         }
         if profile.has(.hypothyroid) || profile.has(.hyperthyroid), takes("iodine") {
-            add("thyroid_iodine", "Thyroid illness and iodine", "Extra iodine can make some thyroid illnesses worse. Ask your doctor whether you should take it.")
+            add("thyroid_iodine", tr("Thyroid illness and iodine"), tr("Extra iodine can make some thyroid illnesses worse. Ask your doctor whether you should take it."))
         }
         return found
     }
@@ -276,45 +276,45 @@ struct IntakeAdvice: Identifiable, Hashable {
         let pressure = ["ace", "diuretic"].contains(where: takes)
 
         if side("potassium") == .high, takes("potassium") || takes("ace") {
-            add("potassium_high", "High potassium", points["potassium"].flatMap { Warning.text(for: $0) }
-                ?? "Potassium was above its range, and something you take can raise it. Contact your doctor soon. Do not change a medicine on your own.", marker: "potassium")
+            add("potassium_high", tr("High potassium"), points["potassium"].flatMap { Warning.text(for: $0) }
+                ?? tr("Potassium was above its range, and something you take can raise it. Contact your doctor soon. Do not change a medicine on your own."), marker: "potassium")
         } else if takes("potassium"), pressure {
-            add("potassium_pressure", "Potassium and blood pressure medicine", "Together they can raise potassium to a dangerous level. Ask your doctor or pharmacist now, unless they already agreed to it.")
+            add("potassium_pressure", tr("Potassium and blood pressure medicine"), tr("Together they can raise potassium to a dangerous level. Ask your doctor or pharmacist now, unless they already agreed to it."))
         }
         if side("calcium") == .high, takes("vitamin_d") || takes("calcium") {
-            add("calcium_high", "High calcium", points["calcium"].flatMap { Warning.text(for: $0) }
-                ?? "Calcium was above its range, and vitamin D and calcium supplements can raise it. Contact your doctor soon and ask whether to pause them.", marker: "calcium")
+            add("calcium_high", tr("High calcium"), points["calcium"].flatMap { Warning.text(for: $0) }
+                ?? tr("Calcium was above its range, and vitamin D and calcium supplements can raise it. Contact your doctor soon and ask whether to pause them."), marker: "calcium")
         }
         if takes("vitamin_k"), takes("blood_thinner") {
-            add("vitamin_k", "Vitamin K and your blood thinner", "Vitamin K works against warfarin and phenprocoumon. Contact your doctor before you start, stop or change it, because your INR can shift.")
+            add("vitamin_k", tr("Vitamin K and your blood thinner"), tr("Vitamin K works against warfarin and phenprocoumon. Contact your doctor before you start, stop or change it, because your INR can shift."))
         }
         if takes("nsaid"), thinners {
-            add("nsaid_thinner", "Painkiller and blood thinner", "Ibuprofen, diclofenac and similar painkillers raise the risk of bleeding with a blood thinner. Ask your doctor or pharmacist today. Do not stop the blood thinner on your own.")
+            add("nsaid_thinner", tr("Painkiller and blood thinner"), tr("Ibuprofen, diclofenac and similar painkillers raise the risk of bleeding with a blood thinner. Ask your doctor or pharmacist today. Do not stop the blood thinner on your own."))
         }
         if takes("nsaid"), pressure {
-            add("nsaid_pressure", "Painkiller and blood pressure medicine", "Taken together often, they can strain the kidneys. Ask your doctor or pharmacist about another painkiller.")
+            add("nsaid_pressure", tr("Painkiller and blood pressure medicine"), tr("Taken together often, they can strain the kidneys. Ask your doctor or pharmacist about another painkiller."))
         }
         if takes("omega3"), thinners {
-            add("omega3_thinner", "Omega-3 and blood thinner", "High doses of omega-3 may add to the risk of bleeding. Tell your doctor that you take both.")
+            add("omega3_thinner", tr("Omega-3 and blood thinner"), tr("High doses of omega-3 may add to the risk of bleeding. Tell your doctor that you take both."))
         }
         if takes("folic_acid"), !takes("b12"), !takes("b_complex"), !takes("multivitamin"), points["b12"] == nil && points["holotc"] == nil || side("b12") == .low || side("holotc") == .low {
-            add("folic_b12", "Folic acid without vitamin B12", "Folic acid can hide a lack of vitamin B12 while nerves are harmed. Ask your doctor to check vitamin B12.")
+            add("folic_b12", tr("Folic acid without vitamin B12"), tr("Folic acid can hide a lack of vitamin B12 while nerves are harmed. Ask your doctor to check vitamin B12."))
         }
         if takes("iodine"), ["tsh", "ft4", "ft3"].contains(where: { side($0) != nil }) {
-            add("iodine_thyroid", "Iodine and your thyroid", "A thyroid value was outside its range. Iodine can make some thyroid conditions worse, so ask your doctor whether you should take it.", marker: "tsh")
+            add("iodine_thyroid", tr("Iodine and your thyroid"), tr("A thyroid value was outside its range. Iodine can make some thyroid conditions worse, so ask your doctor whether you should take it."), marker: "tsh")
         }
         if takes("zinc"), side("copper") == .low {
-            add("zinc_copper", "Zinc and low copper", "Copper was low, and zinc can cause that. Ask your doctor whether to pause the zinc.", marker: "copper")
+            add("zinc_copper", tr("Zinc and low copper"), tr("Copper was low, and zinc can cause that. Ask your doctor whether to pause the zinc."), marker: "copper")
         }
         if takes("biotin") {
-            add("biotin", "Biotin before a blood test", "High doses can make thyroid, heart and vitamin results wrong. Tell the lab, and ask how long before the test to pause it.")
+            add("biotin", tr("Biotin before a blood test"), tr("High doses can make thyroid, heart and vitamin results wrong. Tell the lab, and ask how long before the test to pause it."))
         }
         let minerals = ["iron", "calcium", "magnesium", "zinc", "multivitamin"].filter(takes)
         if takes("thyroxine"), !minerals.isEmpty {
-            add("thyroxine", "Thyroid tablet and minerals", "Iron, calcium, magnesium and zinc keep the thyroid tablet from being absorbed. Take them at least four hours apart.")
+            add("thyroxine", tr("Thyroid tablet and minerals"), tr("Iron, calcium, magnesium and zinc keep the thyroid tablet from being absorbed. Take them at least four hours apart."))
         }
         if takes("iron"), takes("calcium") {
-            add("iron_calcium", "Iron and calcium", "Calcium makes iron harder to absorb. Take them at different times of the day.")
+            add("iron_calcium", tr("Iron and calcium"), tr("Calcium makes iron harder to absorb. Take them at different times of the day."))
         }
         return found
     }

@@ -33,19 +33,19 @@ struct DoctorSummary {
             let range = point.evaluation.range?.map(unit.fromBase).text()
             return Row(name: point.marker.name,
                        latest: point.evaluation.isWordOnly ? point.evaluation.text(in: unit) : "\(point.evaluation.text(in: unit)) \(unit.symbol)",
-                       date: point.test.date, range: range.map { "\($0) \(unit.symbol)" } ?? "no range",
+                       date: point.test.date, range: range.map { "\($0) \(unit.symbol)" } ?? tr("no range"),
                        status: point.evaluation.status.label,
                        earlier: earlier.map { "\($0.evaluation.text(in: unit)) (\(day($0.test.date)))" })
         }
         let latest = store.latest(for: profile)
         let tests = store.tests(for: profile)
-        var period = "No tests yet"
+        var period = tr("No tests yet")
         if let newest = tests.first?.date, let oldest = tests.last?.date {
-            period = tests.count == 1 ? "1 test, \(day(newest))" : "\(tests.count) tests, \(day(oldest)) to \(day(newest))"
+            period = tests.count == 1 ? tr("1 test, \(day(newest))") : tr("\(tests.count) tests, \(day(oldest)) to \(day(newest))")
         }
-        let known = (profile.expects ? ["Pregnant"] : []) + Condition.allCases.filter(profile.has).map(\.label)
+        let known = (profile.expects ? [tr("Pregnant")] : []) + Condition.allCases.filter(profile.has).map(\.label)
         return DoctorSummary(
-            person: "\(profile.name), born \(day(profile.birthDate)), \(profile.sex.label.lowercased())\(profile.eating == .none ? "" : ", \(profile.eating.label.lowercasedFirst) diet")\(known.isEmpty ? "" : ". \(known.joined(separator: ", "))")",
+            person: tr("\(profile.name), born \(day(profile.birthDate)), \(profile.sex.label.lowercasedFirst)\(profile.eating == .none ? "" : tr(", \(profile.eating.label.lowercasedFirst) diet"))\(known.isEmpty ? "" : ". \(known.joined(separator: ", "))")"),
             period: period,
             outside: latest.filter { $0.evaluation.status.isOutside }.map(row),
             normal: latest.filter { !$0.evaluation.status.isOutside }.map(row),

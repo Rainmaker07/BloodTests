@@ -51,7 +51,7 @@ struct DraftResult: Identifiable {
         if !Finding.applies(to: marker.id) { finding = nil }
         if marker.unit(unit) == nil {
             unit = marker.usualUnit(in: country).symbol
-            warning = "Check the unit"
+            warning = tr("Check the unit")
         } else {
             recheck(marker)
         }
@@ -231,7 +231,7 @@ struct TestEditor: View {
                 let kept = store.reports.contents(of: attachments)
                 pages = attachments.compactMap { kept[$0.fileName] }
             }
-            .navigationTitle(test == nil ? "Add blood test" : "Edit blood test")
+            .navigationTitle(test == nil ? tr("Add blood test") : tr("Edit blood test"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -330,15 +330,15 @@ struct TestEditor: View {
                 }
                 let unsure = new.filter { $0.warning != nil }.count
                 if found.isEmpty {
-                    message = "No known markers were found. Try a flat, well-lit photo, or type the values in."
+                    message = tr("No known markers were found. Try a flat, well-lit photo, or type the values in.")
                 } else {
-                    message = "Found \(new.count) new results. \(unsure == 0 ? "" : "\(unsure) need a closer look. ")\(use(info))Compare every value with your report before saving."
+                    message = tr("Found \(new.count) new results. \(unsure == 0 ? "" : tr("\(unsure) need a closer look. "))\(use(info))Compare every value with your report before saving.")
                 }
                 if !read.unread.isEmpty {
-                    message = (message ?? "") + " \(read.unread.count) \(read.unread.count == 1 ? "row was" : "rows were") not read. You find them below the results."
+                    message = (message ?? "") + tr(" \(read.unread.count) \(read.unread.count == 1 ? tr("row was") : tr("rows were")) not read. You find them below the results.")
                 }
                 if report.skippedPages > 0 {
-                    message = (message ?? "") + " Only the first \(ReportScanner.maximumPages) pages of a document are read. \(report.skippedPages) were left out."
+                    message = (message ?? "") + tr(" Only the first \(ReportScanner.maximumPages) pages of a document are read. \(report.skippedPages) were left out.")
                 }
             } catch {
                 message = error.localizedDescription
@@ -361,10 +361,10 @@ struct TestEditor: View {
         guard test == nil else { return "" }
         if place.isEmpty, let found = info.place { place = found }
         guard !pickedDate else { return "" }
-        guard let printed = info.date else { return "No date was found, so please set it yourself. " }
+        guard let printed = info.date else { return tr("No date was found, so please set it yourself. ") }
         date = printed
         pickedDate = true
-        return "The date was set to \(printed.formatted(date: .long, time: .omitted)). "
+        return tr("The date was set to \(printed.formatted(date: .long, time: .omitted)). ")
     }
 
     private func save(evenIfDuplicate: Bool = false) {
@@ -373,13 +373,13 @@ struct TestEditor: View {
             if let marker = store.marker(drafts[index].markerID) { drafts[index].recheck(marker) }
         }
         if let unsure = drafts.first(where: { $0.warning != nil }) {
-            message = "\(store.marker(unsure.markerID)?.name ?? "A result") still needs checking. Correct it, or tap \"Looks right\"."
+            message = tr("\(store.marker(unsure.markerID)?.name ?? tr("A result")) still needs checking. Correct it, or tap \"Looks right\".")
             return
         }
         var results: [LabResult] = []
         for draft in drafts {
             guard let result = draft.result() else {
-                message = "\(store.marker(draft.markerID)?.name ?? "A result") has a missing or invalid number."
+                message = tr("\(store.marker(draft.markerID)?.name ?? tr("A result")) has a missing or invalid number.")
                 return
             }
             results.append(result)
@@ -408,7 +408,7 @@ struct TestEditor: View {
                 if let data = originals[attachment.id] { try store.reports.write(data, for: attachment) }
             }
         } catch {
-            message = "The original report could not be kept. \(error.localizedDescription)"
+            message = tr("The original report could not be kept. \(error.localizedDescription)")
             return
         }
         if store.save(saved) {
@@ -458,7 +458,7 @@ private struct DraftRow: View {
                     Button("More than (>)") { draft.bound = .above }
                 }
                 .foregroundStyle(draft.bound == nil ? Color.secondary : Color.brand)
-                .accessibilityLabel(draft.bound == .below ? "Less than" : draft.bound == .above ? "More than" : "Exact value")
+                .accessibilityLabel(draft.bound == .below ? tr("Less than") : draft.bound == .above ? tr("More than") : tr("Exact value"))
                 TextField("Value", text: $draft.value)
                     .focused($editsValue)
                     .keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.title3.bold()).frame(maxWidth: 110)

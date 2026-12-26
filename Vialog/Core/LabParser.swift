@@ -72,7 +72,7 @@ enum LabParser {
               let range = result.labRange ?? marker.rules.first?.range else { return }
         let expected = finding.status(for: result.markerID), number = range.status(of: result.value)
         if finding != .borderline, expected != .unknown, number != .unknown, expected != number {
-            result.warning = "The word and the number disagree"
+            result.warning = tr("The word and the number disagree")
         }
     }
 
@@ -217,7 +217,7 @@ enum LabParser {
             // Always asks, as the word could come from the reference column.
             let marker = match.name.markers[0]
             return ParsedResult(markerID: marker.id, value: 0, unit: marker.usualUnit(in: country).symbol,
-                                warning: "Only a word was found", finding: wording.finding, hasNumber: false)
+                                warning: tr("Only a word was found"), finding: wording.finding, hasNumber: false)
         }
         guard let number = found else { return nil }
         let digits = String(number.output.2)
@@ -243,7 +243,7 @@ enum LabParser {
                     if abs(scale - 1) > 1e-9 {
                         amount = value * scale
                         range = printedRange?.map { $0 * scale }
-                        warning = "Converted to \(unit.symbol) from \(digits) as printed"
+                        warning = tr("Converted to \(unit.symbol) from \(String(digits)) as printed")
                     }
                     break search
                 }
@@ -258,29 +258,29 @@ enum LabParser {
             let unit = ([usual] + marker.units).first { !isUnlikely($0.toBase(value), for: marker) } ?? usual
             chosen = (marker, unit)
             // INR has no unit, and eGFR often has it in a note below.
-            if !["ratio", "index"].contains(unit.symbol) && marker.id != "egfr" { warning = "The unit was not readable" }
+            if !["ratio", "index"].contains(unit.symbol) && marker.id != "egfr" { warning = tr("The unit was not readable") }
         }
         guard let chosen else { return nil }
 
         // A lone number at the end is probably a limit whose "<" or "-" was lost.
         if warning == nil, range == nil, unitText.firstMatch(of: #/(?:^|\s)\d+(?:[.,]\d+)*\s*$/#) != nil {
-            warning = "The normal range was not readable"
+            warning = tr("The normal range was not readable")
         }
-        if rangeFirst?.isOneSided == true { warning = "Check which number is the result" }
-        if !number.output.1.isEmpty { warning = "Printed as \(number.output.1)\(digits)" }
+        if rangeFirst?.isOneSided == true { warning = tr("Check which number is the result") }
+        if !number.output.1.isEmpty { warning = tr("Printed as \(String(number.output.1))\(String(digits))") }
         if country.usesDecimalComma && !digits.contains(",") && Num.looksLikeThousands(digits, separator: ".") {
-            warning = "\(digits) could mean thousands"
+            warning = tr("\(String(digits)) could mean thousands")
         }
         if let found = problem(chosen.unit.toBase(amount), for: chosen.marker) { warning = found }
-        if line.confidence < 0.5 { warning = "Hard to read" }
+        if line.confidence < 0.5 { warning = tr("Hard to read") }
         var result = ParsedResult(markerID: chosen.marker.id, value: amount, unit: chosen.unit.symbol, labRange: range, warning: warning, finding: wording?.finding)
         result.bound = Bound(rawValue: String(number.output.1))
         checkAgreement(&result)
         return result
     }
 
-    static let unusualValue = "Unusual value"
-    static let lostDecimal = "Check the decimal point"
+    static let unusualValue = tr("Unusual value")
+    static let lostDecimal = tr("Check the decimal point")
 
     /// Why a value should be checked, if anything looks wrong. In the marker's base unit.
     static func problem(_ value: Double, for marker: Marker) -> String? {

@@ -10,10 +10,10 @@ struct NextTestsView: View {
                 let tests = NextTests.list(store.latest(for: profile), profile: profile, intakes: store.intakes(for: profile))
                 VStack(alignment: .leading, spacing: 16) {
                     if tests.isEmpty {
-                        EmptyNote(title: "Nothing to suggest", symbol: "checkmark.circle",
-                                  text: profile.age(on: .now) < 18 ? "Suggestions are made for adults only."
-                                    : profile.expects ? "In pregnancy, your doctor or midwife plans your tests."
-                                    : store.tests(for: profile).isEmpty ? "Add a blood test to get suggestions based on your results." : "Your latest results give no reason for another test right now.")
+                        EmptyNote(title: tr("Nothing to suggest"), symbol: "checkmark.circle",
+                                  text: profile.age(on: .now) < 18 ? tr("Suggestions are made for adults only.")
+                                    : profile.expects ? tr("In pregnancy, your doctor or midwife plans your tests.")
+                                    : store.tests(for: profile).isEmpty ? tr("Add a blood test to get suggestions based on your results.") : tr("Your latest results give no reason for another test right now."))
                     }
                     ForEach(tests) { test in card(test, profile: profile) }
                     Label("Ideas to discuss with your doctor, not medical advice. Your doctor decides which tests you need.", systemImage: "info.circle")

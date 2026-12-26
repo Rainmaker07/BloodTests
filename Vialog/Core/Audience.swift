@@ -6,32 +6,32 @@ enum Diet: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .vegan: return "Vegan"
-        case .vegetarian: return "Vegetarian"
-        case .pescetarian: return "Pescetarian"
-        case .indianVegetarian: return "Indian vegetarian"
-        case .none: return "No preference"
+        case .vegan: return tr("Vegan")
+        case .vegetarian: return tr("Vegetarian")
+        case .pescetarian: return tr("Pescetarian")
+        case .indianVegetarian: return tr("Indian vegetarian")
+        case .none: return tr("No preference")
         }
     }
 
     var explanation: String {
         switch self {
-        case .vegan: return "No animal foods."
-        case .vegetarian: return "No meat or fish. Eggs and dairy are fine."
-        case .pescetarian: return "No meat. Fish, eggs and dairy are fine."
-        case .indianVegetarian: return "No meat, fish or eggs. Dairy is fine."
-        case .none: return "All foods can be suggested."
+        case .vegan: return tr("No animal foods.")
+        case .vegetarian: return tr("No meat or fish. Eggs and dairy are fine.")
+        case .pescetarian: return tr("No meat. Fish, eggs and dairy are fine.")
+        case .indianVegetarian: return tr("No meat, fish or eggs. Dairy is fine.")
+        case .none: return tr("All foods can be suggested.")
         }
     }
 
     /// "Getting enough on a vegan diet"
     var phrase: String {
         switch self {
-        case .vegan: return "a vegan diet"
-        case .vegetarian: return "a vegetarian diet"
-        case .pescetarian: return "a pescetarian diet"
-        case .indianVegetarian: return "an Indian vegetarian diet"
-        case .none: return "your diet"
+        case .vegan: return tr("a vegan diet")
+        case .vegetarian: return tr("a vegetarian diet")
+        case .pescetarian: return tr("a pescetarian diet")
+        case .indianVegetarian: return tr("an Indian vegetarian diet")
+        case .none: return tr("your diet")
         }
     }
 }

@@ -24,10 +24,10 @@ struct Overview {
 
         var label: String {
             switch state {
-            case .low: return "Low: \(low.joined(separator: ", "))"
-            case .untested: return "No recent result"
-            case .fine: return "Your result is in range"
-            case .notMeasured: return "Not shown by a usual blood test"
+            case .low: return tr("Low: \(low.joined(separator: ", "))")
+            case .untested: return tr("No recent result")
+            case .fine: return tr("Your result is in range")
+            case .notMeasured: return tr("Not shown by a usual blood test")
             }
         }
     }
@@ -61,25 +61,25 @@ struct Overview {
         let good = rated.count - rated.filter { $0.evaluation.status.isOutside }.count
 
         let title: String
-        if !urgent.isEmpty { title = "Please contact a doctor" }
-        else if concerns.isEmpty { title = "Everything is in range" }
-        else if good * 4 >= rated.count * 3 { title = "Mostly in range" }
-        else { title = "Several results need a look" }
+        if !urgent.isEmpty { title = tr("Please contact a doctor") }
+        else if concerns.isEmpty { title = tr("Everything is in range") }
+        else if good * 4 >= rated.count * 3 { title = tr("Mostly in range") }
+        else { title = tr("Several results need a look") }
 
-        var text = "\(good) of \(rated.count) rated results are in range."
+        var text = tr("\(good) of \(rated.count) rated results are in range.")
         if let first = patterns.first {
-            text += patterns.count == 1 ? " One group of results fits together: \(first.title.lowercasedFirst)." : " \(patterns.count) groups of results fit together."
+            text += patterns.count == 1 ? tr(" One group of results fits together: \(first.title.asNoun).") : tr(" \(patterns.count) groups of results fit together.")
         }
         var notes: [String] = []
         if concerns.contains(where: { !urgentIDs.contains($0.marker.id) }), rated.count >= 10 {
-            notes.append("Ranges are set so that about 1 in 20 healthy people falls outside. With many tests, one or two values slightly outside are common.")
+            notes.append(tr("Ranges are set so that about 1 in 20 healthy people falls outside. With many tests, one or two values slightly outside are common."))
         }
-        if concerns.isEmpty { notes.append("Normal results do not rule out every illness. See a doctor if you have symptoms.") }
-        if isOld { notes.append("Your newest test is more than a year old, so things may have changed. Ask your doctor for a new one.") }
+        if concerns.isEmpty { notes.append(tr("Normal results do not rule out every illness. See a doctor if you have symptoms.")) }
+        if isOld { notes.append(tr("Your newest test is more than a year old, so things may have changed. Ask your doctor for a new one.")) }
         let left = latest.count - recent.count
-        if left > 0 { notes.append("\(left) \(left == 1 ? "result was" : "results were") left out because \(left == 1 ? "it is" : "they are") more than a year older than your newest test.") }
-        if isPregnant { notes.append("Many values change in pregnancy, so results are not read together here. Go through them with your doctor or midwife.") }
-        if age < 18 { notes.append("Children and teenagers need different ranges and advice, so results are not read together here.") }
+        if left > 0 { notes.append(tr("\(left) \(left == 1 ? tr("result was") : tr("results were")) left out because \(left == 1 ? tr("it is") : tr("they are")) more than a year older than your newest test.")) }
+        if isPregnant { notes.append(tr("Many values change in pregnancy, so results are not read together here. Go through them with your doctor or midwife.")) }
+        if age < 18 { notes.append(tr("Children and teenagers need different ranges and advice, so results are not read together here.")) }
 
         let concernIDs = Set(concerns.map(\.marker.id))
         let goodSystems = BodySystem.allCases.filter { system in
@@ -113,14 +113,9 @@ extension Assessment {
     /// Titled "Ferritin: low", for lists.
     static func named(_ point: HistoryPoint, profile: Profile) -> Assessment {
         let one = of(point, previous: nil, profile: profile)
-        return Assessment(id: one.id, title: "\(point.marker.name): \(one.title.lowercasedFirst)", text: one.text, steps: one.steps, links: one.links,
+        return Assessment(id: one.id, title: "\(point.marker.name): \(one.title.asNoun)", text: one.text, steps: one.steps, links: one.links,
                           warning: one.warning, markerIDs: one.markerIDs, dietNote: one.dietNote, dietSteps: one.dietSteps, factors: one.factors)
     }
-}
-
-extension String {
-    /// "Raised cholesterol" becomes "raised cholesterol". "TSH is high" stays as it is.
-    var lowercasedFirst: String { dropFirst().first?.isLowercase == true ? prefix(1).lowercased() + dropFirst() : self }
 }
 
 private struct Patterns {
@@ -166,23 +161,23 @@ private struct Patterns {
         let small = ["mcv", "mch"].filter(isLow)
         let others = ["iron", "tsat"].filter(isLow) + ["transferrin", "tibc", "rdw"].filter(isHigh)
         if isLow("hemoglobin") {
-            return make("iron", "Low iron stores and low hemoglobin",
-                        "Low ferritin together with low hemoglobin fits anemia from lack of iron. The cause matters as much as the treatment: it can be the diet, [f:heavy periods, ]poor absorption or slow blood loss.",
+            return make("iron", tr("Low iron stores and low hemoglobin"),
+                        tr("Low ferritin together with low hemoglobin fits anemia from lack of iron. The cause matters as much as the treatment: it can be the diet, [f:heavy periods, ]poor absorption or slow blood loss."),
                         markers: ["ferritin", "hemoglobin"] + small + others, steps: steps("ferritin", .low), links: ["iron"])
         }
         guard !(small + others).isEmpty else { return nil }
-        return make("iron", "Several signs of low iron",
-                    "Low ferritin and the other values here fit a lack of iron\(isNormal("hemoglobin") ? ", while your hemoglobin is still normal" : "").",
+        return make("iron", tr("Several signs of low iron"),
+                    tr("Low ferritin and the other values here fit a lack of iron\(isNormal("hemoglobin") ? tr(", while your hemoglobin is still normal") : "")."),
                     markers: ["ferritin"] + small + others, steps: steps("ferritin", .low), links: ["iron"])
     }
 
     /// Inflammation raises ferritin, so a normal value can hide low stores.
     private var hiddenIronDeficiency: Assessment? {
         guard isLow("tsat"), isHigh("crp"), let ferritin = amount("ferritin"), ferritin < 100, !isLow("ferritin") else { return nil }
-        return make("hidden-iron", "Low iron may be hidden by inflammation",
-                    "Your ferritin is not low, but inflammation pushes it up. Low transferrin saturation with raised CRP means a lack of iron is still possible.",
+        return make("hidden-iron", tr("Low iron may be hidden by inflammation"),
+                    tr("Your ferritin is not low, but inflammation pushes it up. Low transferrin saturation with raised CRP means a lack of iron is still possible."),
                     markers: ["tsat", "ferritin", "crp"],
-                    steps: ["Ask your doctor to look at ferritin again once CRP is normal", "Do not take iron only because of this result"], links: ["iron"])
+                    steps: [tr("Ask your doctor to look at ferritin again once CRP is normal"), tr("Do not take iron only because of this result")], links: ["iron"])
     }
 
     private var largeRedCells: Assessment? {
@@ -190,18 +185,18 @@ private struct Patterns {
         let missing = ["b12", "holotc", "folate"].filter(isLow)
         guard let first = missing.first else { return nil }
         let isFolateOnly = first == "folate"
-        return make("b12", "Large red cells and low \(isFolateOnly ? "folate" : missing.contains("folate") ? "vitamin B12 and folate" : "vitamin B12")",
-                    "These results fit together: without enough vitamin B12 or folate, red cells grow larger than usual.",
+        return make("b12", tr("Large red cells and low \(isFolateOnly ? tr("folate") : missing.contains("folate") ? tr("vitamin B12 and folate") : tr("vitamin B12"))"),
+                    tr("These results fit together: without enough vitamin B12 or folate, red cells grow larger than usual."),
                     markers: ["mcv"] + missing + ["hemoglobin"].filter(isLow), steps: steps(first, .low), links: [isFolateOnly ? "folate" : "b12"])
     }
 
     private var bloodCounts: Assessment? {
         let low = ["hemoglobin", "platelets"].filter(isLow) + (isLow("neutrophils") ? ["neutrophils"] : isLow("wbc") ? ["wbc"] : [])
         guard low.count >= 2 else { return nil }
-        return make("counts", "More than one type of blood cell is low",
-                    "Virus infections, medicines, low vitamin B12 or folate, alcohol and liver or bone marrow conditions can lower several blood cells at once. This should be checked even if you feel well.",
+        return make("counts", tr("More than one type of blood cell is low"),
+                    tr("Virus infections, medicines, low vitamin B12 or folate, alcohol and liver or bone marrow conditions can lower several blood cells at once. This should be checked even if you feel well."),
                     markers: low,
-                    steps: ["See your doctor within the next days for a repeat blood count", "Get medical help the same day if you have a fever, unusual bruises or bleeding"], links: ["labs"])
+                    steps: [tr("See your doctor within the next days for a repeat blood count"), tr("Get medical help the same day if you have a fever, unusual bruises or bleeding")], links: ["labs"])
     }
 
     // MARK: Sugar and heart
@@ -210,34 +205,34 @@ private struct Patterns {
         guard let hba1c = points["hba1c"], let glucose = points["glucose"],
               let first = SugarBand.of(hba1c), let second = SugarBand.of(glucose) else { return nil }
         let both = first == .diabetes && second == .diabetes
-        return make("sugar", "Raised blood sugar in two tests",
-                    both ? "HbA1c and fasting glucose are both in the range used to diagnose diabetes. Please see your doctor soon. If you already have diabetes, talk about your goals and treatment."
-                        : "HbA1c and fasting glucose are both above the American Diabetes Association's normal limits. At least one is in the prediabetes range. This can often be turned around.",
+        return make("sugar", tr("Raised blood sugar in two tests"),
+                    both ? tr("HbA1c and fasting glucose are both in the range used to diagnose diabetes. Please see your doctor soon. If you already have diabetes, talk about your goals and treatment.")
+                        : tr("HbA1c and fasting glucose are both above the American Diabetes Association's normal limits. At least one is in the prediabetes range. This can often be turned around."),
                     markers: ["hba1c", "glucose"], steps: steps("hba1c", .high), links: ["sugar", "diagnosis"])
     }
 
     /// Three of the five signs of metabolic syndrome are blood values.
     private var metabolic: Assessment? {
         var signs: [(id: String, name: String)] = []
-        if let value = amount("triglycerides"), value >= 150 { signs.append(("triglycerides", "raised triglycerides")) }
-        if let value = amount("hdl"), value < (audience.sex == .male ? 40 : 50) { signs.append(("hdl", "low HDL cholesterol")) }
-        if let value = amount("glucose"), value >= 100 { signs.append(("glucose", "raised fasting sugar")) }
+        if let value = amount("triglycerides"), value >= 150 { signs.append(("triglycerides", tr("raised triglycerides"))) }
+        if let value = amount("hdl"), value < (audience.sex == .male ? 40 : 50) { signs.append(("hdl", tr("low HDL cholesterol"))) }
+        if let value = amount("glucose"), value >= 100 { signs.append(("glucose", tr("raised fasting sugar"))) }
         guard signs.count >= 2 else { return nil }
-        let names = signs.map(\.name).joined(separator: signs.count == 2 ? " and " : ", ")
-        return make("metabolic", "Signs of a strained metabolism",
-                    "You have \(names). These are \(signs.count) of the 5 signs doctors use for metabolic syndrome, which raises the risk of diabetes and heart disease. The other signs include waist size and blood pressure.",
+        let names = signs.map(\.name).joined(separator: signs.count == 2 ? tr(" and ") : ", ")
+        return make("metabolic", tr("Signs of a strained metabolism"),
+                    tr("You have \(names). These are \(signs.count) of the 5 signs doctors use for metabolic syndrome, which raises the risk of diabetes and heart disease. The other signs include waist size and blood pressure."),
                     markers: signs.map(\.id),
-                    steps: ["Have your blood pressure and waist measured", "Aim for at least 150 minutes of activity a week, such as brisk walking", "If you are overweight, losing 5 to 7 % of your weight helps with all of these",
-                            "Cut down on sugar, sweet drinks, white flour and alcohol", "Ask your doctor about your risk of heart disease and diabetes"], links: ["sugar", "cholesterol"])
+                    steps: [tr("Have your blood pressure and waist measured"), tr("Aim for at least 150 minutes of activity a week, such as brisk walking"), tr("If you are overweight, losing 5 to 7 percent of your weight helps with all of these"),
+                            tr("Cut down on sugar, sweet drinks, white flour and alcohol"), tr("Ask your doctor about your risk of heart disease and diabetes")], links: ["sugar", "cholesterol"])
     }
 
     private var cholesterol: Assessment? {
         let high = ["ldl", "nonhdl", "apob", "cholesterol"].filter(isHigh)
         guard high.count >= 2, high != ["nonhdl", "cholesterol"] || !isNormal("ldl") else { return nil }
-        var text = "These values measure much the same thing: how much cholesterol is carried into the artery walls. Lowering it lowers the risk of heart attack and stroke. The right goal depends on your overall risk."
-        if let ldl = amount("ldl"), ldl >= 190 { text += " An LDL of 190 mg/dL (4.9 mmol/L) or more is often inherited, so ask your doctor about this and about testing close relatives." }
-        if isHigh("tsh") { text += " An underactive thyroid can raise cholesterol, and your TSH is high too." }
-        return make("cholesterol", "Raised cholesterol", text, markers: high, steps: steps("ldl", .high), links: ["cholesterol"])
+        var text = tr("These values measure much the same thing: how much cholesterol is carried into the artery walls. Lowering it lowers the risk of heart attack and stroke. The right goal depends on your overall risk.")
+        if let ldl = amount("ldl"), ldl >= 190 { text += tr(" An LDL of 190 mg/dL (4.9 mmol/L) or more is often inherited, so ask your doctor about this and about testing close relatives.") }
+        if isHigh("tsh") { text += tr(" An underactive thyroid can raise cholesterol, and your TSH is high too.") }
+        return make("cholesterol", tr("Raised cholesterol"), text, markers: high, steps: steps("ldl", .high), links: ["cholesterol"])
     }
 
     // MARK: Thyroid
@@ -247,22 +242,22 @@ private struct Patterns {
         let antibodies = ["tpo", "tgab"].filter(isHigh)
         if isHigh("tsh") {
             if isLow("ft4") {
-                return make("thyroid", "Signs of an underactive thyroid", "High TSH with low free T4 fits an underactive thyroid. It can usually be treated well with tablets.",
-                            markers: ["tsh", "ft4"] + antibodies, steps: ["See your doctor soon to talk about treatment"] + steps("tsh", .high).dropFirst(), links: ["thyroid"])
+                return make("thyroid", tr("Signs of an underactive thyroid"), tr("High TSH with low free T4 fits an underactive thyroid. It can usually be treated well with tablets."),
+                            markers: ["tsh", "ft4"] + antibodies, steps: [tr("See your doctor soon to talk about treatment")] + steps("tsh", .high).dropFirst(), links: ["thyroid"])
             }
             if isNormal("ft4") {
-                return make("thyroid", "TSH is high, but free T4 is normal", "This is called a mild or subclinical underactive thyroid. It often returns to normal, and not everyone needs treatment.\(antibodies.isEmpty ? "" : " Your raised thyroid antibodies make it more likely to stay.")",
+                return make("thyroid", tr("TSH is high, but free T4 is normal"), tr("This is called a mild or subclinical underactive thyroid. It often returns to normal, and not everyone needs treatment.\(antibodies.isEmpty ? "" : tr(" Your raised thyroid antibodies make it more likely to stay."))"),
                             markers: ["tsh", "ft4"] + antibodies, steps: steps("tsh", .high), links: ["thyroid"])
             }
         }
         if isLow("tsh") {
             let high = hormones.filter(isHigh)
             if !high.isEmpty {
-                return make("thyroid", "Signs of an overactive thyroid", "Low TSH with high thyroid hormone fits an overactive thyroid or too high a dose of thyroid tablets. Biotin supplements can cause the same picture by disturbing the test.",
-                            markers: ["tsh"] + high + ["trab"].filter(isHigh), steps: ["See your doctor soon"] + steps("tsh", .low), links: ["thyroid"])
+                return make("thyroid", tr("Signs of an overactive thyroid"), tr("Low TSH with high thyroid hormone fits an overactive thyroid or too high a dose of thyroid tablets. Biotin supplements can cause the same picture by disturbing the test."),
+                            markers: ["tsh"] + high + ["trab"].filter(isHigh), steps: [tr("See your doctor soon")] + steps("tsh", .low), links: ["thyroid"])
             }
             if isNormal("ft4") {
-                return make("thyroid", "TSH is low, but free T4 is normal", "This can be a mild overactive thyroid, too high a dose of thyroid tablets or a passing change, for example during illness[f: or pregnancy].",
+                return make("thyroid", tr("TSH is low, but free T4 is normal"), tr("This can be a mild overactive thyroid, too high a dose of thyroid tablets or a passing change, for example during illness[f: or pregnancy]."),
                             markers: ["tsh", "ft4"], steps: steps("tsh", .low), links: ["thyroid"])
             }
         }
@@ -276,34 +271,34 @@ private struct Patterns {
     private var liver: Assessment? {
         let high = ["alt", "ast", "ggt", "alp", "bilirubin"].filter(isHigh)
         guard high.count >= 2, !isFromMuscle else { return nil }
-        var text = "More than one liver value is raised, which makes a passing cause less likely than with a single one. Fatty liver, alcohol, medicines and virus infections are common reasons."
-        if high.contains("ggt"), high.contains("alp") { text += " GGT and ALP together can point to the bile ducts." }
+        var text = tr("More than one liver value is raised, which makes a passing cause less likely than with a single one. Fatty liver, alcohol, medicines and virus infections are common reasons.")
+        if high.contains("ggt"), high.contains("alp") { text += tr(" GGT and ALP together can point to the bile ducts.") }
         let isWeak = ["albumin", "quick", "cholinesterase"].contains(where: isLow) || isHigh("inr") || isHigh("pt")
-        if isWeak { text += " Another of your values can also change when the liver works less well, so please have this checked soon." }
-        return make("liver", "Several raised liver values", text, markers: high, steps: steps("alt", .high), links: ["liver"])
+        if isWeak { text += tr(" Another of your values can also change when the liver works less well, so please have this checked soon.") }
+        return make("liver", tr("Several raised liver values"), text, markers: high, steps: steps("alt", .high), links: ["liver"])
     }
 
     private var muscle: Assessment? {
         guard isFromMuscle else { return nil }
-        return make("muscle", "Raised muscle values", "AST and CK are raised while GGT is not. AST also comes from muscle, so hard exercise or a muscle problem may explain this better than the liver.",
+        return make("muscle", tr("Raised muscle values"), tr("AST and CK are raised while GGT is not. AST also comes from muscle, so hard exercise or a muscle problem may explain this better than the liver."),
                     markers: ["ast", "ck"] + ["alt"].filter(isHigh), steps: steps("ck", .high), links: ["labs"])
     }
 
     private var gilbert: Assessment? {
         guard isHigh("bilirubin"), isNormal("alt"), isNormal("alp") || isNormal("ggt"), isNormal("hemoglobin"), !isHigh("bilirubin_direct"),
               let value = amount("bilirubin"), value < 4 else { return nil }
-        return make("gilbert", "Only bilirubin is raised", "With normal liver values and normal hemoglobin, this is often Gilbert syndrome, a harmless inherited trait. It shows more after fasting, illness or hard exercise.",
-                    markers: ["bilirubin", "alt", "hemoglobin"] + ["bilirubin_indirect"].filter(isHigh), steps: ["Ask your doctor to confirm it once", "Get medical help quickly if your skin or eyes turn clearly yellow, your urine is dark or you have a fever"], links: ["liver"])
+        return make("gilbert", tr("Only bilirubin is raised"), tr("With normal liver values and normal hemoglobin, this is often Gilbert syndrome, a harmless inherited trait. It shows more after fasting, illness or hard exercise."),
+                    markers: ["bilirubin", "alt", "hemoglobin"] + ["bilirubin_indirect"].filter(isHigh), steps: [tr("Ask your doctor to confirm it once"), tr("Get medical help quickly if your skin or eyes turn clearly yellow, your urine is dark or you have a fever")], links: ["liver"])
     }
 
     private var kidneys: Assessment? {
         let others = ["creatinine", "cystatin_c", "urea", "bun", "potassium", "phosphate"].filter(isHigh)
         if isLow("egfr"), !others.isEmpty {
-            return make("kidneys", "Several kidney values are outside", "These results fit kidneys that filter less than usual. It can be passing, for example after drinking too little. Kidney disease means it lasts for more than three months.",
+            return make("kidneys", tr("Several kidney values are outside"), tr("These results fit kidneys that filter less than usual. It can be passing, for example after drinking too little. Kidney disease means it lasts for more than three months."),
                         markers: ["egfr"] + others, steps: steps("egfr", .low), links: ["labs"])
         }
         if isHigh("creatinine"), isNormal("egfr") {
-            return make("kidneys", "Creatinine is high, but eGFR is in range", "The estimated filter rate is still in range. A lot of muscle, [meat:a large meat meal, ]creatine supplements or hard exercise can explain this.",
+            return make("kidneys", tr("Creatinine is high, but eGFR is in range"), tr("The estimated filter rate is still in range. A lot of muscle, [meat:a large meat meal, ]creatine supplements or hard exercise can explain this."),
                         markers: ["creatinine", "egfr"], steps: steps("creatinine", .high), links: ["labs"])
         }
         return nil
@@ -314,25 +309,25 @@ private struct Patterns {
     private var clotting: Assessment? {
         let second = ["pt"].filter(isHigh) + ["quick"].filter(isLow) + ["inr"].filter(isHigh)
         guard isHigh("aptt"), !second.isEmpty else { return nil }
-        var text = "Both main clotting tests take longer than usual. Common reasons are blood thinners, low vitamin K and liver disease. A tube that was not filled fully can cause it too. A repeat test shows whether it lasts."
-        if isNormal("inr") { text += " Your INR is still in range, which speaks for a small difference." }
+        var text = tr("Both main clotting tests take longer than usual. Common reasons are blood thinners, low vitamin K and liver disease. A tube that was not filled fully can cause it too. A repeat test shows whether it lasts.")
+        if isNormal("inr") { text += tr(" Your INR is still in range, which speaks for a small difference.") }
         if ["albumin", "platelets"].contains(where: isLow) || ["alt", "ast", "bilirubin"].contains(where: isHigh) {
-            text += " Some of your other results can also be linked to the liver, so ask about it."
+            text += tr(" Some of your other results can also be linked to the liver, so ask about it.")
         }
-        return make("clotting", "Two clotting tests are prolonged", text, markers: ["aptt"] + second, steps: steps("aptt", .high), links: ["clotting"])
+        return make("clotting", tr("Two clotting tests are prolonged"), text, markers: ["aptt"] + second, steps: steps("aptt", .high), links: ["clotting"])
     }
 
     private var calcium: Assessment? {
         if isHigh("calcium"), let pth = status("pth"), pth == .high || pth == .normal {
-            return make("calcium", "High calcium, and parathyroid hormone is not low", "Normally this hormone drops when calcium is high. That it did not can point to an overactive parathyroid gland, which can be treated.",
+            return make("calcium", tr("High calcium, and parathyroid hormone is not low"), tr("Normally this hormone drops when calcium is high. That it did not can point to an overactive parathyroid gland, which can be treated."),
                         markers: ["calcium", "pth"], steps: steps("calcium", .high), links: ["labs"])
         }
         if isHigh("calcium"), isHigh("vitamin_d") {
-            return make("calcium", "High calcium and high vitamin D", "Too much vitamin D from supplements can raise calcium. Please have this checked soon.",
+            return make("calcium", tr("High calcium and high vitamin D"), tr("Too much vitamin D from supplements can raise calcium. Please have this checked soon."),
                         markers: ["calcium", "vitamin_d"], steps: steps("vitamin_d", .high), links: ["vitamin_d"])
         }
         if isLow("vitamin_d"), isHigh("pth") || isLow("calcium") {
-            return make("calcium", "Low vitamin D affects other values", "When vitamin D is low, calcium can fall and parathyroid hormone rises to make up for it. Over years this can weaken bones.",
+            return make("calcium", tr("Low vitamin D affects other values"), tr("When vitamin D is low, calcium can fall and parathyroid hormone rises to make up for it. Over years this can weaken bones."),
                         markers: ["vitamin_d"] + ["pth"].filter(isHigh) + ["calcium"].filter(isLow), steps: steps("vitamin_d", .low), links: ["vitamin_d"])
         }
         return nil
@@ -341,8 +336,8 @@ private struct Patterns {
     private var inflammation: Assessment? {
         let markers = (isHigh("crp") ? ["crp"] : ["hscrp"].filter(isHigh)) + ["esr", "wbc", "neutrophils"].filter(isHigh)
         guard markers.count >= 2, isHigh("crp") || isHigh("hscrp") else { return nil }
-        let ferritin = isHigh("ferritin") ? " It can also explain your raised ferritin." : ""
-        return make("inflammation", "Signs of inflammation", "Several values show that your body is reacting to something, most often an infection.\(ferritin)",
+        let ferritin = isHigh("ferritin") ? tr(" It can also explain your raised ferritin.") : ""
+        return make("inflammation", tr("Signs of inflammation"), tr("Several values show that your body is reacting to something, most often an infection.\(ferritin)"),
                     markers: markers + ["ferritin"].filter(isHigh), steps: steps("crp", .high), links: ["labs"])
     }
 }

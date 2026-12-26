@@ -1,0 +1,163 @@
+# German texts for markers.txt. The first fields name the line there.
+hemoglobin|Hämoglobin|Das Eiweiß in roten Blutkörperchen, das Sauerstoff trägt.
+hematocrit|Hämatokrit|Der Anteil roter Blutkörperchen an deinem Blut.
+rbc|Rote Blutkörperchen|Wie viele rote Blutkörperchen du hast.
+mcv|MCV|Durchschnittliche Größe roter Blutkörperchen. Niedrig kann auf Eisenmangel hinweisen, hoch auf Mangel an B12 oder Folat.
+mch|MCH|Durchschnittliche Menge Hämoglobin pro rotem Blutkörperchen.
+mchc|MCHC|Konzentration von Hämoglobin in roten Blutkörperchen.
+rdw|RDW|Wie unterschiedlich groß rote Blutkörperchen sind.
+wbc|Weiße Blutkörperchen|Abwehrzellen. Oft bei Infektion oder Entzündung erhöht.
+neutrophils|Neutrophile|Weiße Blutkörperchen, die Bakterien bekämpfen.
+neutrophils_pct|Neutrophile (Anteil)|Anteil der Neutrophilen an den weißen Blutkörperchen.
+lymphocytes|Lymphozyten|Weiße Blutkörperchen, die gegen Viren wichtig sind.
+lymphocytes_pct|Lymphozyten (Anteil)|Anteil der Lymphozyten an den weißen Blutkörperchen.
+monocytes|Monozyten|Weiße Blutkörperchen, die Zellreste und Keime beseitigen.
+monocytes_pct|Monozyten (Anteil)|Anteil der Monozyten an den weißen Blutkörperchen.
+eosinophils|Eosinophile|Weiße Blutkörperchen, die mit Allergien und Parasiten zu tun haben.
+eosinophils_pct|Eosinophile (Anteil)|Anteil der Eosinophilen an den weißen Blutkörperchen.
+basophils|Basophile|Die seltensten weißen Blutkörperchen, an Allergien beteiligt.
+basophils_pct|Basophile (Anteil)|Anteil der Basophilen an den weißen Blutkörperchen.
+platelets|Blutplättchen|Zellen, die dem Blut beim Gerinnen helfen.
+mpv|MPV|Durchschnittliche Größe der Blutplättchen.
+reticulocytes|Retikulozyten|Junge rote Blutkörperchen. Sie zeigen, wie schnell neue gebildet werden.
+iron|Eisen|Eisen, das gerade im Blut unterwegs ist. Schwankt stark über den Tag.
+ferritin|Ferritin|Zeigt das gespeicherte Eisen. Entzündung kann es erhöhen, deshalb sieht man es oft mit CRP an.
+transferrin|Transferrin|Das Eiweiß, das Eisen transportiert.
+tsat|Transferrinsättigung|Wie viel deines Transferrins Eisen trägt.
+tibc|Eisenbindungskapazität|Wie viel Eisen dein Blut tragen könnte.
+cholesterol|Gesamtcholesterin|Alles Cholesterin zusammen. LDL und HDL sagen mehr.
+ldl|LDL-Cholesterin|Die automatische Grenze ist das europäische Ziel für Menschen mit niedrigem Herzrisiko. Dein eigenes Ziel kann viel niedriger sein.
+hdl|HDL-Cholesterin|Niedrige Werte hängen mit höherem Herzrisiko zusammen.
+nonhdl|Non-HDL-Cholesterin|Gesamtcholesterin minus HDL. Vialog berechnet es, wenn beide vorhanden sind.
+triglycerides|Triglyzeride|Blutfette, die nach dem Essen steigen.
+apob|Apolipoprotein B|Zählt die Teilchen, die Cholesterin in die Gefäßwände tragen.
+lpa|Lipoprotein(a)|Meist vererbt. Ergebnisse in nmol/L und mg/dL lassen sich nicht genau umrechnen.
+lpa_mass|Lipoprotein(a) nach Masse|Meist vererbt. Ergebnisse in nmol/L und mg/dL lassen sich nicht genau umrechnen.
+homocysteine|Homocystein|Kann steigen, wenn B12, Folat oder B6 niedrig ist.
+ck|Kreatinkinase|Kommt aus dem Muskel. Harter Sport kann sie tagelang erhöhen.
+ntprobnp|NT-proBNP|Steigt, wenn das Herz belastet ist.
+troponin_t|Troponin T, hochsensitiv|Wird bei Schäden am Herzmuskel frei. Erhöhte Werte müssen schnell ärztlich geprüft werden.
+glucose|Nüchternglukose|Dieser Bereich gilt nur, wenn du mindestens 8 Stunden nichts gegessen hattest.
+hba1c|HbA1c|Durchschnittlicher Blutzucker über etwa drei Monate.
+insulin|Nüchterninsulin|Am besten zusammen mit Nüchternglukose ansehen.
+cpeptide|C-Peptid|Zeigt, wie viel Insulin dein Körper bildet.
+homa|HOMA-IR|Schätzt die Insulinresistenz. Vialog berechnet es aus Nüchternglukose und Insulin.
+alt|ALT (GPT)|Ein Leberenzym.
+ast|AST (GOT)|Ein Enzym aus Leber und Muskel.
+ggt|GGT|Reagiert auf Gallenwegsprobleme, Alkohol und manche Medikamente.
+alp|Alkalische Phosphatase|Aus Leber und Knochen.
+bilirubin|Bilirubin, gesamt|Ein Abbauprodukt roter Blutkörperchen.
+bilirubin_direct|Bilirubin, direkt|Der Teil, den die Leber schon verarbeitet hat.
+albumin|Albumin|Das wichtigste Eiweiß im Blut, in der Leber gebildet.
+protein|Gesamteiweiß|Alle Eiweiße im Blutserum.
+globulin|Globulin|Eiweiße, zu denen auch Antikörper gehören.
+ldh|LDH|Ein Enzym in den meisten Geweben.
+amylase|Amylase|Ein Verdauungsenzym aus Bauchspeicheldrüse und Speicheldrüsen.
+lipase|Lipase|Ein Verdauungsenzym aus der Bauchspeicheldrüse.
+creatinine|Kreatinin|Ein Abfallprodukt, das die Nieren ausscheiden. Mehr Muskeln bedeuten höhere Werte.
+egfr|eGFR|Geschätzte Filterleistung der Nieren. Viele Labore markieren alles unter 90.
+urea|Harnstoff|Ein Abfallprodukt von Eiweiß. Harnstoff-Stickstoff (BUN) ist ein anderer Wert mit eigenem Eintrag.
+bun|Harnstoff-Stickstoff (BUN)|Der Stickstoffanteil des Harnstoffs, oft in Indien und den USA verwendet. Etwa die Hälfte des Harnstoffwerts in mg/dL.
+uric_acid|Harnsäure|Hohe Werte können zu Gicht führen.
+cystatin_c|Cystatin C|Ein Nierenwert, der weniger von den Muskeln abhängt.
+tsh|TSH|Das Signal, das deine Schilddrüse arbeiten lässt.[f: In der Schwangerschaft gelten andere Grenzen.]
+ft4|Freies T4|Das wichtigste Schilddrüsenhormon in seiner aktiven Form.
+ft3|Freies T3|Das aktivste Schilddrüsenhormon.
+t4|Gesamt-T4|T4 einschließlich des an Eiweiße gebundenen Teils.
+t3|Gesamt-T3|T3 einschließlich des an Eiweiße gebundenen Teils.
+tpo|TPO-Antikörper|Bei Autoimmunerkrankungen der Schilddrüse erhöht. Grenzen hängen vom Test ab.
+tgab|Thyreoglobulin-Antikörper|Bei Autoimmunerkrankungen der Schilddrüse erhöht. Grenzen hängen vom Test ab.
+trab|TSH-Rezeptor-Antikörper|Hängen mit Morbus Basedow zusammen.
+vitamin_d|Vitamin D (25-OH)|Viele Leitlinien sehen 20 ng/mL (50 nmol/L) als ausreichend an, andere streben 30 an.
+b12|Vitamin B12|Auch Werte zwischen 200 und 300 können einen Mangel verbergen.
+holotc|Aktives B12 (Holo-TC)|Der Teil des B12, den deine Zellen nutzen können.
+folate|Folat|Nötig für Zellwachstum und Blutbildung[f:, besonders vor und während einer Schwangerschaft].
+zinc|Zink|Fällt bei Entzündung und nach dem Essen.
+copper|Kupfer|[f:Östrogen und Schwangerschaft erhöhen es.][m:Nötig für Blut, Nerven und Bindegewebe.]
+selenium|Selen|Ein Spurenelement, das für die Schilddrüse wichtig ist.
+sodium|Natrium|Regelt den Flüssigkeitshaushalt.
+potassium|Kalium|Wichtig für den Herzrhythmus. Eine langsam verarbeitete Probe kann es fälschlich erhöhen.
+chloride|Chlorid|Ändert sich meist zusammen mit Natrium.
+calcium|Kalzium|Hängt zum Teil von Albumin ab.
+calcium_ionized|Ionisiertes Kalzium|Der aktive Teil des Kalziums.
+magnesium|Magnesium|Nötig für Muskeln und Nerven.
+phosphate|Phosphat|Arbeitet in den Knochen mit Kalzium zusammen.
+bicarbonate|Bikarbonat|Teil deines Säurehaushalts.
+osmolality|Osmolalität|Wie konzentriert dein Blut ist.
+testosterone|Testosteron, gesamt|Am besten morgens messen.
+shbg|SHBG|Bindet Testosteron und Östradiol.
+estradiol|Östradiol|[f:Das hängt vom Zyklustag ab, trage deshalb den Bereich deines Labors ein.][m:Auch Männer bilden kleine Mengen dieses Hormons.]
+progesterone|Progesteron|[f:Das hängt vom Zyklustag ab, trage deshalb den Bereich deines Labors ein.][m:Auch Männer bilden kleine Mengen dieses Hormons.]
+lh|LH|[f:Das hängt vom Zyklustag ab, trage deshalb den Bereich deines Labors ein.][m:Ein Signal an die Hoden, Testosteron zu bilden.]
+fsh|FSH|[f:Das hängt vom Zyklustag ab, trage deshalb den Bereich deines Labors ein.][m:Ein Signal, das den Hoden hilft, Spermien zu bilden.]
+prolactin|Prolaktin|Stress kann es erhöhen.[f: Schwangerschaft und Stillen tun das ganz normal.]
+amh|AMH|Fällt mit dem Alter, trage deshalb den Bereich deines Labors ein.
+cortisol|Cortisol, morgens|Dieser Bereich gilt nur für eine Probe gegen 8 bis 9 Uhr.
+dheas|DHEA-S|Fällt stark mit dem Alter, trage deshalb den Bereich deines Labors ein.
+pth|Parathormon|Steuert Kalzium und Vitamin D.
+igf1|IGF-1|Fällt mit dem Alter, trage deshalb den Bereich deines Labors ein.
+hcg|hCG|[f:Diese Grenze gilt außerhalb der Schwangerschaft.][m:Bei Männern normalerweise sehr niedrig.]
+crp|CRP|Steigt schnell bei Infektion und Entzündung.
+hscrp|CRP, hochsensitiv|Dient dazu, das Herzrisiko einzuschätzen, wenn du sonst gesund bist.
+esr|Blutsenkung (BSG)|Ein langsames, allgemeines Zeichen für Entzündung.
+il6|Interleukin-6|Ein frühes Signal für Entzündung.
+igg|IgG|Der häufigste Antikörper im Blut.
+iga|IgA|Antikörper, der Atemwege und Darm schützt.
+igm|IgM|Der erste Antikörper bei einer Infektion.
+ige|IgE, gesamt|Oft bei Allergien erhöht.
+rf|Rheumafaktor|Kann bei rheumatoider Arthritis und bei Gesunden vorkommen.
+ccp|Anti-CCP|Spezifischer für rheumatoide Arthritis. Grenzen hängen vom Test ab.
+inr|INR|Dieser Bereich gilt ohne Blutverdünner.
+quick|Quick-Wert|In Deutschland übliches Maß für die Gerinnung. INR lässt sich besser vergleichen.
+aptt|aPTT|Gerinnungszeit. Grenzen hängen vom Labor ab.
+fibrinogen|Fibrinogen|Ein Gerinnungseiweiß, das auch bei Entzündung steigt.
+ddimer|D-Dimer|Diese Grenze gilt für Ergebnisse in FEU. Erhöhte Werte sind häufig und müssen eingeordnet werden.
+antithrombin|Antithrombin|Eine natürliche Bremse der Gerinnung.
+psa|PSA|Kann aus harmlosen Gründen steigen. Besprich Änderungen ärztlich.
+cea|CEA|Dient der Nachsorge, nicht der Suche nach Krebs. Rauchen erhöht es.
+ca125|CA 125|Dient der Nachsorge. Viele harmlose Ursachen erhöhen es.
+ca199|CA 19-9|Dient der Nachsorge. Viele harmlose Ursachen erhöhen es.
+afp|AFP|[f:Diese Grenze gilt außerhalb der Schwangerschaft.][m:Kann bei Leber- und anderen Erkrankungen steigen.]
+rdw_sd|RDW-SD|Wie unterschiedlich groß rote Blutkörperchen sind, als Volumen gemessen.
+bands_pct|Stabkernige Neutrophile (Anteil)|Junge Neutrophile, die bei einer Infektion steigen können.
+immature_pct|Unreife Granulozyten (Anteil)|Sehr junge weiße Blutkörperchen.
+pdw|PDW|Wie unterschiedlich groß Blutplättchen sind. Grenzen hängen vom Gerät ab.
+plateletcrit|Plättchenkrit|Der Anteil der Blutplättchen am Blut.
+uibc|Freie Eisenbindungskapazität|Freier Platz für den Transport von Eisen.
+haptoglobin|Haptoglobin|Fällt, wenn rote Blutkörperchen früh zerfallen.
+vldl|VLDL-Cholesterin|Wird meist aus Triglyzeriden geschätzt.
+apoa1|Apolipoprotein A1|Das wichtigste Eiweiß des HDL.
+ck_mb|CK-MB|Der Teil der Kreatinkinase, der vor allem im Herzmuskel vorkommt.
+troponin_i|Troponin I|Grenzen hängen vom Test ab, trage deshalb den Bereich deines Labors ein. Erhöhte Werte müssen schnell ärztlich geprüft werden.
+bnp|BNP|Steigt, wenn das Herz belastet ist.
+glucose_random|Glukose, nicht nüchtern|Hängt davon ab, wann und was du gegessen hast.
+fructosamine|Fructosamin|Durchschnittlicher Blutzucker über zwei bis drei Wochen.
+bilirubin_indirect|Bilirubin, indirekt|Der Teil, den die Leber noch nicht verarbeitet hat.
+cholinesterase|Cholinesterase|Ein Enzym, das zeigt, wie gut die Leber Eiweiße bildet.
+gldh|GLDH|Ein Leberenzym.
+pancreatic_amylase|Pankreas-Amylase|Der Teil der Amylase aus der Bauchspeicheldrüse.
+ammonia|Ammoniak|Die Probe muss sorgfältig behandelt werden.
+thyroglobulin|Thyreoglobulin|Dient der Nachsorge bei Schilddrüsenerkrankungen. Trage den Bereich deines Labors ein.
+vitamin_a|Vitamin A|Wichtig für Augen und Haut.
+vitamin_e|Vitamin E|Ein Antioxidans, das mit den Blutfetten transportiert wird.
+vitamin_b6|Vitamin B6|Sehr hohe Mengen können den Nerven schaden.
+vitamin_b1|Vitamin B1|Grenzen hängen vom Test ab, trage deshalb den Bereich deines Labors ein.
+lactate|Laktat|Steigt bei Anstrengung.
+testosterone_free|Testosteron, frei|Grenzen hängen von Test und Alter ab, trage deshalb den Bereich deines Labors ein.
+calcitonin|Calcitonin|Wird in der Schilddrüse gebildet.
+procalcitonin|Procalcitonin|Steigt bei ernsten bakteriellen Infektionen.
+aso|Antistreptolysin O|Zeigt eine frühere Infektion mit Streptokokken.
+c3|Komplement C3|Teil des Immunsystems.
+c4|Komplement C4|Teil des Immunsystems.
+ceruloplasmin|Coeruloplasmin|Das Eiweiß, das Kupfer transportiert.
+pt|Prothrombinzeit|Gerinnungszeit. Grenzen hängen vom Labor ab.
+thrombin_time|Thrombinzeit|Gerinnungszeit. Grenzen hängen vom Labor ab.
+ca153|CA 15-3|Dient der Nachsorge. Harmlose Ursachen können es erhöhen.
+ca724|CA 72-4|Dient der Nachsorge. Harmlose Ursachen können es erhöhen.
+hcv_ab|Hepatitis-C-Antikörper|Vergleicht die Probe mit dem Grenzwert des Tests. Unter der Grenze deines Labors heißt meist nicht reaktiv: keine Antikörper gefunden. Ein reaktives Ergebnis braucht einen zweiten Test zur Bestätigung.
+hbsag|Hepatitis-B-Oberflächenantigen|Vergleicht die Probe mit dem Grenzwert des Tests. Unter der Grenze deines Labors heißt meist nicht reaktiv: kein Viruseiweiß gefunden. Ein reaktives Ergebnis braucht einen zweiten Test zur Bestätigung.
+hbs_ab|Hepatitis-B-Oberflächenantikörper|Zeigt Schutz vor Hepatitis B, zum Beispiel nach einer Impfung. Labore sehen 10 oder mehr oft als geschützt an.
+hbc_ab|Hepatitis-B-Core-Antikörper|Zeigt früheren oder aktuellen Kontakt mit Hepatitis B. Bei manchen Tests ist eine niedrige Zahl die reaktive, nimm deshalb die Grenze auf deinem Befund.
+hiv_screen|HIV-Suchtest|Vergleicht die Probe mit dem Grenzwert des Tests. Unter der Grenze deines Labors heißt meist nicht reaktiv. Ein reaktives Ergebnis braucht einen zweiten Test zur Bestätigung.
+syphilis_ab|Syphilis-Antikörper|Vergleicht die Probe mit dem Grenzwert des Tests. Er kann nach einer Behandlung lebenslang reaktiv bleiben.
+rubella_igg|Röteln-IgG|Zeigt Schutz vor Röteln. Grenzen hängen vom Test ab, trage deshalb den Bereich deines Labors ein.

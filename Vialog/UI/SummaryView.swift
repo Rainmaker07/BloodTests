@@ -78,38 +78,38 @@ struct SummaryView: View {
 enum SummaryPDF {
     static func make(_ summary: DoctorSummary, includesNormal: Bool) throws -> URL {
         func day(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .omitted) }
-        return try PDFWriter.write(named: "Blood test summary \(Date.now.formatted(.iso8601.year().month().day()))") { pdf in
-            pdf.text("Blood test summary", size: 22, bold: true, gap: 6)
+        return try PDFWriter.write(named: tr("Blood test summary \(Date.now.formatted(.iso8601.year().month().day()))")) { pdf in
+            pdf.text(tr("Blood test summary"), size: 22, bold: true, gap: 6)
             pdf.text(summary.person)
             pdf.text(summary.period)
-            pdf.text("Created on \(day(.now))", color: .darkGray)
+            pdf.text(tr("Created on \(day(.now))"), color: .darkGray)
             if !summary.questions.isEmpty {
-                pdf.heading("Questions")
+                pdf.heading(tr("Questions"))
                 for (index, question) in summary.questions.enumerated() { pdf.text("\(index + 1). \(question)", size: 11.5) }
             }
-            pdf.heading("Outside their range")
-            if summary.outside.isEmpty { pdf.text("None of the latest values.") }
+            pdf.heading(tr("Outside their range"))
+            if summary.outside.isEmpty { pdf.text(tr("None of the latest values.")) }
             for row in summary.outside {
                 pdf.reserve(48)
-                pdf.text("\(row.name): \(row.latest), \(row.status.lowercased())", size: 11.5, bold: true, gap: 1)
-                pdf.text("Range \(row.range). Tested \(day(row.date)).", gap: 1)
-                pdf.text(row.earlier.isEmpty ? "No earlier result." : "Before: \(row.earlier.joined(separator: ", "))", color: .darkGray, gap: 8)
+                pdf.text("\(row.name): \(row.latest), \(row.status.lowercasedFirst)", size: 11.5, bold: true, gap: 1)
+                pdf.text(tr("Range \(row.range). Tested \(day(row.date))."), gap: 1)
+                pdf.text(row.earlier.isEmpty ? tr("No earlier result.") : tr("Before: \(row.earlier.joined(separator: ", "))"), color: .darkGray, gap: 8)
             }
-            pdf.heading("Supplements and medicines")
-            if summary.taking.isEmpty { pdf.text("None entered.") }
+            pdf.heading(tr("Supplements and medicines"))
+            if summary.taking.isEmpty { pdf.text(tr("None entered.")) }
             for item in summary.taking { pdf.text(item) }
             if !summary.body.isEmpty {
-                pdf.heading("Measured at home")
+                pdf.heading(tr("Measured at home"))
                 for item in summary.body { pdf.text(item) }
             }
             if includesNormal, !summary.normal.isEmpty {
-                pdf.heading("Other latest values")
+                pdf.heading(tr("Other latest values"))
                 for row in summary.normal {
-                    pdf.text("\(row.name): \(row.latest) (\(row.status == RangeStatus.normal.label ? row.range : "no range"), \(day(row.date)))", size: 9.5, gap: 2)
+                    pdf.text("\(row.name): \(row.latest) (\(row.status == RangeStatus.normal.label ? row.range : tr("no range")), \(day(row.date)))", size: 9.5, gap: 2)
                 }
             }
             pdf.space(12)
-            pdf.text("Entered by hand or scanned in Vialog. Please check against the original lab reports.", size: 9, color: .darkGray)
+            pdf.text(tr("Entered by hand or scanned in Vialog. Please check against the original lab reports."), size: 9, color: .darkGray)
         }
     }
 }

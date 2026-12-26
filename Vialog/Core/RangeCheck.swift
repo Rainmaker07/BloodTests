@@ -17,17 +17,17 @@ struct Guideline {
     /// Only markers with an agreed published limit. Most others have none: each lab measures its own healthy population.
     static let byMarker: [String: Guideline] = [
         "hemoglobin": Guideline("WHO 2024", male: ValueRange(low: 13, high: nil), female: ValueRange(low: 12, high: nil),
-                                note: "Lower values count as anemia.[f: Pregnancy uses other limits.]"),
+                                note: tr("Lower values count as anemia.[f: Pregnancy uses other limits.]")),
         "ferritin": Guideline("WHO 2020", male: ValueRange(low: 15, high: 200), female: ValueRange(low: 15, high: 150),
-                              note: "For healthy adults. Inflammation raises ferritin."),
-        "glucose": Guideline("ADA 2026", male: ValueRange(low: nil, high: 100), note: "Fasting. Prediabetes starts at 100 mg/dL."),
-        "hba1c": Guideline("ADA 2026", male: ValueRange(low: nil, high: 5.7), note: "Prediabetes starts at 5.7 %."),
+                              note: tr("For healthy adults. Inflammation raises ferritin.")),
+        "glucose": Guideline("ADA 2026", male: ValueRange(low: nil, high: 100), note: tr("Fasting. Prediabetes starts at 100 mg/dL.")),
+        "hba1c": Guideline("ADA 2026", male: ValueRange(low: nil, high: 5.7), note: tr("Prediabetes starts at 5.7 percent.")),
         "ldl": Guideline("ESC/EAS", male: ValueRange(low: nil, high: 116),
-                         note: "Goal for people at low heart risk. At higher risk it is 100, 70 or 55 mg/dL."),
+                         note: tr("Goal for people at low heart risk. At higher risk it is 100, 70 or 55 mg/dL.")),
         "nonhdl": Guideline("ESC/EAS", male: ValueRange(low: nil, high: 146),
-                            note: "The LDL goal for low heart risk plus 30 mg/dL. At higher risk it is lower."),
+                            note: tr("The LDL goal for low heart risk plus 30 mg/dL. At higher risk it is lower.")),
         "egfr": Guideline("KDIGO 2024", male: ValueRange(low: 60, high: nil),
-                          note: "Below 60 for over three months points to kidney disease. From 60 to 89 is usually fine without other signs.")
+                          note: tr("Below 60 for over three months points to kidney disease. From 60 to 89 is usually fine without other signs."))
     ]
 }
 
@@ -83,14 +83,14 @@ struct RangeCheck: Equatable {
     func summary(unit: UnitOption, locale: Locale = .current) -> String {
         guard !isInLine else {
             let sources = Set(limits.compactMap(\.source)).sorted()
-            return sources.isEmpty ? "Lab range is in line with typical adult limits" : "Lab range is in line with \(sources.joined(separator: ", ")) limits"
+            return sources.isEmpty ? tr("Lab range is in line with typical adult limits") : tr("Lab range is in line with \(sources.joined(separator: ", ")) limits")
         }
         var parts = differences.map { limit -> String in
-            let direction = limit.lab > limit.reference ? "higher" : "lower"
-            let origin = limit.source.map { "the \($0) limit" } ?? "the typical limit"
-            return "The lab's \(limit.isUpper ? "upper" : "lower") limit is \(direction) than \(origin) of \(Num.text(unit.fromBase(limit.reference), locale: locale)) \(unit.symbol)."
+            let direction = limit.lab > limit.reference ? tr("higher") : tr("lower")
+            let origin = limit.source.map { tr("the \($0) limit") } ?? tr("the typical limit")
+            return tr("The lab's \(limit.isUpper ? tr("upper limit") : tr("lower limit")) is \(direction) than \(origin) of \(Num.text(unit.fromBase(limit.reference), locale: locale)) \(unit.symbol).")
         }
-        if changesStatus { parts.append("By that limit this result would be: \(referenceStatus.label).") }
+        if changesStatus { parts.append(tr("By that limit this result would be: \(referenceStatus.label).")) }
         return parts.joined(separator: " ")
     }
 }

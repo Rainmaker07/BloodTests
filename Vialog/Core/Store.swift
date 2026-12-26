@@ -40,7 +40,7 @@ final class Store {
     @discardableResult
     func update(_ change: (inout AppData) -> Void) -> Bool {
         guard loadError == nil else {
-            saveError = "Your saved data could not be read, so nothing was changed."
+            saveError = tr("Your saved data could not be read, so nothing was changed.")
             return false
         }
         var copy = data

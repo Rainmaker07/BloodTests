@@ -86,9 +86,9 @@ struct OverviewView: View {
                         DisclaimerNote(profile: profile)
                     }
                     .card()
-                    section("Needs attention first", overview.urgent)
-                    section("Results that fit together", overview.patterns)
-                    section(overview.patterns.isEmpty ? "Worth a look" : "Also worth a look", overview.others)
+                    section(tr("Needs attention first"), overview.urgent)
+                    section(tr("Results that fit together"), overview.patterns)
+                    section(overview.patterns.isEmpty ? tr("Worth a look") : tr("Also worth a look"), overview.others)
                     if !overview.diet.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             Text("Getting enough on \(profile.eating.phrase)").font(.headline)
@@ -122,7 +122,7 @@ struct OverviewView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             } else {
-                EmptyNote(title: "Nothing to assess yet", symbol: "text.magnifyingglass", text: "Add a test with at least one result that has a normal range.")
+                EmptyNote(title: tr("Nothing to assess yet"), symbol: "text.magnifyingglass", text: tr("Add a test with at least one result that has a normal range."))
                     .padding(.horizontal, 20)
             }
         }

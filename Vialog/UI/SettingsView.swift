@@ -16,7 +16,7 @@ struct SettingsView: View {
     @State private var table: SharedFile?
     @State private var icon = UIApplication.shared.alternateIconName
 
-    private let icons: [(name: String?, label: String)] = [(nil, "Two drops"), ("IconDrop", "Glass drop"), ("IconVial", "Vial")]
+    private let icons: [(name: String?, label: String)] = [(nil, tr("Two drops")), ("IconDrop", tr("Glass drop")), ("IconVial", tr("Vial"))]
 
     private let exampleUnit = UnitOption(symbol: "", factor: 1, offset: 0)
     private let example = RangeScale(Evaluation(value: 91, range: ValueRange(low: 80, high: 100), origin: .automatic))
@@ -142,7 +142,7 @@ struct SettingsView: View {
         } header: {
             Text("Share with another phone")
         } footer: {
-            Text(receiveError ?? "Sends one person as an encrypted file, for example by AirDrop. The other phone merges it with what it already has.")
+            Text(receiveError ?? tr("Sends one person as an encrypted file, for example by AirDrop. The other phone merges it with what it already has."))
                 .foregroundStyle(receiveError == nil ? Color.secondary : Color.outside)
         }
     }
@@ -154,7 +154,7 @@ struct LockToggle: View {
 
     var body: some View {
         Toggle("Lock with Face ID", systemImage: "faceid", isOn: Binding(get: { isOn }, set: { on in
-            Task { if await AppLock.authenticate(on ? "Turn on the lock" : "Turn off the lock") { isOn = on } }
+            Task { if await AppLock.authenticate(on ? tr("Turn on the lock") : tr("Turn off the lock")) { isOn = on } }
         }))
     }
 }
@@ -195,7 +195,7 @@ struct ProfileEditor: View {
                     NavigationLink {
                         BackgroundPicker(chosen: $backgrounds)
                     } label: {
-                        LabeledContent("Ethnic background", value: backgrounds.isEmpty ? "Not given"
+                        LabeledContent("Ethnic background", value: backgrounds.isEmpty ? tr("Not given")
                             : Background.allCases.filter(backgrounds.contains).map(\.label).joined(separator: ", "))
                     }
                 } footer: {
@@ -206,16 +206,16 @@ struct ProfileEditor: View {
                     NavigationLink {
                         ConditionPicker(chosen: $conditions)
                     } label: {
-                        LabeledContent("Known illnesses", value: conditions.isEmpty ? "None given"
+                        LabeledContent("Known illnesses", value: conditions.isEmpty ? tr("None given")
                             : Condition.allCases.filter(conditions.contains).map(\.label).joined(separator: ", "))
                     }
                 } footer: {
-                    Text(sex == .female ? "Optional. In pregnancy, the automatic ranges and most suggestions are switched off, because they do not fit." : "Optional. Adds notes and warnings that fit an illness a doctor has found.")
+                    Text(sex == .female ? tr("Optional. In pregnancy, the automatic ranges and most suggestions are switched off, because they do not fit.") : tr("Optional. Adds notes and warnings that fit an illness a doctor has found."))
                 }
                 if profile != nil { Button("Delete this person", role: .destructive) { asksToDelete = true } }
             }
             .formBackground()
-            .navigationTitle(profile == nil ? "New person" : "Edit person")
+            .navigationTitle(profile == nil ? tr("New person") : tr("Edit person"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
@@ -315,7 +315,7 @@ struct ReminderEditor: View {
     @State private var date: Date
     @State private var denied = false
 
-    init(title: String = "Repeat blood test", date: Date? = nil) {
+    init(title: String = tr("Repeat blood test"), date: Date? = nil) {
         _title = State(initialValue: title)
         _date = State(initialValue: date ?? Calendar.current.date(byAdding: .month, value: 3, to: .now) ?? .now)
     }
@@ -327,8 +327,8 @@ struct ReminderEditor: View {
                     TextField("Reminder", text: $title)
                     DatePicker("When", selection: $date, in: Date.now...)
                 } footer: {
-                    Text(denied ? "Notifications are off. Allow them for Vialog in the Settings app, then try again."
-                                : "The notification does not show what the reminder is about.")
+                    Text(denied ? tr("Notifications are off. Allow them for Vialog in the Settings app, then try again.")
+                                : tr("The notification does not show what the reminder is about."))
                 }
             }
             .formBackground()
@@ -406,7 +406,7 @@ struct BackupView: View {
             if isWorking { HStack { ProgressView(); Text("Working") } }
         }
         .formBackground()
-        .navigationTitle(canCreate ? "Backup and restore" : "Restore a backup")
+        .navigationTitle(canCreate ? tr("Backup and restore") : tr("Restore a backup"))
         .toolbar { if !canCreate { ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } } } }
         .fileExporter(isPresented: $exports, document: file, contentType: .data,
                       defaultFilename: "Vialog \(Date.now.formatted(.iso8601.year().month().day())).vialog") { result in
@@ -415,7 +415,7 @@ struct BackupView: View {
             case .success:
                 password = ""
                 repeated = ""
-                message = "Backup saved. Keep the password somewhere safe."
+                message = tr("Backup saved. Keep the password somewhere safe.")
             case .failure(let error): message = error.localizedDescription
             }
         }
@@ -425,7 +425,7 @@ struct BackupView: View {
                 do {
                     guard try store.restore(data) else { return }
                     restorePassword = ""
-                    message = "Backup restored."
+                    message = tr("Backup restored.")
                     Task { 
                         await Reminders.rescheduleAll(data.reminders)
                         await Reminders.syncDaily(data.intakes ?? [])

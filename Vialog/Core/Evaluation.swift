@@ -4,10 +4,10 @@ enum RangeOrigin {
     case lab, personal, automatic, none
     var label: String {
         switch self {
-        case .lab: return "From this lab report"
-        case .personal: return "Your own range"
-        case .automatic: return "Automatic, typical adult range"
-        case .none: return "No range set"
+        case .lab: return tr("From this lab report")
+        case .personal: return tr("Your own range")
+        case .automatic: return tr("Automatic, typical adult range")
+        case .none: return tr("No range set")
         }
     }
 }

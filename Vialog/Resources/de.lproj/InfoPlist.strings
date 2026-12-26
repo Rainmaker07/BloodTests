@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Vialog verwendet die Kamera, um Laborbefunde zu scannen. Bilder werden auf deinem iPhone gelesen und nie hochgeladen.";
+"NSFaceIDUsageDescription" = "Vialog verwendet Face ID, um deine Ergebnisse privat zu halten.";
+"NSHealthShareUsageDescription" = "Vialog liest Blutdruck, Gewicht und Taille, wenn du sie importierst.";
+"NSHealthUpdateUsageDescription" = "Vialog sichert Blutdruck, Gewicht und Taille in Apple Health, wenn du das einschaltest.";

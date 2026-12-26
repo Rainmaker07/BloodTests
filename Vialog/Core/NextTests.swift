@@ -11,7 +11,7 @@ struct NextTest: Identifiable, Hashable {
     /// A sensible day for a reminder. Nil if it should not wait.
     let due: Date?
 
-    var reminderTitle: String { "Blood test: \(title)" }
+    var reminderTitle: String { tr("Blood test: \(title)") }
 }
 
 /// Fixed rules, no diagnosis. Times are what is often done; a doctor may choose others.
@@ -24,19 +24,19 @@ enum NextTests {
     }
 
     private static let groups = [
-        Group(id: "minerals", title: "Minerals", markerIDs: ["potassium", "sodium", "calcium", "magnesium"], weeks: 2),
-        Group(id: "kidneys", title: "Kidney values", markerIDs: ["creatinine", "egfr", "cystatin_c", "urea", "bun"], weeks: 2),
-        Group(id: "inflammation", title: "Inflammation values", markerIDs: ["crp", "hscrp", "esr"], weeks: 3),
-        Group(id: "cells", title: "Blood count", markerIDs: ["wbc", "neutrophils", "neutrophils_pct", "lymphocytes", "lymphocytes_pct", "eosinophils", "eosinophils_pct", "platelets"], weeks: 4),
-        Group(id: "clotting", title: "Clotting values", markerIDs: ["aptt", "pt", "inr", "quick"], weeks: 4),
-        Group(id: "thyroid", title: "Thyroid values", markerIDs: ["tsh", "ft4", "ft3"], weeks: 8),
-        Group(id: "liver", title: "Liver values", markerIDs: ["alt", "ast", "ggt", "alp", "bilirubin"], weeks: 8),
-        Group(id: "iron", title: "Iron and hemoglobin", markerIDs: ["ferritin", "iron", "tsat", "transferrin", "tibc", "hemoglobin", "hematocrit", "mcv", "mch"], weeks: 12),
-        Group(id: "b12", title: "Vitamin B12", markerIDs: ["b12", "holotc", "homocysteine"], weeks: 12),
-        Group(id: "folate", title: "Folate", markerIDs: ["folate"], weeks: 12),
-        Group(id: "vitamin_d", title: "Vitamin D", markerIDs: ["vitamin_d"], weeks: 12),
-        Group(id: "cholesterol", title: "Cholesterol and blood fats", markerIDs: ["ldl", "nonhdl", "cholesterol", "hdl", "triglycerides", "apob"], weeks: 12),
-        Group(id: "sugar", title: "Blood sugar", markerIDs: ["hba1c", "glucose"], weeks: 12)
+        Group(id: "minerals", title: tr("Minerals"), markerIDs: ["potassium", "sodium", "calcium", "magnesium"], weeks: 2),
+        Group(id: "kidneys", title: tr("Kidney values"), markerIDs: ["creatinine", "egfr", "cystatin_c", "urea", "bun"], weeks: 2),
+        Group(id: "inflammation", title: tr("Inflammation values"), markerIDs: ["crp", "hscrp", "esr"], weeks: 3),
+        Group(id: "cells", title: tr("Blood count"), markerIDs: ["wbc", "neutrophils", "neutrophils_pct", "lymphocytes", "lymphocytes_pct", "eosinophils", "eosinophils_pct", "platelets"], weeks: 4),
+        Group(id: "clotting", title: tr("Clotting values"), markerIDs: ["aptt", "pt", "inr", "quick"], weeks: 4),
+        Group(id: "thyroid", title: tr("Thyroid values"), markerIDs: ["tsh", "ft4", "ft3"], weeks: 8),
+        Group(id: "liver", title: tr("Liver values"), markerIDs: ["alt", "ast", "ggt", "alp", "bilirubin"], weeks: 8),
+        Group(id: "iron", title: tr("Iron and hemoglobin"), markerIDs: ["ferritin", "iron", "tsat", "transferrin", "tibc", "hemoglobin", "hematocrit", "mcv", "mch"], weeks: 12),
+        Group(id: "b12", title: tr("Vitamin B12"), markerIDs: ["b12", "holotc", "homocysteine"], weeks: 12),
+        Group(id: "folate", title: tr("Folate"), markerIDs: ["folate"], weeks: 12),
+        Group(id: "vitamin_d", title: tr("Vitamin D"), markerIDs: ["vitamin_d"], weeks: 12),
+        Group(id: "cholesterol", title: tr("Cholesterol and blood fats"), markerIDs: ["ldl", "nonhdl", "cholesterol", "hdl", "triglycerides", "apob"], weeks: 12),
+        Group(id: "sugar", title: tr("Blood sugar"), markerIDs: ["hba1c", "glucose"], weeks: 12)
     ]
 
     /// Medicines after which some values are usually watched, by substance id.
@@ -71,11 +71,11 @@ enum NextTests {
             guard let last = points.map(\.test.date).max() else { continue }
             left.removeAll { group.markerIDs.contains($0.marker.id) }
             if points.contains(where: { Warning.text(for: $0) != nil }) {
-                add(NextTest(id: group.id, title: group.title, text: "\(names(points)) far outside the usual range. Do not wait for a reminder. If nobody has explained it to you, contact a doctor today.",
+                add(NextTest(id: group.id, title: group.title, text: tr("\(names(points)) far outside the usual range. Do not wait for a reminder. If nobody has explained it to you, contact a doctor today."),
                              reason: .urgent, markerIDs: group.markerIDs, due: nil))
             } else {
                 let due = max(last.addingTimeInterval(Double(group.weeks) * 7 * day), today.addingTimeInterval(7 * day))
-                add(NextTest(id: group.id, title: group.title, text: "Outside the range or worth a look: \(names(points)). Often repeated after about \(group.weeks) weeks. Your doctor may choose another time.",
+                add(NextTest(id: group.id, title: group.title, text: tr("Outside the range or worth a look: \(names(points)). Often repeated after about \(group.weeks) weeks. Your doctor may choose another time."),
                              reason: .outside, markerIDs: group.markerIDs, due: due))
             }
         }
@@ -86,7 +86,7 @@ enum NextTests {
             guard let substance = Substance.matching(intake.name) else { continue }
             for id in watched[substance.id] ?? [] {
                 guard let marker = Catalog.byID[id], newest([id]).map({ today.timeIntervalSince($0) > 365 * day }) ?? true else { continue }
-                add(NextTest(id: id, title: marker.name, text: "You take \(intake.name), and there is no result from the last 12 months. Ask your doctor whether it should be checked.",
+                add(NextTest(id: id, title: marker.name, text: tr("You take \(intake.name), and there is no result from the last 12 months. Ask your doctor whether it should be checked."),
                              reason: .untested, markerIDs: [id], due: soon))
             }
         }
@@ -95,8 +95,8 @@ enum NextTests {
         for guide in DietGuide.all(for: profile.audience) where !guide.markerIDs.isEmpty && guide.id != "protein" {
             let last = newest(guide.markerIDs)
             if let last, today.timeIntervalSince(last) <= 365 * day { continue }
-            let text = last.map { "The last result is from \($0.formatted(date: .abbreviated, time: .omitted)). On \(profile.eating.phrase), a check about once a year makes sense." }
-                ?? "No result yet. This is harder to get on \(profile.eating.phrase), so ask your doctor about a test."
+            let text = last.map { tr("The last result is from \($0.formatted(date: .abbreviated, time: .omitted)). On \(profile.eating.phrase), a check about once a year makes sense.") }
+                ?? tr("No result yet. This is harder to get on \(profile.eating.phrase), so ask your doctor about a test.")
             add(NextTest(id: guide.id, title: guide.name, text: text, reason: last == nil ? .untested : .old, markerIDs: guide.markerIDs, due: soon))
         }
 
@@ -105,7 +105,7 @@ enum NextTests {
             for group in groups where ["cholesterol", "sugar"].contains(group.id) {
                 let last = newest(group.markerIDs)
                 if let last, today.timeIntervalSince(last) <= 3 * 365 * day { continue }
-                add(NextTest(id: group.id, title: group.title, text: "\(last == nil ? "No result yet." : "The last result is more than three years old.") In Germany, public health insurance pays for a check-up every three years from the age of 35, which includes this.",
+                add(NextTest(id: group.id, title: group.title, text: tr("\(last == nil ? tr("No result yet.") : tr("The last result is more than three years old.")) In Germany, public health insurance pays for a check-up every three years from the age of 35, which includes this."),
                              reason: last == nil ? .untested : .old, markerIDs: group.markerIDs, due: soon))
             }
         }
@@ -113,21 +113,21 @@ enum NextTests {
         let backgrounds = Set(profile.backgrounds ?? [])
         func never(_ ids: [String]) -> Bool { !latest.contains { ids.contains($0.marker.id) } }
         if (25..<35).contains(age), !backgrounds.isDisjoint(with: [.southAsian, .eastAsian]), never(["hba1c", "glucose"]) {
-            add(NextTest(id: "sugar", title: "Blood sugar", text: "No result yet. UK guidance advises checking the diabetes risk of people with a South Asian or Chinese background from the age of 25, and a blood test above a BMI of 23.",
+            add(NextTest(id: "sugar", title: tr("Blood sugar"), text: tr("No result yet. UK guidance advises checking the diabetes risk of people with a South Asian or Chinese background from the age of 25, and a blood test above a BMI of 23."),
                          reason: .untested, markerIDs: ["hba1c", "glucose"], due: soon))
         }
         if never(["lpa", "lpa_mass"]) {
-            let more = backgrounds.isDisjoint(with: [.black, .southAsian]) ? "" : " It is higher on average with African or South Asian ancestry."
-            add(NextTest(id: "lpa", title: "Lipoprotein(a)", text: "No result yet. European guidelines suggest measuring this inherited heart risk once in every adult's life.\(more) Ask your doctor, as insurance may not pay for it.",
+            let more = backgrounds.isDisjoint(with: [.black, .southAsian]) ? "" : tr(" It is higher on average with African or South Asian ancestry.")
+            add(NextTest(id: "lpa", title: tr("Lipoprotein(a)"), text: tr("No result yet. European guidelines suggest measuring this inherited heart risk once in every adult's life.\(more) Ask your doctor, as insurance may not pay for it."),
                          reason: .untested, markerIDs: ["lpa", "lpa_mass"], due: soon))
         }
         if age >= 35, never(["hbsag", "hcv_ab"]) {
-            add(NextTest(id: "hepatitis", title: "Hepatitis B and C", text: "No result yet. In Germany, public health insurance pays for this test once from the age of 35, as part of the check-up.",
+            add(NextTest(id: "hepatitis", title: tr("Hepatitis B and C"), text: tr("No result yet. In Germany, public health insurance pays for this test once from the age of 35, as part of the check-up."),
                          reason: .untested, markerIDs: ["hbsag", "hcv_ab"], due: soon))
         }
         let prostateAge = backgrounds.contains(.black) ? 45 : 50
         if profile.sex == .male, (prostateAge...70).contains(age), never(["psa"]) {
-            add(NextTest(id: "psa", title: "PSA (prostate)", text: "No result yet. European guidelines say men can choose this test from 50, or from 45 with African ancestry or prostate cancer in the family. It can find cancer early, but also leads to false alarms and treatment nobody needed. Talk about both sides with your doctor before you decide.",
+            add(NextTest(id: "psa", title: tr("PSA (prostate)"), text: tr("No result yet. European guidelines say men can choose this test from 50, or from 45 with African ancestry or prostate cancer in the family. It can find cancer early, but also leads to false alarms and treatment nobody needed. Talk about both sides with your doctor before you decide."),
                          reason: .untested, markerIDs: ["psa"], due: soon))
         }
         // Keeps the order within each reason.

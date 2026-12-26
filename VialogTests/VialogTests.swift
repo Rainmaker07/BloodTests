@@ -1573,6 +1573,56 @@ final class PersonTests: XCTestCase {
     }
 }
 
+final class GermanTests: XCTestCase {
+    /// The same line in both languages, for every line of the app's text files.
+    private func pairs(_ file: String) throws -> [(english: String, german: String)] {
+        let english = Catalog.english(file)
+        return Array(zip(english, try XCTUnwrap(Translation.german[file]).applied(to: english)))
+    }
+
+    func testEveryLineIsTranslatedAndReadable() throws {
+        for file in Translation.german.keys {
+            for (english, german) in try pairs(file) {
+                XCTAssertNotEqual(english, german, "\(file): \(english.prefix(40))")
+                let pieces = german.components(separatedBy: "[").dropFirst()
+                for piece in pieces {
+                    let tags = piece.prefix { $0 != ":" }.split(separator: ",").map(String.init)
+                    XCTAssertTrue(Set(tags).isSubset(of: Audience.allTags), "\(file): \(piece.prefix(30))")
+                    XCTAssertTrue(piece.contains("]"), "\(file): \(piece.prefix(30))")
+                }
+            }
+        }
+        for (english, german) in try pairs("markers") {
+            let one = try XCTUnwrap(Catalog.parseLine(english)), other = try XCTUnwrap(Catalog.parseLine(german))
+            XCTAssertEqual(one.units, other.units)
+            XCTAssertEqual(one.rules, other.rules)
+            XCTAssertTrue(other.aliases.contains(one.name))
+        }
+        for (english, german) in try pairs("intakes") {
+            XCTAssertEqual(Substance.parseLine(english)?.markerIDs, try XCTUnwrap(Substance.parseLine(german)).markerIDs)
+        }
+        for (_, german) in try pairs("advice") { XCTAssertNotNil(Advice.parseLine(german), String(german.prefix(40))) }
+        for (_, german) in try pairs("factors") { XCTAssertNotNil(PersonalFactor.parseLine(german), String(german.prefix(40))) }
+    }
+
+    /// Reports have to be read the same way when the phone is set to German.
+    func testReportsAreReadWithGermanNames() throws {
+        let markers = try pairs("markers").compactMap { Catalog.parseLine($0.german) }
+        XCTAssertEqual(markers.count, Catalog.markers.count)
+        for (text, id) in [("Hämoglobin 14,8 g/dl 13,5 - 17,5", "hemoglobin"), ("Ferritin 88 ng/ml 30 - 400", "ferritin"), ("Potassium 4.2 mmol/L 3.5 - 5.1", "potassium")] {
+            let found = LabParser.parse([ScannedLine(text: text)], country: .germany, markers: markers)
+            XCTAssertEqual(found.first?.markerID, id, text)
+        }
+    }
+
+    func testAppTextsAreThere() throws {
+        let path = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj"))
+        let german = try XCTUnwrap(Bundle(path: path))
+        XCTAssertEqual(german.localizedString(forKey: "Settings", value: nil, table: nil), "Einstellungen")
+        XCTAssertEqual(german.localizedString(forKey: "Harder to get on your diet", value: nil, table: nil), "Bei deiner Ernährung schwerer zu bekommen")
+    }
+}
+
 final class ChangesTests: XCTestCase {
     @MainActor
     func testWhatMovedSinceTheLastTest() throws {

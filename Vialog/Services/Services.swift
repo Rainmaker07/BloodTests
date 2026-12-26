@@ -34,7 +34,7 @@ final class AppLock {
         guard isLocked, !isAsking else { return }
         isAsking = true
         defer { isAsking = false }
-        guard await Self.authenticate("Unlock your blood test results") else { return }
+        guard await Self.authenticate(tr("Unlock your blood test results")) else { return }
         isLocked = false
         hasUnlocked = true
         hideCover()
@@ -69,7 +69,7 @@ enum Reminders {
         let content = UNMutableNotificationContent()
         // Kept vague on purpose: this shows on the lock screen.
         content.title = "Vialog"
-        content.body = "You have a reminder. Open the app to see it."
+        content.body = tr("You have a reminder. Open the app to see it.")
         content.sound = .default
         let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: reminder.date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: when, repeats: false)
@@ -97,7 +97,7 @@ enum Reminders {
         for minutes in Set(intakes.filter { $0.isActive(on: .now) }.compactMap(\.remindAt)) {
             let content = UNMutableNotificationContent()
             content.title = "Vialog"
-            content.body = "Time for your daily check. Open the app to see it."
+            content.body = tr("Time for your daily check. Open the app to see it.")
             content.sound = .default
             let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: minutes / 60, minute: minutes % 60), repeats: true)
             try? await center.add(UNNotificationRequest(identifier: "\(prefix)\(minutes)", content: content, trigger: trigger))
@@ -120,15 +120,15 @@ struct ReportRow {
 
 enum ReportPDF {
     static func make(profile: Profile, test: BloodTest, rows: [ReportRow]) throws -> URL {
-        try PDFWriter.write(named: "Blood test \(test.date.formatted(.iso8601.year().month().day()))") { pdf in
-            pdf.text("Blood test results", size: 22, bold: true, gap: 6)
-            pdf.text("\(profile.name), born \(profile.birthDate.formatted(date: .abbreviated, time: .omitted)), \(profile.sex.label.lowercased())")
-            let details = [test.date.formatted(date: .long, time: .omitted), test.location, test.fasting ? "fasting" : nil]
+        try PDFWriter.write(named: tr("Blood test \(test.date.formatted(.iso8601.year().month().day()))")) { pdf in
+            pdf.text(tr("Blood test results"), size: 22, bold: true, gap: 6)
+            pdf.text(tr("\(profile.name), born \(profile.birthDate.formatted(date: .abbreviated, time: .omitted)), \(profile.sex.label.lowercasedFirst)"))
+            let details = [test.date.formatted(date: .long, time: .omitted), test.location, test.fasting ? tr("fasting") : nil]
             pdf.text(details.compactMap { $0 }.joined(separator: ", "), gap: 14)
-            pdf.table(columns: [(48, 185), (240, 105), (350, 130), (485, 70)], titles: ["Marker", "Result", "Range", "Status"],
+            pdf.table(columns: [(48, 185), (240, 105), (350, 130), (485, 70)], titles: [tr("Marker"), tr("Result"), tr("Range"), tr("Status")],
                       rows: rows.map { ([$0.name, $0.value, $0.range, $0.status.label], $0.status.isOutside) })
             pdf.space(12)
-            pdf.text("Entered by hand or scanned in Vialog. Check against the original lab report.", size: 9, color: .darkGray)
+            pdf.text(tr("Entered by hand or scanned in Vialog. Check against the original lab report."), size: 9, color: .darkGray)
         }
     }
 }

@@ -8,10 +8,10 @@ enum Backup {
         case notABackup, wrongPassword, newerVersion, keyDerivation
         var errorDescription: String? {
             switch self {
-            case .notABackup: return "This file is not a Vialog backup."
-            case .wrongPassword: return "The password is wrong, or the file is damaged."
-            case .newerVersion: return "This backup was made by a newer version of Vialog."
-            case .keyDerivation: return "The backup could not be encrypted."
+            case .notABackup: return tr("This file is not a Vialog backup.")
+            case .wrongPassword: return tr("The password is wrong, or the file is damaged.")
+            case .newerVersion: return tr("This backup was made by a newer version of Vialog.")
+            case .keyDerivation: return tr("The backup could not be encrypted.")
             }
         }
     }

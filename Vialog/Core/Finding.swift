@@ -7,9 +7,9 @@ enum Finding: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .nonReactive: return "Non-reactive"
-        case .borderline: return "Borderline"
-        case .reactive: return "Reactive"
+        case .nonReactive: return tr("Non-reactive")
+        case .borderline: return tr("Borderline")
+        case .reactive: return tr("Reactive")
         }
     }
 

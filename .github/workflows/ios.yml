@@ -51,6 +51,12 @@ jobs:
             -destination "platform=iOS Simulator,id=$device" \
             -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" -derivedDataPath "$RUNNER_TEMP/Derived" \
             CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/test.log"
+      - name: Look for texts without a German translation
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          xcodebuild -exportLocalizations -project Vialog.xcodeproj -localizationPath "$RUNNER_TEMP/texts" -exportLanguage de CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/texts.log" 2>&1 || tail -30 "$RUNNER_TEMP/texts.log"
+          python3 .github/untranslated.py "$(find "$RUNNER_TEMP/texts" -name '*.xliff' | head -1)"
       # Every screen with made-up data, to check the design. The repository is public, so never use real results here.
       - name: Take pictures of every screen
         continue-on-error: true
@@ -64,13 +70,14 @@ jobs:
           xcrun simctl install "$DEVICE" "$app"
           shot() {
             xcrun simctl terminate "$DEVICE" "$id" 2>/dev/null || true
-            xcrun simctl launch "$DEVICE" "$id" -demoScreen "$2" >/dev/null
+            xcrun simctl launch "$DEVICE" "$id" -demoScreen "$2" ${3:+-AppleLanguages "($3)" -AppleLocale "${3}_DE"} >/dev/null
             sleep 4
             xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/screens/$1.png" >/dev/null 2>&1
             sips -Z 1300 -s format jpeg -s formatOptions 70 "$RUNNER_TEMP/screens/$1.png" --out "$RUNNER_TEMP/screens/$1.jpg" >/dev/null
             rm "$RUNNER_TEMP/screens/$1.png"
           }
           for screen in home tests markers supplements test marker assessment next summary compare body settings editor person intake welcome; do shot "$screen" "$screen"; done
+          for screen in home marker supplements assessment settings editor body welcome; do shot "$screen-german" "$screen" de; done
           xcrun simctl ui "$DEVICE" appearance dark
           for screen in home marker supplements; do shot "$screen-dark" "$screen"; done
           xcrun simctl ui "$DEVICE" appearance light

@@ -92,7 +92,7 @@ struct LoadErrorView: View {
         ZStack {
             AppBackground()
             VStack(spacing: 20) {
-                ContentUnavailableView("Your results could not be opened", systemImage: "exclamationmark.triangle",
+                ContentUnavailableView(tr("Your results could not be opened"), systemImage: "exclamationmark.triangle",
                                        description: Text("Nothing was changed or deleted. \(message)"))
                 Button("Try again") { store.load() }.buttonStyle(.glassProminent)
             }

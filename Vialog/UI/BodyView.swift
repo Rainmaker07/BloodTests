@@ -30,7 +30,7 @@ struct BodyView: View {
             HStack {
                 Label(kind.label, systemImage: kind.symbol).font(.headline)
                 Spacer()
-                Button("Add \(kind.label.lowercased())", systemImage: "plus") { added = kind }.labelStyle(.iconOnly).buttonStyle(.glass)
+                Button("Add \(kind.label.asNoun)", systemImage: "plus") { added = kind }.labelStyle(.iconOnly).buttonStyle(.glass)
             }
             if let last = items.last {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -119,12 +119,12 @@ struct BodyValueEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent(kind == .bloodPressure ? "Upper number" : kind.label) { field($first) }
+                    LabeledContent(kind == .bloodPressure ? tr("Upper number") : kind.label) { field($first) }
                     if kind == .bloodPressure { LabeledContent("Lower number") { field($second) } }
                     DatePicker("When", selection: $date, in: ...Date.now)
                 } footer: {
-                    Text(kind == .waist ? "Measure halfway between the lowest rib and the top of the hip, after breathing out."
-                         : kind == .bloodPressure ? "Sit quietly for five minutes first, with your arm supported at the height of your heart." : "Best measured at the same time of day.")
+                    Text(kind == .waist ? tr("Measure halfway between the lowest rib and the top of the hip, after breathing out.")
+                         : kind == .bloodPressure ? tr("Sit quietly for five minutes first, with your arm supported at the height of your heart.") : tr("Best measured at the same time of day."))
                 }
             }
             .formBackground()

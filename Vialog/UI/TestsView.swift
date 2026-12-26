@@ -10,7 +10,7 @@ struct TestsView: View {
                 let tests = store.tests(for: profile)
                 LazyVStack(spacing: 14) {
                     if tests.isEmpty {
-                        EmptyNote(title: "No tests yet", symbol: "calendar", text: "Each blood test you add appears here, newest first.")
+                        EmptyNote(title: tr("No tests yet"), symbol: "calendar", text: tr("Each blood test you add appears here, newest first."))
                     }
                     ForEach(tests) { test in
                         NavigationLink { TestDetailView(testID: test.id) } label: {
@@ -55,7 +55,7 @@ private struct TimelineCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(test.date.formatted(date: .long, time: .omitted)).font(isNewest ? .title2.bold() : .headline)
                 if !test.title.isEmpty { Text(test.title).font(.subheadline) }
-                Text("\(test.location), \(points.count) markers, \(outside.isEmpty ? "all in range" : "\(outside.count) outside range")")
+                Text("\(test.location), \(points.count) markers, \(outside.isEmpty ? tr("all in range") : tr("\(outside.count) outside range"))")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if isNewest {
                     ForEach(outside.prefix(4)) { point in ChangeRow(point: point, previous: store.previous(to: point, profile: profile)) }
@@ -105,14 +105,14 @@ struct TestDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         if !test.title.isEmpty { Text(test.title).font(.headline) }
-                        Text(test.fasting ? "\(test.location), fasting" : test.location).foregroundStyle(.secondary)
+                        Text(test.fasting ? tr("\(test.location), fasting") : test.location).foregroundStyle(.secondary)
                         if test.isPregnant == true { Text("Taken in pregnancy. Automatic ranges are off for this test.").font(.subheadline) }
                         if let day = test.cycleDay { Text("Day \(day) of the cycle").font(.subheadline) }
                         if !test.note.isEmpty { Text(test.note) }
                     }
                     if let attachments = test.attachments, !attachments.isEmpty { originals(attachments) }
                     let outside = points.filter { $0.evaluation.status.isOutside }
-                    if !outside.isEmpty { section("Outside range", outside, profile: profile) }
+                    if !outside.isEmpty { section(tr("Outside range"), outside, profile: profile) }
                     ForEach(BodySystem.allCases) { system in
                         let rest = points.filter { $0.marker.system == system && !$0.evaluation.status.isOutside }
                         if !rest.isEmpty { section(system.label, rest, profile: profile) }
@@ -174,14 +174,14 @@ struct TestDetailView: View {
     }
 
     private func before(_ point: HistoryPoint, profile: Profile) -> String? {
-        store.previous(to: point, profile: profile).map { "Before: \($0.evaluation.text(in: store.displayUnit(point.marker)))" }
+        store.previous(to: point, profile: profile).map { tr("Before: \($0.evaluation.text(in: store.displayUnit(point.marker)))") }
     }
 
     private func share(_ test: BloodTest, profile: Profile, points: [HistoryPoint]) {
         let rows = points.map { point in
             let unit = point.marker.unit(point.result.unit) ?? point.marker.baseUnit
             return ReportRow(
-                name: point.marker.name + (point.result.isCalculated ? " (calculated)" : ""),
+                name: point.marker.name + (point.result.isCalculated ? tr(" (calculated)") : ""),
                 value: point.evaluation.isWordOnly ? point.evaluation.text(in: unit) : "\(point.result.valueText) \(unit.symbol)",
                 range: point.evaluation.range?.map(unit.fromBase).text() ?? "",
                 status: point.evaluation.status

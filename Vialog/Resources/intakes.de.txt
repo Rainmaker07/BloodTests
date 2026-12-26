@@ -1,0 +1,37 @@
+# German texts for intakes.txt. The first fields name the line there.
+b12|Vitamin B12|Erhöht Vitamin B12 im Blut schon bald nach dem Start. Behandelst du einen Mangel, frag, wann der nächste Test sinnvoll ist.
+iron|Eisen|Ferritin steigt langsam über Monate. Eisen im Blut steigt nach einer Tablette für einige Stunden. Frag deshalb, ob du sie erst nach der Blutabnahme nehmen sollst.
+vitamin_d|Vitamin D|Der Wert pendelt sich nach etwa drei Monaten mit gleicher Dosis ein. Zu viel kann Kalzium erhöhen.
+folic_acid|Folsäure|Erhöht Folat schnell. Sie kann einen Mangel an Vitamin B12 verdecken, lass deshalb beides prüfen.
+iodine|Jod|Zu viel kann die Schilddrüse stören, vor allem bei einer Schilddrüsenerkrankung.
+zinc|Zink|Erhöht Zink. Über Monate kann es Kupfer senken.
+selenium|Selen|Erhöht Selen. Hohe Dosen über lange Zeit sind schädlich.
+calcium|Kalzium|Kalzium im Blut ändert sich meist wenig. Zusammen mit Eisen- oder Schilddrüsentabletten genommen, schwächt es deren Wirkung.
+magnesium|Magnesium|Erhöht Magnesium etwas. Bei schwachen Nieren kann es sich ansammeln.
+omega3|Omega-3|Hohe Dosen senken Triglyzeride.
+biotin|Biotin|Hohe Dosen können manche Labortests verfälschen, etwa TSH, freies T4 und Troponin. Sag es im Labor und in der Praxis und frag, wie lange vor dem Test du pausieren sollst.
+vitamin_c|Vitamin C|Hilft dem Körper, Eisen aus Pflanzen aufzunehmen, wenn du es zum Essen nimmst.
+vitamin_k|Vitamin K|Wirkt gegen Warfarin und Phenprocoumon (Marcumar). Nimm es damit nur nach ärztlicher Absprache.
+multivitamin|Multivitamin|Kann mehrere Vitamine zugleich erhöhen. Enthält es viel Biotin, kann es manche Labortests stören.
+b_complex|Vitamin-B-Komplex|Enthält mehrere B-Vitamine. Viele Produkte enthalten viel Biotin, das manche Labortests stören kann.
+creatine|Kreatin|Erhöht Kreatinin, ohne gesunden Nieren zu schaden. eGFR kann deshalb zu niedrig aussehen. Cystatin C ändert sich nicht.
+potassium|Kalium|Erhöht Kalium. Bei Nierenerkrankung oder mit manchen Blutdruckmedikamenten kann das gefährlich sein.
+thyroxine|Levothyroxin|TSH braucht nach einer Dosisänderung etwa sechs bis acht Wochen, um sich einzupendeln. Nimm die Tablette nach der Blutabnahme, außer es wurde dir ärztlich anders gesagt.
+metformin|Metformin|Senkt den Blutzucker. Über Jahre kann es Vitamin B12 senken, lass das deshalb auch prüfen.
+statin|Statin|Senkt LDL-Cholesterin innerhalb von Wochen. Es kann ALT oder CK etwas erhöhen. Sprich Muskelschmerzen ärztlich an.
+acid_blocker|Säureblocker|Über lange Zeit kann er Vitamin B12, Magnesium und Eisen senken.
+pill|Hormonelle Verhütung|[f:Methoden mit Östrogen können Transferrin, SHBG, Cortisol, Triglyzeride und CRP erhöhen. Zyklushormone wie LH und FSH sind damit schwer zu beurteilen.][m:Das kann Hormon- und Eisentransportwerte verändern.]
+cortisone|Kortisontabletten|Erhöhen Blutzucker und weiße Blutkörperchen und verändern Cortisol. Setze sie nie plötzlich selbst ab.
+blood_thinner|Warfarin oder Phenprocoumon|Erhöht den INR absichtlich. Dein eigener Zielbereich zählt, nicht der übliche.
+heparin|Heparin|Kann die aPTT verlängern. Selten senkt es die Blutplättchen, deshalb werden sie vielleicht geprüft.
+doac|Apixaban, Rivaroxaban oder Ähnliches|Kann Gerinnungstests verändern, die nicht für diese Medikamente gemacht sind. Sag im Labor, dass du es nimmst.
+antiplatelet|Aspirin oder Clopidogrel|Blutplättchen verkleben weniger, ihre Zahl ändert sich nicht. Über lange Zeit kann es langsame Blutungen im Magen verursachen, die Eisen und Hämoglobin senken.
+diuretic|Entwässerungstabletten|Können Kalium, Natrium und Magnesium verändern und Harnsäure erhöhen. Regelmäßige Kontrollen sind üblich.
+ace|Blutdruckmedikament (ACE-Hemmer oder Sartan)|Kann Kalium und Kreatinin etwas erhöhen, vor allem in den ersten Wochen.
+nsaid|Ibuprofen oder Diclofenac|Oft genommen kann es die Nieren belasten und langsame Blutungen im Magen verursachen.
+allopurinol|Allopurinol oder Febuxostat|Senkt Harnsäure. Ob du dein Ziel erreichst, wird ärztlich geprüft.
+ssri|Antidepressivum (SSRI oder SNRI)|Kann Natrium senken, vor allem in den ersten Wochen und bei älteren Menschen.
+testosterone|Testosteron|Erhöht Testosteron und oft den Hämatokrit, deshalb sind regelmäßige Kontrollen üblich.
+semaglutide|Semaglutid oder Ähnliches|Senkt den Blutzucker über einige Monate und oft auch Triglyzeride.
+insulin|Insulin|Senkt den Blutzucker. Lerne die Zeichen einer Unterzuckerung kennen und sprich es ärztlich an, wenn sie vorkommt.
+lithium|Lithium|Kann Schilddrüse, Kalzium und Nieren beeinflussen, deshalb sind regelmäßige Kontrollen üblich.

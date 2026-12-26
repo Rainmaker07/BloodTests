@@ -23,7 +23,7 @@ struct ScanResult {
 enum ReportScanner {
     enum Failure: LocalizedError {
         case unreadable
-        var errorDescription: String? { "This file could not be opened. If the PDF has a password, save a copy without it first." }
+        var errorDescription: String? { tr("This file could not be opened. If the PDF has a password, save a copy without it first.") }
     }
 
     static let maximumPages = 60

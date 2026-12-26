@@ -5,7 +5,7 @@ struct Intake: Identifiable, Codable, Hashable {
     enum Kind: String, Codable, CaseIterable, Identifiable {
         case supplement, medicine
         var id: String { rawValue }
-        var label: String { self == .supplement ? "Supplement" : "Medicine" }
+        var label: String { self == .supplement ? tr("Supplement") : tr("Medicine") }
     }
 
     var id = UUID()
@@ -56,8 +56,8 @@ struct Intake: Identifiable, Codable, Hashable {
 
     var period: String {
         let from = start.formatted(date: .abbreviated, time: .omitted)
-        guard let end else { return "Since \(from)" }
-        return "\(from) to \(end.formatted(date: .abbreviated, time: .omitted))"
+        guard let end else { return tr("Since \(from)") }
+        return tr("\(from) to \(end.formatted(date: .abbreviated, time: .omitted))")
     }
 }
 
