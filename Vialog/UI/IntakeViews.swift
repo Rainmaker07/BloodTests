@@ -23,7 +23,7 @@ struct IntakesView: View {
                         EmptyNote(title: "Nothing added yet", symbol: "pills", text: "Add the supplements and medicines you take. Their start appears on the charts, so you can see what changed.")
                     }
                     section("Taking now", all.filter { $0.isActive(on: .now) }, profile: profile)
-                    recommendations(advice, profile: profile)
+                    recommendations(advice, profile: profile, hasTests: !store.tests(for: profile).isEmpty)
                     section("Planned or stopped", all.filter { !$0.isActive(on: .now) }, profile: profile)
                     Label(profile.audience.text("General information, not medical advice. Ask your doctor or pharmacist before you start a supplement[f:, above all if you are pregnant or breastfeeding]. Never start, stop or change a medicine without your doctor.[vegan: Capsules can contain gelatin, so check that a product is vegan.]"), systemImage: "info.circle")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -40,17 +40,27 @@ struct IntakesView: View {
     }
 
     @ViewBuilder
-    private func recommendations(_ advice: [IntakeAdvice], profile: Profile) -> some View {
-        Text("Based on your results").font(.title2.bold()).padding(.top, 8)
-        if advice.isEmpty {
-            Text(profile.age(on: .now) < 18 ? "Recommendations are made for adults only. Please ask a doctor." : "Nothing to suggest right now.")
-                .foregroundStyle(.secondary)
+    private func recommendations(_ advice: [IntakeAdvice], profile: Profile, hasTests: Bool) -> some View {
+        if profile.age(on: .now) < 18 {
+            Text("Recommendations are made for adults only. Please ask a doctor.").foregroundStyle(.secondary)
+        } else if !hasTests {
+            Text("\(profile.name) has no test results yet. Add a blood test to see how the values fit what \(profile.name) takes.").foregroundStyle(.secondary)
         }
+        ForEach(IntakeAdvice.Basis.allCases, id: \.self) { basis in
+            let items = advice.filter { $0.basis == basis }
+            if !items.isEmpty {
+                Text(basis.title).font(.title2.bold()).padding(.top, 8)
+                cards(items, basis: basis)
+            }
+        }
+    }
+
+    private func cards(_ advice: [IntakeAdvice], basis: IntakeAdvice.Basis) -> some View {
         ForEach(IntakeAdvice.Verdict.allCases, id: \.self) { verdict in
             let items = advice.filter { $0.verdict == verdict }
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 18) {
-                    Label(verdict.title, systemImage: verdict.symbol).font(.headline).foregroundStyle(verdict.color)
+                    Label(verdict.title(basis), systemImage: verdict.symbol).font(.headline).foregroundStyle(verdict.color)
                     ForEach(items) { item in
                         IntakeAdviceRow(item: item) { added = NewIntake(name: $0) }
                     }

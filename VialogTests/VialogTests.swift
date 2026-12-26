@@ -1129,6 +1129,17 @@ final class IntakeAdviceTests: XCTestCase {
     }
 
     @MainActor
+    func testNothingClaimsResultsWithoutATest() {
+        for diet in Diet.allCases {
+            let items = list(diet: diet, [], taking: [("Iron", 100), ("Euthyrox", 100), ("Folic acid", 100)])
+            XCTAssertFalse(items.isEmpty)
+            XCTAssertFalse(items.contains { $0.basis == .results }, "\(diet)")
+        }
+        XCTAssertEqual(list([]).first { $0.id == "b12" }?.basis, .diet)
+        XCTAssertEqual(list([("b12", 100)]).first { $0.id == "b12" }?.basis, .results)
+    }
+
+    @MainActor
     func testVegansAlwaysNeedB12() {
         XCTAssertEqual(verdict("b12", [("tsh", 2)]), .consider)
         XCTAssertEqual(verdict("b12", [("b12", 500)]), .consider)

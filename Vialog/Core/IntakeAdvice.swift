@@ -7,21 +7,40 @@ struct IntakeAdvice: Identifiable, Hashable {
     enum Verdict: Int, CaseIterable {
         case caution, review, consider, wait, unseen, fine, notNeeded
 
-        var title: String {
+        func title(_ basis: Basis) -> String {
             switch self {
             case .caution: return "Please check"
             case .review: return "Ask about your dose"
             case .consider: return "Worth considering"
             case .wait: return "Too early to tell"
-            case .unseen: return "Your tests do not show these"
+            case .unseen:
+                switch basis {
+                case .results: return "Not clear from your results"
+                case .intakes: return "No result yet"
+                case .diet: return "Harder to get on your diet"
+                }
             case .fine: return "Fits your results"
             case .notNeeded: return "No reason to take these now"
             }
         }
     }
 
+    /// Where a recommendation comes from, so the page never claims results that do not exist.
+    enum Basis: CaseIterable {
+        case intakes, results, diet
+
+        var title: String {
+            switch self {
+            case .intakes: return "Based on what you take"
+            case .results: return "Based on your results"
+            case .diet: return "Based on your diet"
+            }
+        }
+    }
+
     let id: String
     let title: String
+    let basis: Basis
     let verdict: Verdict
     let text: String
     var steps: [String] = []
@@ -93,7 +112,7 @@ struct IntakeAdvice: Identifiable, Hashable {
             let names = sources.map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
             let guide = DietGuide.all(for: audience).first { $0.id == nutrient.id }
             func add(_ verdict: Verdict, _ text: String, steps: [String] = [], marker: String? = nil) {
-                found.append(IntakeAdvice(id: nutrient.id, title: nutrient.name, verdict: verdict, text: text.trimmingCharacters(in: .whitespaces), steps: steps,
+                found.append(IntakeAdvice(id: nutrient.id, title: nutrient.name, basis: marker != nil ? .results : isTaking ? .intakes : .diet, verdict: verdict, text: text.trimmingCharacters(in: .whitespaces), steps: steps,
                                           markerID: marker, suggestion: isTaking || verdict == .notNeeded ? nil : nutrient.name))
             }
 
@@ -149,7 +168,7 @@ struct IntakeAdvice: Identifiable, Hashable {
 
         // Nutrients a usual blood test does not show, but the diet makes harder to get.
         for guide in DietGuide.all(for: audience) where ["omega3", "iodine", "calcium"].contains(guide.id) && taken[guide.id] == nil {
-            found.append(IntakeAdvice(id: guide.id, title: guide.name, verdict: .unseen, text: guide.text, steps: guide.steps,
+            found.append(IntakeAdvice(id: guide.id, title: guide.name, basis: .diet, verdict: .unseen, text: guide.text, steps: guide.steps,
                                       suggestion: Substance.all.first { $0.id == guide.id }?.name))
         }
         return found.enumerated().sorted { ($0.element.verdict.rawValue, $0.offset) < ($1.element.verdict.rawValue, $1.offset) }.map(\.element)
@@ -159,7 +178,7 @@ struct IntakeAdvice: Identifiable, Hashable {
     private static func cautions(takes: (String) -> Bool, side: (String) -> RangeStatus?, points: [String: HistoryPoint]) -> [IntakeAdvice] {
         var found: [IntakeAdvice] = []
         func add(_ id: String, _ title: String, _ text: String, marker: String? = nil) {
-            found.append(IntakeAdvice(id: "caution_\(id)", title: title, verdict: .caution, text: text, markerID: marker))
+            found.append(IntakeAdvice(id: "caution_\(id)", title: title, basis: marker != nil ? .results : .intakes, verdict: .caution, text: text, markerID: marker))
         }
         let thinners = ["blood_thinner", "doac", "heparin"].contains(where: takes)
         let pressure = ["ace", "diuretic"].contains(where: takes)

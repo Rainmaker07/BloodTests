@@ -11,7 +11,8 @@ struct NextTestsView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if tests.isEmpty {
                         EmptyNote(title: "Nothing to suggest", symbol: "checkmark.circle",
-                                  text: profile.age(on: .now) < 18 ? "Suggestions are made for adults only." : "Your latest results give no reason for another test right now.")
+                                  text: profile.age(on: .now) < 18 ? "Suggestions are made for adults only."
+                                    : store.tests(for: profile).isEmpty ? "Add a blood test to get suggestions based on your results." : "Your latest results give no reason for another test right now.")
                     }
                     ForEach(tests) { test in card(test, profile: profile) }
                     Label("Ideas to discuss with your doctor, not medical advice. Your doctor decides which tests you need.", systemImage: "info.circle")
