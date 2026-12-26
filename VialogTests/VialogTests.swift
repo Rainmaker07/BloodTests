@@ -589,6 +589,115 @@ final class AssessmentTests: XCTestCase {
         return try XCTUnwrap(Overview.of(points, profile: profile()))
     }
 
+    private let animalFoods = #"\b(meat|beef|fish|salmon|mackerel|herring|sardines|anchovies|seafood|shellfish|poultry|offal|sausages?)\b"#
+    private let eggs = #"\beggs?\b"#
+    private let dairy = #"\b(dairy|milk|butter|ghee|cream|cheese|curd|paneer)\b"#
+
+    /// Every step the app can show to one person, with its key.
+    private func allSteps(_ audience: Audience) -> [(String, String)] {
+        var found: [(String, String)] = []
+        for (key, entry) in Advice.entries {
+            for step in entry.advice(for: audience).steps { found.append((key, step)) }
+        }
+        for guide in DietGuide.all(for: audience) {
+            for step in guide.steps { found.append((guide.id, step)) }
+        }
+        return found
+    }
+
+    private func mentions(_ pattern: String, _ text: String) -> Bool {
+        text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    func testOnlyKnownTagsAreUsed() throws {
+        for file in ["advice", "diet", "markers"] {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: file, withExtension: "txt"))
+            for line in Catalog.dataLines(try String(contentsOf: url, encoding: .utf8)) {
+                XCTAssertEqual(line.filter { $0 == "[" }.count, line.filter { $0 == "]" }.count, line)
+                for part in line.components(separatedBy: "[").dropFirst() {
+                    let segment = part.components(separatedBy: "]")[0]
+                    let tags = segment.components(separatedBy: ":")[0].components(separatedBy: ",")
+                    XCTAssertTrue(segment.contains(":") && Set(tags).isSubset(of: Audience.allTags), segment)
+                }
+            }
+        }
+    }
+
+    func testEveryTextFitsEveryPerson() {
+        for sex in Sex.allCases {
+            for diet in Diet.allCases {
+                let audience = Audience(sex: sex, diet: diet)
+                for (key, entry) in Advice.entries {
+                    let advice = entry.advice(for: audience)
+                    XCTAssertFalse(advice.meaning.isEmpty, "\(key) \(sex) \(diet)")
+                    XCTAssertFalse(advice.steps.isEmpty, "\(key) \(sex) \(diet)")
+                    for text in [advice.meaning] + advice.steps {
+                        for flaw in ["[", "]", "  ", " ,", " .", "..", ",.", ": ,"] { XCTAssertFalse(text.contains(flaw), "\(key) \(sex) \(diet): \(text)") }
+                    }
+                }
+                for marker in Catalog.markers { XCTAssertFalse(audience.text(marker.info).isEmpty, marker.id) }
+            }
+        }
+    }
+
+    func testFoodFitsTheDiet() {
+        for sex in Sex.allCases {
+            for (key, step) in allSteps(Audience(sex: sex, diet: .vegan)) {
+                // Plant milk, vegan cheese and "Nori has less" are fine. So is a hint about what is not vegan.
+                let bare = step.replacingOccurrences(of: #"[Pp]lant milk|vegan cheese|milk from the breast"#, with: "", options: .regularExpression)
+                XCTAssertFalse(mentions(animalFoods, bare) || mentions(eggs, bare) || mentions(dairy, bare), "\(key): \(step)")
+            }
+            for (key, step) in allSteps(Audience(sex: sex, diet: .indianVegetarian)) {
+                XCTAssertFalse(mentions(animalFoods, step) || mentions(eggs, step), "\(key): \(step)")
+            }
+            for (key, step) in allSteps(Audience(sex: sex, diet: .vegetarian)) { XCTAssertFalse(mentions(animalFoods, step), "\(key): \(step)") }
+            for (key, step) in allSteps(Audience(sex: sex, diet: .pescetarian)) {
+                XCTAssertFalse(mentions(#"\b(meat|beef|poultry|offal|sausages?)\b"#, step), "\(key): \(step)")
+            }
+        }
+        XCTAssertTrue(allSteps(Audience(sex: .male, diet: .none)).contains { $0.1.contains("red meat") })
+        XCTAssertTrue(DietGuide.all(for: Audience(sex: .male, diet: .none)).isEmpty)
+    }
+
+    func testTextsFitTheSex() {
+        let female = #"\b(pregnan\w*|periods?|menopause|menstrual|gynecologist|breast\w*|the pill|your cycle|women)\b"#
+        let male = #"\b(prostate|ejaculation|testes|testicle|erection)\b"#
+        for diet in Diet.allCases {
+            let man = Audience(sex: .male, diet: diet)
+            let woman = Audience(sex: .female, diet: diet)
+            for (key, entry) in Advice.entries {
+                let forMan = entry.advice(for: man)
+                XCTAssertFalse(mentions(female, ([forMan.meaning] + forMan.steps).joined(separator: " ").replacingOccurrences(of: "Spend short periods", with: "")), key)
+                let forWoman = entry.advice(for: woman)
+                if key != "psa high" { XCTAssertFalse(mentions(male, ([forWoman.meaning] + forWoman.steps).joined(separator: " ")), key) }
+            }
+            for marker in Catalog.markers {
+                XCTAssertFalse(mentions(female, man.text(marker.info)), marker.id)
+                XCTAssertFalse(mentions(male, woman.text(marker.info)), marker.id)
+            }
+        }
+        XCTAssertFalse(Assessment.disclaimer(for: profile(.male).audience).contains("pregnant"))
+        XCTAssertTrue(Assessment.disclaimer(for: profile(.female).audience).contains("pregnant"))
+    }
+
+    func testDietNotes() throws {
+        // Vegan is the starting point until something else is chosen.
+        let normal = Assessment.of(try point("b12", 400), previous: nil, profile: profile())
+        XCTAssertTrue(try XCTUnwrap(normal.dietNote).contains("supplement"))
+        XCTAssertFalse(normal.dietSteps.isEmpty)
+        XCTAssertNil(Assessment.of(try point("b12", 2000), previous: nil, profile: profile()).dietNote)
+        var eatsAll = profile()
+        eatsAll.diet = Diet.none
+        XCTAssertNil(Assessment.of(try point("b12", 400), previous: nil, profile: eatsAll).dietNote)
+
+        let all = try overview([("ferritin", 12), ("b12", 400), ("zinc", 200)])
+        XCTAssertEqual(all.diet.first?.id, "iron")
+        XCTAssertEqual(all.diet.first?.state, .low)
+        XCTAssertEqual(all.diet.first { $0.id == "b12" }?.state, .fine)
+        XCTAssertEqual(all.diet.first { $0.id == "vitamin_d" }?.state, .untested)
+        XCTAssertNil(all.diet.first { $0.id == "zinc" })
+    }
+
     func testEveryAdviceLineIsValid() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "advice", withExtension: "txt"))
         var seen = Set<String>()
@@ -738,6 +847,32 @@ final class ScannerTests: XCTestCase {
             ("wbc", 6.1, "1000/µL", 3.9, 10.2), ("rbc", 4.9, "Mill/µL", 4.3, 5.75), ("hemoglobin", 14.8, "g/dL", 13.5, 17.2), ("mcv", 90, "fL", 80, 99),
             ("glucose", 92, "mg/dL", nil, 100), ("ast", 24, "U/L", nil, 50), ("hdl", 52, "mg/dL", 40, nil), ("creatinine", 0.92, "mg/dL", 0.72, 1.25)
         ])
+    }
+}
+
+final class CompatibilityTests: XCTestCase {
+    func testDataFromOlderVersionsStillOpens() throws {
+        let person = Profile(name: "Alex", sex: .female, birthDate: Date(timeIntervalSince1970: 0))
+        let test = BloodTest(profileID: person.id, date: Date(timeIntervalSince1970: 0), country: .germany)
+        // Without a value the new fields are not written at all, just like in older versions.
+        let personJSON = try JSONEncoder().encode(person)
+        let testJSON = try JSONEncoder().encode(test)
+        XCTAssertFalse(String(decoding: personJSON, as: UTF8.self).contains("diet"))
+        XCTAssertFalse(String(decoding: testJSON, as: UTF8.self).contains("place"))
+        XCTAssertEqual(try JSONDecoder().decode(Profile.self, from: personJSON).eating, .vegan)
+        XCTAssertEqual(try JSONDecoder().decode(BloodTest.self, from: testJSON).location, "Germany")
+    }
+
+    func testPlaceAndDietAreSaved() throws {
+        var person = Profile(name: "Alex", sex: .female, birthDate: Date(timeIntervalSince1970: 0))
+        person.diet = .indianVegetarian
+        var test = BloodTest(profileID: person.id, date: Date(timeIntervalSince1970: 0), country: .india)
+        test.place = "City Lab"
+        XCTAssertEqual(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(person)), person)
+        let saved = try JSONDecoder().decode(BloodTest.self, from: JSONEncoder().encode(test))
+        XCTAssertEqual(saved.location, "City Lab, India")
+        test.country = .other
+        XCTAssertEqual(test.location, "City Lab")
     }
 }
 

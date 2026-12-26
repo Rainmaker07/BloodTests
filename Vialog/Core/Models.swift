@@ -70,6 +70,8 @@ struct Profile: Identifiable, Codable, Hashable {
     var birthDate: Date
     /// Personal ranges by marker id, in the marker's base unit.
     var ranges: [String: ValueRange] = [:]
+    /// Optional, so people saved by older versions still open. Read it through `eating`.
+    var diet: Diet?
 
     func age(on date: Date) -> Int {
         Calendar(identifier: .gregorian).dateComponents([.year], from: birthDate, to: date).year ?? 0
@@ -100,6 +102,14 @@ struct BloodTest: Identifiable, Codable, Hashable {
     var note = ""
     var fasting = false
     var results: [LabResult] = []
+    /// The lab, clinic or city. Optional, so tests saved by older versions still open.
+    var place: String?
+
+    /// "City Lab, Germany"
+    var location: String {
+        guard let place, !place.isEmpty else { return country.label }
+        return country == .other ? place : "\(place), \(country.label)"
+    }
 }
 
 struct CustomMarker: Identifiable, Codable, Hashable {

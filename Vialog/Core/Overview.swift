@@ -11,6 +11,26 @@ struct Overview {
     let others: [Assessment]
     let goodSystems: [BodySystem]
     let note: String
+    /// Nutrients that are harder to get on this person's diet. Low ones first, then those without a result.
+    let diet: [DietItem]
+
+    struct DietItem: Identifiable, Hashable {
+        enum State: Int { case low, untested, fine, notMeasured }
+        let guide: DietGuide
+        let state: State
+        /// The markers that are low.
+        let low: [String]
+        var id: String { guide.id }
+
+        var label: String {
+            switch state {
+            case .low: return "Low: \(low.joined(separator: ", "))"
+            case .untested: return "No recent result"
+            case .fine: return "Your result is in range"
+            case .notMeasured: return "Not shown by a usual blood test"
+            }
+        }
+    }
 
     /// Older results say little about today.
     static let maximumAge = 365
@@ -25,7 +45,7 @@ struct Overview {
         guard !rated.isEmpty else { return nil }
         let age = profile.age(on: newest)
         let concerns = recent.filter { Assessment.concern($0, age: age) != nil }
-        let patterns = age >= 18 ? Patterns(recent, sex: profile.sex).all : []
+        let patterns = age >= 18 ? Patterns(recent, audience: profile.audience).all : []
         let covered = Set(patterns.flatMap(\.markerIDs))
         let assessed = concerns.map { Assessment.named($0, profile: profile) }
         let urgent = recent.filter { Warning.text(for: $0) != nil }.map { Assessment.named($0, profile: profile) }
@@ -58,7 +78,22 @@ struct Overview {
         }
         return Overview(title: title, text: text, urgent: urgent, patterns: patterns,
                         others: assessed.filter { !covered.contains($0.id) && !urgentIDs.contains($0.id) },
-                        goodSystems: goodSystems, note: notes.joined(separator: " "))
+                        goodSystems: goodSystems, note: notes.joined(separator: " "),
+                        diet: age >= 18 ? dietItems(recent, audience: profile.audience) : [])
+    }
+
+    private static func dietItems(_ recent: [HistoryPoint], audience: Audience) -> [DietItem] {
+        let items = DietGuide.all(for: audience).compactMap { guide -> DietItem? in
+            guard !guide.markerIDs.isEmpty else { return DietItem(guide: guide, state: .notMeasured, low: []) }
+            let points = recent.filter { guide.markerIDs.contains($0.marker.id) && $0.evaluation.status != .unknown }
+            let low = points.filter { $0.evaluation.status == .low }.map(\.marker.name)
+            if !low.isEmpty { return DietItem(guide: guide, state: .low, low: low) }
+            // Someone with a high value should not be told to take more.
+            if points.contains(where: { $0.evaluation.status == .high }) { return nil }
+            return DietItem(guide: guide, state: points.isEmpty ? .untested : .fine, low: [])
+        }
+        // Keeps the order of the file within each group.
+        return items.enumerated().sorted { ($0.element.state.rawValue, $0.offset) < ($1.element.state.rawValue, $1.offset) }.map(\.element)
     }
 
     static func days(from start: Date, to end: Date) -> Int { Int(abs(end.timeIntervalSince(start)) / 86400) }
@@ -69,7 +104,7 @@ extension Assessment {
     static func named(_ point: HistoryPoint, profile: Profile) -> Assessment {
         let one = of(point, previous: nil, profile: profile)
         return Assessment(id: one.id, title: "\(point.marker.name): \(one.title.lowercasedFirst)", text: one.text, steps: one.steps, links: one.links,
-                          warning: one.warning, markerIDs: one.markerIDs)
+                          warning: one.warning, markerIDs: one.markerIDs, dietNote: one.dietNote, dietSteps: one.dietSteps)
     }
 }
 
@@ -80,11 +115,11 @@ extension String {
 
 private struct Patterns {
     private let points: [String: HistoryPoint]
-    private let sex: Sex
+    private let audience: Audience
 
-    init(_ latest: [HistoryPoint], sex: Sex) {
+    init(_ latest: [HistoryPoint], audience: Audience) {
         points = Dictionary(latest.map { ($0.marker.id, $0) }, uniquingKeysWith: { first, _ in first })
-        self.sex = sex
+        self.audience = audience
     }
 
     var all: [Assessment] {
@@ -108,10 +143,11 @@ private struct Patterns {
         let dates = markers.compactMap { points[$0]?.test.date }
         guard dates.count == markers.count, let first = dates.min(), let last = dates.max(),
               Overview.days(from: first, to: last) <= Overview.maximumGap else { return nil }
-        return Assessment(id: "pattern-\(id)", title: title, text: text, steps: steps, links: links.compactMap { AdviceLink.all[$0] }, markerIDs: markers)
+        return Assessment(id: "pattern-\(id)", title: title, text: audience.text(text), steps: steps.map(audience.text).filter { !$0.isEmpty }, links: links.compactMap { AdviceLink.all[$0] }, markerIDs: markers,
+                          dietNote: markers.lazy.compactMap { isLow($0) ? DietGuide.about($0, for: audience)?.text : nil }.first)
     }
 
-    private func steps(_ id: String, _ side: RangeStatus) -> [String] { Advice.of(id, side)?.steps ?? [] }
+    private func steps(_ id: String, _ side: RangeStatus) -> [String] { Advice.of(id, side, for: audience)?.steps ?? [] }
 
     // MARK: Blood
 
@@ -121,7 +157,7 @@ private struct Patterns {
         let others = ["iron", "tsat"].filter(isLow) + ["transferrin", "tibc", "rdw"].filter(isHigh)
         if isLow("hemoglobin") {
             return make("iron", "Low iron stores and low hemoglobin",
-                        "Low ferritin together with low hemoglobin fits anemia from lack of iron. The cause matters as much as the treatment: it can be the diet, heavy periods, poor absorption or slow blood loss.",
+                        "Low ferritin together with low hemoglobin fits anemia from lack of iron. The cause matters as much as the treatment: it can be the diet, [f:heavy periods, ]poor absorption or slow blood loss.",
                         markers: ["ferritin", "hemoglobin"] + small + others, steps: steps("ferritin", .low), links: ["iron"])
         }
         guard !(small + others).isEmpty else { return nil }
@@ -174,7 +210,7 @@ private struct Patterns {
     private var metabolic: Assessment? {
         var signs: [(id: String, name: String)] = []
         if let value = amount("triglycerides"), value >= 150 { signs.append(("triglycerides", "raised triglycerides")) }
-        if let value = amount("hdl"), value < (sex == .male ? 40 : 50) { signs.append(("hdl", "low HDL cholesterol")) }
+        if let value = amount("hdl"), value < (audience.sex == .male ? 40 : 50) { signs.append(("hdl", "low HDL cholesterol")) }
         if let value = amount("glucose"), value >= 100 { signs.append(("glucose", "raised fasting sugar")) }
         guard signs.count >= 2 else { return nil }
         let names = signs.map(\.name).joined(separator: signs.count == 2 ? " and " : ", ")
@@ -216,7 +252,7 @@ private struct Patterns {
                             markers: ["tsh"] + high + ["trab"].filter(isHigh), steps: ["See your doctor soon"] + steps("tsh", .low), links: ["thyroid"])
             }
             if isNormal("ft4") {
-                return make("thyroid", "TSH is low, but free T4 is normal", "This can be a mild overactive thyroid, too high a dose of thyroid tablets or a passing change, for example during illness or pregnancy.",
+                return make("thyroid", "TSH is low, but free T4 is normal", "This can be a mild overactive thyroid, too high a dose of thyroid tablets or a passing change, for example during illness[f: or pregnancy].",
                             markers: ["tsh", "ft4"], steps: steps("tsh", .low), links: ["thyroid"])
             }
         }
@@ -257,7 +293,7 @@ private struct Patterns {
                         markers: ["egfr"] + others, steps: steps("egfr", .low), links: ["labs"])
         }
         if isHigh("creatinine"), isNormal("egfr") {
-            return make("kidneys", "Creatinine is high, but eGFR is in range", "The estimated filter rate is still in range. A lot of muscle, a large meat meal, creatine supplements or hard exercise can explain this.",
+            return make("kidneys", "Creatinine is high, but eGFR is in range", "The estimated filter rate is still in range. A lot of muscle, [meat:a large meat meal, ]creatine supplements or hard exercise can explain this.",
                         markers: ["creatinine", "egfr"], steps: steps("creatinine", .high), links: ["labs"])
         }
         return nil

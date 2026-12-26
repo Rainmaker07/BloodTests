@@ -17,7 +17,7 @@ struct Guideline {
     /// Only markers with an agreed published limit. Most others have none: each lab measures its own healthy population.
     static let byMarker: [String: Guideline] = [
         "hemoglobin": Guideline("WHO 2024", male: ValueRange(low: 13, high: nil), female: ValueRange(low: 12, high: nil),
-                                note: "Lower values count as anemia. Pregnancy uses other limits."),
+                                note: "Lower values count as anemia.[f: Pregnancy uses other limits.]"),
         "ferritin": Guideline("WHO 2020", male: ValueRange(low: 15, high: 200), female: ValueRange(low: 15, high: 150),
                               note: "For healthy adults. Inflammation raises ferritin."),
         "glucose": Guideline("ADA 2026", male: ValueRange(low: nil, high: 100), note: "Fasting. Prediabetes starts at 100 mg/dL."),

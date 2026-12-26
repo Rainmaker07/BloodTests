@@ -84,6 +84,7 @@ struct TestEditor: View {
 
     @State private var date = Date.now
     @State private var country = LabCountry.germany
+    @State private var place = ""
     @State private var title = ""
     @State private var note = ""
     @State private var fasting = false
@@ -105,6 +106,7 @@ struct TestEditor: View {
                 Section {
                     DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
                     Picker("Lab country", selection: $country) { ForEach(LabCountry.allCases) { Text($0.label).tag($0) } }
+                    TextField("Place, such as the lab, clinic or city", text: $place)
                     Toggle("Fasting", isOn: $fasting)
                     TextField("Title (optional)", text: $title)
                     TextField("Notes, such as illness or medication", text: $note, axis: .vertical)
@@ -192,6 +194,7 @@ struct TestEditor: View {
         if let test {
             date = test.date
             country = test.country
+            place = test.place ?? ""
             title = test.title
             note = test.note
             fasting = test.fasting
@@ -241,6 +244,8 @@ struct TestEditor: View {
         var saved = test ?? BloodTest(profileID: profile.id, date: date, country: country)
         saved.date = date
         saved.country = country
+        let trimmedPlace = place.trimmingCharacters(in: .whitespaces)
+        saved.place = trimmedPlace.isEmpty ? nil : trimmedPlace
         saved.title = title.trimmingCharacters(in: .whitespaces)
         saved.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         saved.fasting = fasting

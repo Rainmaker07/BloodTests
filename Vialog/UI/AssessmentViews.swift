@@ -1,8 +1,9 @@
 import SwiftUI
 
 struct DisclaimerNote: View {
+    let profile: Profile
     var body: some View {
-        Label(Assessment.disclaimer, systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
+        Label(Assessment.disclaimer(for: profile.audience), systemImage: "info.circle").font(.footnote).foregroundStyle(.secondary)
     }
 }
 
@@ -22,6 +23,13 @@ struct AssessmentBody: View {
                     Label(step, systemImage: "checkmark.circle").font(.subheadline)
                 }
             }
+            if let note = assessment.dietNote {
+                Text("Your diet").font(.subheadline.bold())
+                Label(note, systemImage: "leaf").font(.subheadline)
+                ForEach(assessment.dietSteps, id: \.self) { step in
+                    Label(step, systemImage: "checkmark.circle").font(.subheadline)
+                }
+            }
             ForEach(assessment.links, id: \.self) { link in
                 Link(destination: link.url) { Label(link.title, systemImage: "safari") }.font(.subheadline)
             }
@@ -33,12 +41,13 @@ struct AssessmentBody: View {
 /// Shown on a marker's own page.
 struct AssessmentCard: View {
     let assessment: Assessment
+    let profile: Profile
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Assessment").font(.headline)
             AssessmentBody(assessment: assessment)
-            DisclaimerNote()
+            DisclaimerNote(profile: profile)
         }
         .card()
     }
@@ -55,12 +64,22 @@ struct OverviewView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(overview.title).font(.title2.bold())
                         Text(overview.text)
-                        DisclaimerNote()
+                        DisclaimerNote(profile: profile)
                     }
                     .card()
                     section("Needs attention first", overview.urgent)
                     section("Results that fit together", overview.patterns)
                     section(overview.patterns.isEmpty ? "Worth a look" : "Also worth a look", overview.others)
+                    if !overview.diet.isEmpty {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text("Getting enough on \(profile.eating.phrase)").font(.headline)
+                            Text("These nutrients are harder to get on your diet. With some planning you can still get enough. Test your levels before you take high doses.")
+                                .font(.subheadline)
+                            ForEach(overview.diet) { DietRow(item: $0) }
+                            Text("You can change the diet under Settings, People.").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .card()
+                    }
                     if !overview.goodSystems.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Looking good").font(.headline)
@@ -97,6 +116,32 @@ struct OverviewView: View {
         if !items.isEmpty {
             Text(title).font(.title3.bold()).padding(.top, 6)
             ForEach(items) { AssessmentRow(assessment: $0) }
+        }
+    }
+}
+
+private struct DietRow: View {
+    let item: Overview.DietItem
+    @State private var isOpen = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isOpen) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(item.guide.text)
+                Text("How to get enough").bold()
+                ForEach(item.guide.steps, id: \.self) { Label($0, systemImage: "checkmark.circle") }
+                Link(destination: item.guide.link.url) { Label(item.guide.link.title, systemImage: "safari") }
+            }
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 10)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.guide.name).fontWeight(.semibold).foregroundStyle(Color.primary)
+                Text(item.label).font(.footnote).foregroundStyle(item.state == .low ? Color.outside : .secondary)
+            }
+            .multilineTextAlignment(.leading)
         }
     }
 }

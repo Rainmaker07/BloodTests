@@ -18,6 +18,8 @@ struct AdviceLink: Hashable {
         "diagnosis": AdviceLink("ADA: diabetes diagnosis", "https://diabetes.org/about-diabetes/diagnosis"),
         "b12": AdviceLink("NIH: vitamin B12", "https://ods.od.nih.gov/factsheets/VitaminB12-Consumer/"),
         "folate": AdviceLink("NIH: folate", "https://ods.od.nih.gov/factsheets/Folate-Consumer/"),
+        "vegan": AdviceLink("NHS: the vegan diet", "https://www.nhs.uk/live-well/eat-well/how-to-eat-a-balanced-diet/the-vegan-diet/"),
+        "vegan_supplements": AdviceLink("Vegan Society: supplements", "https://www.vegansociety.com/node/129421"),
         "vitamin_d": AdviceLink("NIH: vitamin D", "https://ods.od.nih.gov/factsheets/VitaminD-Consumer/"),
         "potassium": AdviceLink("NIH: potassium", "https://ods.od.nih.gov/pdf/factsheets/Potassium-Consumer.pdf"),
         "uric": AdviceLink("Mayo Clinic: gout diet", "https://www.mayoclinic.org/healthy-lifestyle/nutrition-and-healthy-eating/in-depth/gout-diet/art-20048524"),
@@ -34,31 +36,42 @@ struct Advice: Hashable {
     let steps: [String]
     let link: AdviceLink
 
-    static let entries: [String: Advice] = {
+    /// As written in the file, with the parts for every sex and diet.
+    struct Entry: Hashable {
+        let meaning: String
+        let steps: String
+        let link: AdviceLink
+
+        func advice(for audience: Audience) -> Advice {
+            Advice(meaning: audience.text(meaning), steps: audience.steps(steps), link: link)
+        }
+    }
+
+    static let entries: [String: Entry] = {
         guard let url = Bundle.main.url(forResource: "advice", withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else {
             assertionFailure("advice.txt is missing")
             return [:]
         }
-        var entries: [String: Advice] = [:]
+        var entries: [String: Entry] = [:]
         for line in Catalog.dataLines(text) {
-            for (key, advice) in parseLine(line) ?? [] { entries[key] = advice }
+            for (key, entry) in parseLine(line) ?? [] { entries[key] = entry }
         }
         return entries
     }()
 
     /// marker ids | low or high | meaning | steps | link
-    static func parseLine(_ line: String) -> [(key: String, advice: Advice)]? {
+    static func parseLine(_ line: String) -> [(key: String, entry: Entry)]? {
         let fields = line.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }
         guard fields.count == 5, let side = RangeStatus(rawValue: fields[1]), side.isOutside,
-              !fields[2].isEmpty, let link = AdviceLink.all[fields[4]] else { return nil }
-        let steps = fields[3].components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        guard !steps.isEmpty else { return nil }
-        let advice = Advice(meaning: fields[2], steps: steps, link: link)
-        return fields[0].components(separatedBy: ",").map { (key: key($0, side), advice: advice) }
+              !fields[2].isEmpty, !fields[3].isEmpty, let link = AdviceLink.all[fields[4]] else { return nil }
+        let entry = Entry(meaning: fields[2], steps: fields[3], link: link)
+        return fields[0].components(separatedBy: ",").map { (key: key($0, side), entry: entry) }
     }
 
-    static func of(_ markerID: String, _ side: RangeStatus) -> Advice? { entries[key(markerID, side)] }
+    static func of(_ markerID: String, _ side: RangeStatus, for audience: Audience) -> Advice? {
+        entries[key(markerID, side)]?.advice(for: audience)
+    }
 
     private static func key(_ markerID: String, _ side: RangeStatus) -> String { "\(markerID) \(side.rawValue)" }
 }
@@ -74,8 +87,14 @@ struct Assessment: Identifiable, Hashable {
     var warning: String?
     /// The markers this is about.
     var markerIDs: [String] = []
+    /// Set if the person's diet makes this nutrient harder to get.
+    var dietNote: String?
+    /// How to get enough of it. Empty if the steps above already say so.
+    var dietSteps: [String] = []
 
-    static let disclaimer = "This is general information, not medical advice or a diagnosis. Vialog does not know your symptoms, medicines, medical history or whether you are pregnant. Talk to your doctor before you act on it, and never stop a medicine on your own."
+    static func disclaimer(for audience: Audience) -> String {
+        audience.text("This is general information, not medical advice or a diagnosis. Vialog does not know your symptoms, medicines[f:, medical history or whether you are pregnant][m: or medical history]. Talk to your doctor before you act on it, and never stop a medicine on your own.")
+    }
 
     // MARK: One marker
 
@@ -90,6 +109,8 @@ struct Assessment: Identifiable, Hashable {
                               warning: warning, markerIDs: [id])
         }
         let side = concern(point, age: age)
+        // A high value needs no advice on getting more.
+        let guide = side == .high || point.evaluation.status == .high ? nil : DietGuide.about(id, for: profile.audience)
         var parts: [String] = []
         if let band = SugarBand.of(point) { parts.append(band.text(isInLabRange: evaluation.status == .normal)) }
         if evaluation.finding == .borderline, evaluation.status == .high {
@@ -106,15 +127,16 @@ struct Assessment: Identifiable, Hashable {
             }
             if let change = trend(point, previous: previous) { parts.append(change) }
             return Assessment(id: id, title: evaluation.status == .normal ? "In range" : "No range", text: parts.joined(separator: " "),
-                              warning: warning, markerIDs: [id])
+                              links: [guide?.link].compactMap { $0 }, warning: warning, markerIDs: [id],
+                              dietNote: guide?.text, dietSteps: guide?.steps ?? [])
         }
-        let advice = Advice.of(id, side)
+        let advice = Advice.of(id, side, for: profile.audience)
         parts.append(advice?.meaning ?? "This result is \(side == .low ? "below" : "above") the range used here. Small differences like this often have no meaning. Ask your doctor if it stays that way or you have symptoms.")
         if let change = trend(point, previous: previous) { parts.append(change) }
         var links = [advice?.link].compactMap { $0 }
         if SugarBand.of(point) != nil, let diagnosis = AdviceLink.all["diagnosis"] { links.append(diagnosis) }
         return Assessment(id: id, title: evaluation.status == side ? evaluation.finding?.label ?? side.label : "Worth a look", text: parts.joined(separator: " "),
-                          steps: advice?.steps ?? [], links: links, warning: warning, markerIDs: [id])
+                          steps: advice?.steps ?? [], links: links, warning: warning, markerIDs: [id], dietNote: guide?.text)
     }
 
     /// Low or high if the result deserves attention. Also true for sugar values a lab still prints as normal.

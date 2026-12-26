@@ -113,6 +113,7 @@ struct ProfileEditor: View {
     @State private var name = ""
     @State private var sex = Sex.female
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -35, to: .now) ?? .now
+    @State private var diet = Diet.vegan
     @State private var asksToDelete = false
 
     var body: some View {
@@ -125,6 +126,11 @@ struct ProfileEditor: View {
                     DatePicker("Date of birth", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
                 } footer: {
                     Text("Sex and age set the automatic ranges. You can replace any range with your own.")
+                }
+                Section {
+                    Picker("Diet", selection: $diet) { ForEach(Diet.allCases) { Text($0.label).tag($0) } }
+                } footer: {
+                    Text("\(diet.explanation) Food suggestions in the assessments follow this.")
                 }
                 if profile != nil { Button("Delete this person", role: .destructive) { asksToDelete = true } }
             }
@@ -139,6 +145,7 @@ struct ProfileEditor: View {
                         saved.name = trimmed
                         saved.sex = sex
                         saved.birthDate = birthDate
+                        saved.diet = diet
                         store.save(saved)
                         dismiss()
                     }
@@ -158,6 +165,7 @@ struct ProfileEditor: View {
                 name = profile.name
                 sex = profile.sex
                 birthDate = profile.birthDate
+                diet = profile.eating
             }
         }
     }

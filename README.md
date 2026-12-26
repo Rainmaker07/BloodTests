@@ -9,6 +9,7 @@ A blood test tracker for iPhone (iOS 26 or later), written in SwiftUI with Liqui
 - `Vialog/Core`: data, unit conversion, ranges, report parsing and encrypted backup
 - `Vialog/Resources/markers.txt`: the built-in markers, one per line
 - `Vialog/Resources/advice.txt`: general information on low and high values, one line per marker and side
+- `Vialog/Resources/diet.txt`: nutrients that are harder to get on some diets
 - `Vialog/Services`: scanning, Face ID, reminders and PDF
 - `Vialog/UI`: the screens
 - `Vialog/Icons`: the app icon and two alternatives
@@ -16,7 +17,7 @@ A blood test tracker for iPhone (iOS 26 or later), written in SwiftUI with Liqui
 
 Values are stored as printed on the report. The range used for a result is, in order: the one from the report, your own, then the automatic one. Automatic ranges are typical adult values and common decision limits. They have not been medically reviewed. The printed range is also compared with published limits (WHO, ADA, ESC/EAS, KDIGO) where they exist, or else the typical range. This never changes a result's status. Vialog does not diagnose.
 
-The assessments are fixed texts chosen by fixed rules (`Assessment.swift` for one marker, `Overview.swift` for results that fit together). They are general information for adults, based on public guidance, and have not been medically reviewed. No AI is involved.
+The assessments are fixed texts chosen by fixed rules (`Assessment.swift` for one marker, `Overview.swift` for results that fit together). They are general information for adults, based on public guidance, and have not been medically reviewed. No AI is involved. Texts follow the person's sex and diet: `[f:...]` or `[vegan:...]` marks parts that are only shown to people they fit (`Audience.swift`).
 
 All data stays on the phone. The app makes no network requests.
 

@@ -125,7 +125,7 @@ enum ReportPDF {
             let born = profile.birthDate.formatted(date: .abbreviated, time: .omitted)
             draw("\(profile.name), born \(born), \(profile.sex.label.lowercased())", x: margin, width: 500)
             y += 16
-            let details = [test.date.formatted(date: .long, time: .omitted), test.country.label, test.fasting ? "fasting" : nil]
+            let details = [test.date.formatted(date: .long, time: .omitted), test.location, test.fasting ? "fasting" : nil]
             draw(details.compactMap { $0 }.joined(separator: ", "), x: margin, width: 500)
             y += 30
             header()

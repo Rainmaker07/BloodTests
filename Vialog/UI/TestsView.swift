@@ -47,7 +47,7 @@ private struct TimelineCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(test.date.formatted(date: .long, time: .omitted)).font(isNewest ? .title2.bold() : .headline)
                 if !test.title.isEmpty { Text(test.title).font(.subheadline) }
-                Text("\(test.country.label), \(points.count) markers, \(outside.isEmpty ? "all in range" : "\(outside.count) outside range")")
+                Text("\(test.location), \(points.count) markers, \(outside.isEmpty ? "all in range" : "\(outside.count) outside range")")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if isNewest {
                     ForEach(outside.prefix(4)) { point in ChangeRow(point: point, previous: store.previous(to: point, profile: profile)) }
@@ -101,7 +101,7 @@ struct TestDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         if !test.title.isEmpty { Text(test.title).font(.headline) }
-                        Text(test.fasting ? "\(test.country.label), fasting" : test.country.label).foregroundStyle(.secondary)
+                        Text(test.fasting ? "\(test.location), fasting" : test.location).foregroundStyle(.secondary)
                         if !test.note.isEmpty { Text(test.note) }
                     }
                     let outside = points.filter { $0.evaluation.status.isOutside }

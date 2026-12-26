@@ -64,14 +64,14 @@ struct MarkerDetailView: View {
                         let numbers = history.filter { !$0.evaluation.isWordOnly }
                         if !numbers.isEmpty { MarkerChart(history: numbers, unit: unit).card() }
                         if !last.evaluation.isWordOnly { rangeCard(last, unit: unit) }
-                        AssessmentCard(assessment: .of(last, previous: history.dropLast().last, profile: profile))
+                        AssessmentCard(assessment: .of(last, previous: history.dropLast().last, profile: profile), profile: profile)
                         if last.evaluation.origin == .lab, let lab = last.evaluation.range,
                            let check = RangeCheck.of(lab: lab, value: last.evaluation.value, marker: marker,
                                                      sex: profile.sex, age: profile.age(on: last.test.date)) {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Compared with published ranges").font(.headline)
                                 Text(check.summary(unit: unit))
-                                if let note = check.note { Text(note) }
+                                if let note = check.note { Text(profile.audience.text(note)) }
                                 Text("Labs can differ because of their methods. Ask your doctor what applies to you.")
                                     .font(.footnote).foregroundStyle(.secondary)
                             }
@@ -80,7 +80,7 @@ struct MarkerDetailView: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("What it shows").font(.headline)
-                        Text(marker.info)
+                        Text(profile.audience.text(marker.info))
                         Text("Ranges differ between labs. This is not medical advice.").font(.footnote).foregroundStyle(.secondary)
                     }
                     .card()
@@ -141,8 +141,8 @@ struct MarkerDetailView: View {
 
     private func source(_ point: HistoryPoint, shown unit: UnitOption) -> String {
         if point.result.isCalculated { return "Calculated by Vialog" }
-        if point.evaluation.isWordOnly || point.result.unit == unit.symbol { return point.test.country.label }
-        return "\(point.test.country.label), reported as \(Num.text(point.result.value)) \(point.result.unit)"
+        if point.evaluation.isWordOnly || point.result.unit == unit.symbol { return point.test.location }
+        return "\(point.test.location), reported as \(Num.text(point.result.value)) \(point.result.unit)"
     }
 }
 

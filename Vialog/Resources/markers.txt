@@ -61,7 +61,7 @@ urea|Urea|kidneys|mg/dL;mmol/L*6.006;BUN mg/dL*2.14|17-48|mmol/L|harnstoff;blood
 bun|Urea nitrogen (BUN)|kidneys|mg/dL;mmol/L*2.801|7-20|mmol/L|bun;blood urea nitrogen;urea nitrogen;harnstoff n;harnstoff stickstoff|The nitrogen part of urea, often used in India and the US. About half the urea value in mg/dL.
 uric_acid|Uric acid|kidneys|mg/dL;µmol/L*0.01681|m:3.4-7;f:2.4-5.7|µmol/L|harnsäure;urate;serum uric acid;harnsaeure|High values can lead to gout.
 cystatin_c|Cystatin C|kidneys|mg/L|0.6-1||cystatin|A kidney marker that depends less on muscle.
-tsh|TSH|thyroid|mIU/L|0.4-4||tsh basal;tsh basal (3. gen.);thyroid stimulating hormone;thyrotropin;tsh ultrasensitive;tsh sensitiv;tsh 3rd generation|The signal that tells your thyroid to work. Pregnancy uses different limits.
+tsh|TSH|thyroid|mIU/L|0.4-4||tsh basal;tsh basal (3. gen.);thyroid stimulating hormone;thyrotropin;tsh ultrasensitive;tsh sensitiv;tsh 3rd generation|The signal that tells your thyroid to work.[f: Pregnancy uses different limits.]
 ft4|Free T4|thyroid|ng/dL;pmol/L*0.0777;ng/L*0.1|0.9-1.7|pmol/L|ft4;freies t4;freies thyroxin;t4 free;t4 frei;free thyroxine|The main thyroid hormone in its active form.
 ft3|Free T3|thyroid|pg/mL;pmol/L*0.651|2-4.4|pmol/L|ft3;freies t3;t3 free;t3 frei;freies trijodthyronin;free triiodothyronine|The most active thyroid hormone.
 t4|Total T4|thyroid|µg/dL;nmol/L*0.0777|4.5-12|nmol/L|t4;t4 total;total thyroxine;thyroxine|T4 including the part bound to proteins.
@@ -72,9 +72,9 @@ trab|TSH receptor antibodies|thyroid|IU/L|-1.75||trak;trab;tsh rezeptor ak|Linke
 vitamin_d|Vitamin D (25-OH)|vitamins|ng/mL;nmol/L*0.4006|30-100|nmol/L|vitamin d;vitamin d3;vitamin d total;25 oh vitamin d;25 oh vitamin d3;25 (oh) vitamin d;25 hydroxy vitamin d;25 hydroxyvitamin d;25 oh d3;vitamin d 25 oh;vitamin d3 25 oh;vitamin d 25 hydroxy;vitamin d (25 oh);25 oh vit. d;vit. d;vit d;25 hydroxycholecalciferol;calcidiol|Many guidelines accept 20 ng/mL (50 nmol/L) as enough; others aim for 30.
 b12|Vitamin B12|vitamins|pg/mL;ng/L;pmol/L*1.355|200-900|ng/L|b12;vitamin b 12;cobalamin;cyanocobalamin;vit. b12;vit b12|Values between 200 and 300 can still hide a deficiency.
 holotc|Active B12 (holo-TC)|vitamins|pmol/L|50-||holotranscobalamin;holo tc;holo transcobalamin;active b12|The part of B12 your cells can use.
-folate|Folate|vitamins|ng/mL;µg/L;nmol/L*0.4413|4-|µg/L|folsäure;folic acid;serum folate;vitamin b9|Needed for cell growth, and especially before and during pregnancy.
+folate|Folate|vitamins|ng/mL;µg/L;nmol/L*0.4413|4-|µg/L|folsäure;folic acid;serum folate;vitamin b9|Needed for cell growth and making blood[f:, and especially before and during pregnancy].
 zinc|Zinc|vitamins|µg/dL;µmol/L*6.54|70-120|µmol/L|zink;serum zinc|Drops with inflammation and after meals.
-copper|Copper|vitamins|µg/dL;µmol/L*6.355|70-150|µmol/L|kupfer;serum copper|Estrogen and pregnancy raise it.
+copper|Copper|vitamins|µg/dL;µmol/L*6.355|70-150|µmol/L|kupfer;serum copper|[f:Estrogen and pregnancy raise it.][m:Needed for blood, nerves and connective tissue.]
 selenium|Selenium|vitamins|µg/L;µmol/L*78.96|70-150|µmol/L|selen;serum selenium|A trace element important for the thyroid.
 sodium|Sodium|salts|mmol/L;mEq/L|135-145||natrium;na;serum sodium;natrium i.s.;na+|Regulates fluid balance.
 potassium|Potassium|salts|mmol/L;mEq/L|3.5-5.1||kalium;k;serum potassium;k+|Important for heart rhythm. Slow handling of a sample can falsely raise it.
@@ -87,17 +87,17 @@ bicarbonate|Bicarbonate|salts|mmol/L;mEq/L|22-29||bikarbonat;standardbikarbonat;
 osmolality|Osmolality|salts|mosmol/kg|275-297||osmolalität;serum osmolality|How concentrated your blood is.
 testosterone|Testosterone, total|hormones|ng/mL;nmol/L*0.2884;ng/dL*0.01|m:2.5-8.4;f:0.08-0.48|nmol/L|testosteron;testosteron gesamt;testosterone;testosterone total;total testosterone|Best measured in the morning.
 shbg|SHBG|hormones|nmol/L|m:18-60;f:30-130||sexualhormon bindendes globulin;sex hormone binding globulin|Binds testosterone and estradiol.
-estradiol|Estradiol|hormones|pg/mL;pmol/L*0.2724|m:11-44|pmol/L|östradiol;17 beta estradiol;17 beta östradiol;e2;oestradiol|In women this depends on cycle day, so enter your lab's range.
-progesterone|Progesterone|hormones|ng/mL;nmol/L*0.3145|m:-0.2|nmol/L|progesteron|In women this depends on cycle day, so enter your lab's range.
-lh|LH|hormones|IU/L;mIU/mL|m:1.7-8.6||luteinisierendes hormon;luteinizing hormone;luteinising hormone|In women this depends on cycle day, so enter your lab's range.
-fsh|FSH|hormones|IU/L;mIU/mL|m:1.5-12.4||follikelstimulierendes hormon;follicle stimulating hormone|In women this depends on cycle day, so enter your lab's range.
-prolactin|Prolactin|hormones|ng/mL;mIU/L*0.0472|m:4-15.2;f:4.8-23.3|mIU/L|prolaktin|Stress can raise it. Pregnancy and breastfeeding do so normally.
+estradiol|Estradiol|hormones|pg/mL;pmol/L*0.2724|m:11-44|pmol/L|östradiol;17 beta estradiol;17 beta östradiol;e2;oestradiol|[f:This depends on the day of your cycle, so enter your lab's range.][m:Men make small amounts of this hormone too.]
+progesterone|Progesterone|hormones|ng/mL;nmol/L*0.3145|m:-0.2|nmol/L|progesteron|[f:This depends on the day of your cycle, so enter your lab's range.][m:Men make small amounts of this hormone too.]
+lh|LH|hormones|IU/L;mIU/mL|m:1.7-8.6||luteinisierendes hormon;luteinizing hormone;luteinising hormone|[f:This depends on the day of your cycle, so enter your lab's range.][m:A signal that tells the testes to make testosterone.]
+fsh|FSH|hormones|IU/L;mIU/mL|m:1.5-12.4||follikelstimulierendes hormon;follicle stimulating hormone|[f:This depends on the day of your cycle, so enter your lab's range.][m:A signal that helps the testes make sperm.]
+prolactin|Prolactin|hormones|ng/mL;mIU/L*0.0472|m:4-15.2;f:4.8-23.3|mIU/L|prolaktin|Stress can raise it.[f: Pregnancy and breastfeeding do so normally.]
 amh|AMH|hormones|ng/mL;pmol/L*0.14||pmol/L|anti müller hormon;anti mullerian hormone|Falls with age, so enter your lab's range.
 cortisol|Cortisol, morning|hormones|µg/dL;nmol/L*0.03625;ng/mL*0.1|5-25|nmol/L|cortisol;kortisol;cortisol basal;serum cortisol;cortisol morning|This range only applies to a sample taken around 8 to 9 am.
 dheas|DHEA-S|hormones|µg/dL;µmol/L*36.85||µmol/L|dhea s;dheas;dheas sulfat;dhea sulfat;dhea sulphate|Falls strongly with age, so enter your lab's range.
 pth|Parathyroid hormone|hormones|pg/mL;ng/L;pmol/L*9.43|15-65|pmol/L|parathormon;pth intakt;intact pth;pth intact;pth|Controls calcium and vitamin D.
 igf1|IGF-1|hormones|ng/mL;nmol/L*7.65||nmol/L|igf 1;igf i;somatomedin c|Falls with age, so enter your lab's range.
-hcg|hCG|hormones|IU/L;mIU/mL|-5||beta hcg;ß hcg;β hcg|This limit applies outside pregnancy.
+hcg|hCG|hormones|IU/L;mIU/mL|-5||beta hcg;ß hcg;β hcg|[f:This limit applies outside pregnancy.][m:Normally very low in men.]
 crp|CRP|immune|mg/L;mg/dL*10|-5||c reaktives protein;c reactive protein;crp quantitativ;c reaktives protein (crp)|Rises quickly with infection and inflammation.
 hscrp|CRP, high-sensitivity|immune|mg/L;mg/dL*10|-3||hs crp;hscrp;crp hs;crp ultrasensitiv;high sensitivity crp|Used to estimate heart risk when you are otherwise well.
 esr|ESR|immune|mm/h|m18-49:-15;m50-150:-20;f18-49:-20;f50-150:-30||bsg;bks;blutsenkung;erythrocyte sedimentation rate;blutsenkungsgeschwindigkeit;bsg 1h;bsg 1. stunde|A slow, general sign of inflammation.
@@ -118,7 +118,7 @@ psa|PSA|screening|µg/L;ng/mL|m18-49:-2.5;m50-59:-3.5;m60-69:-4.5;m70-150:-6.5||
 cea|CEA|screening|µg/L;ng/mL|-5||carcinoembryonales antigen;carcinoembryonic antigen|Used for follow-up, not for finding cancer. Smoking raises it.
 ca125|CA 125|screening|U/mL;kU/L|-35||ca125;ca 125|Used for follow-up. Many harmless causes raise it.
 ca199|CA 19-9|screening|U/mL;kU/L|-37||ca 19 9;ca19 9|Used for follow-up. Many harmless causes raise it.
-afp|AFP|screening|ng/mL;µg/L|-7||alpha fetoprotein;alpha 1 fetoprotein|This limit applies outside pregnancy.
+afp|AFP|screening|ng/mL;µg/L|-7||alpha fetoprotein;alpha 1 fetoprotein|[f:This limit applies outside pregnancy.][m:Can rise with liver and other conditions.]
 rdw_sd|RDW-SD|blood|fL|37-54||rdw sd|How much red cells vary in size, measured in volume.
 bands_pct|Band neutrophils (share)|blood|%|-5||stabkernige;stabkernige granulozyten;band neutrophils;band cells|Young neutrophils, which can rise with infection.
 immature_pct|Immature granulocytes (share)|blood|%|-1||unreife granulozyten;immature granulocytes;ig %|Very young white cells.
