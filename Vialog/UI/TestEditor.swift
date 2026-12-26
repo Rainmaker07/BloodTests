@@ -120,12 +120,33 @@ struct TestEditor: View {
     @State private var duplicate: BloodTest?
     @State private var asksAboutDuplicate = false
 
+    /// Set once someone picks another person here.
+    @State private var personID: UUID?
+    /// The pages just scanned, or those kept with the test.
+    @State private var pages: [Data] = []
+    @State private var showsPages = false
+    private struct UnreadRow: Identifiable, Hashable {
+        let text: String
+        var id: String { text }
+    }
+    @State private var unread: [UnreadRow] = []
+    @State private var pickedRow: UnreadRow?
+
     /// A saved test stays with its person, whoever is selected.
-    private var profile: Profile? { test.flatMap(store.owner) ?? store.profile }
+    private var profile: Profile? {
+        store.data.profiles.first { $0.id == personID } ?? test.flatMap(store.owner) ?? store.profile
+    }
 
     var body: some View {
         NavigationStack {
             Form {
+                if store.data.profiles.count > 1 {
+                    Section {
+                        Picker("Person", selection: Binding(get: { profile?.id }, set: { personID = $0 })) {
+                            ForEach(store.data.profiles) { Text($0.name).tag(Optional($0.id)) }
+                        }
+                    }
+                }
                 Section {
                     DatePicker("Date", selection: Binding(get: { date }, set: { date = $0; pickedDate = true }), in: ...max(Date.now, date), displayedComponents: .date)
                     Picker("Lab country", selection: $country) { ForEach(LabCountry.allCases) { Text($0.label).tag($0) } }
@@ -134,7 +155,7 @@ struct TestEditor: View {
                     TextField("Title (optional)", text: $title)
                     TextField("Notes, such as illness or medication", text: $note, axis: .vertical)
                 } footer: {
-                    if let profile { Text("For \(profile.name). The country sets the usual units, which you can change for each value.") }
+                    Text("The country sets the usual units, which you can change for each value.")
                 }
                 Section("Scan a report") {
                     if isScanning {
@@ -146,13 +167,16 @@ struct TestEditor: View {
                     }
                     Toggle("Keep the original report", isOn: $keepsReports)
                     ForEach(Array(attachments.enumerated()), id: \.element.id) { index, attachment in
-                        Label("\(attachment.kind == .pdf ? "PDF" : "Page") \(index + 1)", systemImage: attachment.kind == .pdf ? "doc" : "photo")
+                        Label("\(attachment.label) \(index + 1)", systemImage: attachment.symbol)
                     }
                     .onDelete { attachments.remove(atOffsets: $0) }
+                    if !pages.isEmpty || !attachments.isEmpty {
+                        Toggle("Show the report while checking", isOn: $showsPages)
+                    }
                 }
                 Section {
                     ForEach($drafts) { $draft in
-                        if let marker = store.marker(draft.markerID) { 
+                        if let marker = store.marker(draft.markerID) {
                             DraftRow(draft: $draft, marker: marker, profile: profile, date: date, country: country,
                                      used: Set(drafts.map(\.markerID)).subtracting([draft.markerID]))
                         }
@@ -164,9 +188,38 @@ struct TestEditor: View {
                 } footer: {
                     Text("Tap a name if the scan picked the wrong marker. Swipe a result to remove it.")
                 }
+                if !unread.isEmpty {
+                    Section {
+                        ForEach(unread) { row in
+                            Button { pickedRow = row } label: {
+                                Text(row.text).font(.subheadline).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                            }
+                        }
+                        .onDelete { unread.remove(atOffsets: $0) }
+                    } header: {
+                        Text("Rows that were not read")
+                    } footer: {
+                        Text("These look like results, but the marker is not known. Tap a row to choose it. These rows are not saved.")
+                    }
+                }
             }
             .formBackground()
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .top) {
+                if showsPages, !pages.isEmpty {
+                    ReportPreview(pages: pages)
+                        .frame(height: 240)
+                        .background(.regularMaterial)
+                        .clipShape(.rect(cornerRadius: 20))
+                        .padding(.horizontal, 12)
+                        .accessibilityLabel("The scanned report")
+                }
+            }
+            .onChange(of: showsPages) {
+                guard showsPages, pages.isEmpty else { return }
+                let kept = store.reports.contents(of: attachments)
+                pages = attachments.compactMap { kept[$0.fileName] }
+            }
             .navigationTitle(test == nil ? "Add blood test" : "Edit blood test")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -194,6 +247,9 @@ struct TestEditor: View {
         .sheet(isPresented: $picksMarker) {
             MarkerPicker(used: Set(drafts.map(\.markerID))) { drafts.append(DraftResult(marker: $0, country: country)) }
         }
+        .sheet(item: $pickedRow) { row in
+            MarkerPicker(used: Set(drafts.map(\.markerID))) { add($0, from: row) }
+        }
         .fullScreenCover(isPresented: $showsCamera) {
             DocumentCamera { images in
                 scan { images.map(ReportSource.picture) }
@@ -213,10 +269,7 @@ struct TestEditor: View {
         }
         .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.pdf, .image]) { result in
             scan {
-                let url = try result.get()
-                let isScoped = url.startAccessingSecurityScopedResource()
-                defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-                return [.file(try Data(contentsOf: url))]
+                [.file(try Data(picked: result.get()))]
             }
         }
     }
@@ -245,14 +298,18 @@ struct TestEditor: View {
             do {
                 let sources = try await load()
                 guard !sources.isEmpty else { throw ReportScanner.Failure.unreadable }
-                let report = try await ReportScanner.read(sources, keepsOriginals: keepsReports)
+                let report = try await ReportScanner.read(sources)
                 let lines = report.lines, country = country, markers = store.allMarkers
-                let (found, info) = await Task.detached(priority: .userInitiated) {
-                    (LabParser.parse(lines, country: country, markers: markers), ReportInfo.find(in: lines))
+                let (read, info) = await Task.detached(priority: .userInitiated) {
+                    (LabParser.read(lines, country: country, markers: markers), ReportInfo.find(in: lines))
                 }.value
+                let found = read.results
                 let new = found.filter { result in !drafts.contains { $0.markerID == result.markerID } }
                 drafts += new.map(DraftResult.init)
-                for original in report.originals {
+                unread += read.unread.map(UnreadRow.init).filter { !unread.contains($0) }
+                pages += report.originals.map(\.data)
+                showsPages = true
+                for original in report.originals where keepsReports {
                     let attachment = Attachment(kind: original.kind)
                     originals[attachment.id] = original.data
                     attachments.append(attachment)
@@ -263,6 +320,9 @@ struct TestEditor: View {
                 } else {
                     message = "Found \(new.count) new results. \(unsure == 0 ? "" : "\(unsure) need a closer look. ")\(use(info))Compare every value with your report before saving."
                 }
+                if !read.unread.isEmpty {
+                    message = (message ?? "") + " \(read.unread.count) \(read.unread.count == 1 ? "row was" : "rows were") not read. You find them below the results."
+                }
                 if report.skippedPages > 0 {
                     message = (message ?? "") + " Only the first \(ReportScanner.maximumPages) pages of a document are read. \(report.skippedPages) were left out."
                 }
@@ -270,6 +330,16 @@ struct TestEditor: View {
                 message = error.localizedDescription
             }
         }
+    }
+
+    /// Reads the number, unit and range of a row once a person said what it is.
+    private func add(_ marker: Marker, from row: UnreadRow) {
+        if let parsed = LabParser.parse(row.text, as: marker, country: country) {
+            drafts.append(DraftResult(parsed))
+        } else {
+            drafts.append(DraftResult(marker: marker, country: country))
+        }
+        unread.removeAll { $0 == row }
     }
 
     /// Fills in the printed date and lab, but never replaces what a person entered. Returns a sentence about it.
@@ -301,6 +371,7 @@ struct TestEditor: View {
             results.append(result)
         }
         var saved = test ?? BloodTest(profileID: profile.id, date: date, country: country)
+        saved.profileID = profile.id
         saved.date = date
         saved.country = country
         let trimmedPlace = place.trimmingCharacters(in: .whitespaces)
@@ -324,6 +395,8 @@ struct TestEditor: View {
             return
         }
         if store.save(saved) {
+            // Shows the person the new test was added for.
+            if test == nil, profile.id != store.profile?.id { store.select(profile) }
             store.reports.delete((test?.attachments ?? []).filter { !attachments.contains($0) })
             dismiss()
         }

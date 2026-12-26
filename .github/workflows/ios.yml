@@ -46,10 +46,44 @@ jobs:
           set -o pipefail
           device=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid // empty')
           test -n "$device" || { echo "No iOS 26 iPhone simulator found"; xcrun simctl list devices available; exit 1; }
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcodebuild test -project Vialog.xcodeproj -scheme Vialog \
             -destination "platform=iOS Simulator,id=$device" \
-            -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" \
+            -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" -derivedDataPath "$RUNNER_TEMP/Derived" \
             CODE_SIGNING_ALLOWED=NO | tee "$RUNNER_TEMP/test.log"
+      # Every screen with made-up data, to check the design. The repository is public, so never use real results here.
+      - name: Take pictures of every screen
+        continue-on-error: true
+        timeout-minutes: 12
+        run: |
+          app="$RUNNER_TEMP/Derived/Build/Products/Debug-iphonesimulator/Vialog.app"
+          id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          mkdir -p "$RUNNER_TEMP/screens"
+          xcrun simctl boot "$DEVICE" 2>/dev/null || true
+          xcrun simctl bootstatus "$DEVICE" -b >/dev/null
+          xcrun simctl install "$DEVICE" "$app"
+          shot() {
+            xcrun simctl terminate "$DEVICE" "$id" 2>/dev/null || true
+            xcrun simctl launch "$DEVICE" "$id" -demoScreen "$2" >/dev/null
+            sleep 4
+            xcrun simctl io "$DEVICE" screenshot "$RUNNER_TEMP/screens/$1.png" >/dev/null 2>&1
+            sips -Z 1300 -s format jpeg -s formatOptions 70 "$RUNNER_TEMP/screens/$1.png" --out "$RUNNER_TEMP/screens/$1.jpg" >/dev/null
+            rm "$RUNNER_TEMP/screens/$1.png"
+          }
+          for screen in home tests markers supplements test marker assessment next summary compare settings editor person intake welcome; do shot "$screen" "$screen"; done
+          xcrun simctl ui "$DEVICE" appearance dark
+          for screen in home marker supplements; do shot "$screen-dark" "$screen"; done
+          xcrun simctl ui "$DEVICE" appearance light
+          xcrun simctl ui "$DEVICE" content_size accessibility-large
+          for screen in home test editor welcome; do shot "$screen-large" "$screen"; done
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Keep the log if something failed
         if: failure()
         uses: actions/upload-artifact@v4

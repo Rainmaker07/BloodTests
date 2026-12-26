@@ -97,6 +97,8 @@ struct Profile: Identifiable, Codable, Hashable {
     var sharedIDs: [UUID]?
     /// Questions for the next doctor visit.
     var questions: String?
+    /// Notes and suggestions already dealt with, and when.
+    var discussed: [String: Date]?
 
     func age(on date: Date) -> Int {
         Calendar(identifier: .gregorian).dateComponents([.year], from: birthDate, to: date).year ?? 0

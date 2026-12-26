@@ -22,16 +22,38 @@ struct ParsedResult: Hashable {
 /// Turns rows such as "Hämoglobin 14,8 g/dl 13,5 - 17,5" into results.
 enum LabParser {
     static func parse(_ lines: [ScannedLine], country: LabCountry, markers: [Marker] = Catalog.markers) -> [ParsedResult] {
+        read(lines, country: country, markers: markers).results
+    }
+
+    /// Also returns rows that look like a result but belong to no known marker, so none is lost unnoticed.
+    static func read(_ lines: [ScannedLine], country: LabCountry, markers: [Marker]) -> (results: [ParsedResult], unread: [String]) {
         let names = nameIndex(markers)
-        var results: [ParsedResult] = []
-        for found in lines.compactMap({ parseLine($0, country: country, names: names) }) {
+        var results: [ParsedResult] = [], unread: [String] = []
+        for line in lines {
+            guard let found = parseLine(line, country: country, names: names) else {
+                if looksLikeResult(line.text), !unread.contains(line.text), unread.count < 40 { unread.append(line.text) }
+                continue
+            }
             if let index = results.firstIndex(where: { $0.markerID == found.markerID }) {
                 results[index] = merge(results[index], found)
             } else {
                 results.append(found)
             }
         }
-        return results
+        return (results, unread)
+    }
+
+    /// A name, then a number, then a unit or a range.
+    private static func looksLikeResult(_ text: String) -> Bool {
+        let row = fold(text)
+        guard !["tel", "fax", "str.", "seite", "page", "geb.", "datum", "date", "uhr"].contains(where: row.contains) else { return false }
+        return row.contains(#/[a-z]{3}.*\s[<>]?\s*\d+([.,]\d+)?\s.*(%|[a-z0-9\^]+\/[a-z0-9]+|\d\s*-\s*\d|[<>]\s*\d)/#)
+    }
+
+    /// Reads a row again after a person said which marker it is.
+    static func parse(_ text: String, as marker: Marker, country: LabCountry) -> ParsedResult? {
+        guard let start = text.firstRange(of: #/\s[<>]?\s*\d/#)?.lowerBound else { return nil }
+        return parse([ScannedLine(text: "\(marker.name)  \(text[start...].trimmingCharacters(in: .whitespaces))")], country: country, markers: [marker]).first
     }
 
     /// Infection tests often take two rows: "HCV, IgG  Non Reactive" and "HCV, IgG Test Value  0.0625".

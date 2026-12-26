@@ -10,9 +10,7 @@ struct IncomingFile: Identifiable {
 
     /// Reads the file and removes the copy iOS puts into the app's inbox.
     init(url: URL) throws {
-        let isScoped = url.startAccessingSecurityScopedResource()
-        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-        data = try Data(contentsOf: url)
+        data = try Data(picked: url)
         if url.deletingLastPathComponent().lastPathComponent == "Inbox" { try? FileManager.default.removeItem(at: url) }
     }
 }

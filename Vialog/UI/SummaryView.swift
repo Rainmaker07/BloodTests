@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 struct SharedFile: Identifiable {
     let url: URL
@@ -78,70 +77,35 @@ struct SummaryView: View {
 
 enum SummaryPDF {
     static func make(_ summary: DoctorSummary, includesNormal: Bool) throws -> URL {
-        let page = CGRect(x: 0, y: 0, width: 595, height: 842)
-        let margin: CGFloat = 48
-        let width = page.width - 2 * margin
-        let data = UIGraphicsPDFRenderer(bounds: page).pdfData { context in
-            var y = margin
-            func attributes(_ size: CGFloat, _ bold: Bool, _ color: UIColor) -> [NSAttributedString.Key: Any] {
-                [.font: UIFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular), .foregroundColor: color]
+        func day(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .omitted) }
+        return try PDFWriter.write(named: "Blood test summary \(Date.now.formatted(.iso8601.year().month().day()))") { pdf in
+            pdf.text("Blood test summary", size: 22, bold: true, gap: 6)
+            pdf.text(summary.person)
+            pdf.text(summary.period)
+            pdf.text("Created on \(day(.now))", color: .darkGray)
+            if !summary.questions.isEmpty {
+                pdf.heading("Questions")
+                for (index, question) in summary.questions.enumerated() { pdf.text("\(index + 1). \(question)", size: 11.5) }
             }
-            func height(_ text: String, _ size: CGFloat, _ bold: Bool) -> CGFloat {
-                ceil((text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading],
-                                                     attributes: attributes(size, bold, .black), context: nil).height)
+            pdf.heading("Outside their range")
+            if summary.outside.isEmpty { pdf.text("None of the latest values.") }
+            for row in summary.outside {
+                pdf.reserve(48)
+                pdf.text("\(row.name): \(row.latest), \(row.status.lowercased())", size: 11.5, bold: true, gap: 1)
+                pdf.text("Range \(row.range). Tested \(day(row.date)).", gap: 1)
+                pdf.text(row.earlier.isEmpty ? "No earlier result." : "Before: \(row.earlier.joined(separator: ", "))", color: .darkGray, gap: 8)
             }
-            /// Starts a new page if the next `needed` points do not fit.
-            func reserve(_ needed: CGFloat) {
-                if y + needed > page.height - margin - 24 {
-                    context.beginPage()
-                    y = margin
+            pdf.heading("Supplements and medicines")
+            if summary.taking.isEmpty { pdf.text("None entered.") }
+            for item in summary.taking { pdf.text(item) }
+            if includesNormal, !summary.normal.isEmpty {
+                pdf.heading("Other latest values")
+                for row in summary.normal {
+                    pdf.text("\(row.name): \(row.latest) (\(row.status == RangeStatus.normal.label ? row.range : "no range"), \(day(row.date)))", size: 9.5, gap: 2)
                 }
             }
-            func draw(_ text: String, size: CGFloat = 10.5, bold: Bool = false, color: UIColor = .black, gap: CGFloat = 3) {
-                let needed = height(text, size, bold)
-                reserve(needed)
-                (text as NSString).draw(with: CGRect(x: margin, y: y, width: width, height: needed), options: [.usesLineFragmentOrigin, .usesFontLeading],
-                                        attributes: attributes(size, bold, color), context: nil)
-                y += needed + gap
-            }
-            func heading(_ text: String) {
-                y += 12
-                // Never leaves a heading alone at the bottom.
-                reserve(70)
-                draw(text, size: 14, bold: true, gap: 6)
-            }
-            func day(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .omitted) }
-
-            context.beginPage()
-            draw("Blood test summary", size: 22, bold: true, gap: 6)
-            draw(summary.person)
-            draw(summary.period)
-            draw("Created on \(day(.now))", color: .darkGray)
-
-            if !summary.questions.isEmpty {
-                heading("Questions")
-                for (index, question) in summary.questions.enumerated() { draw("\(index + 1). \(question)", size: 11.5) }
-            }
-            heading("Outside their range")
-            if summary.outside.isEmpty { draw("None of the latest values.") }
-            for row in summary.outside {
-                reserve(48)
-                draw("\(row.name): \(row.latest), \(row.status.lowercased())", size: 11.5, bold: true, gap: 1)
-                draw("Range \(row.range). Tested \(day(row.date)).", gap: 1)
-                draw(row.earlier.isEmpty ? "No earlier result." : "Before: \(row.earlier.joined(separator: ", "))", color: .darkGray, gap: 8)
-            }
-            heading("Supplements and medicines")
-            if summary.taking.isEmpty { draw("None entered.") }
-            for item in summary.taking { draw(item) }
-            if includesNormal, !summary.normal.isEmpty {
-                heading("Other latest values")
-                for row in summary.normal { draw("\(row.name): \(row.latest) (\(row.status == RangeStatus.normal.label ? row.range : "no range"), \(day(row.date)))", size: 9.5, gap: 2) }
-            }
-            y += 12
-            draw("Entered by hand or scanned in Vialog. Please check against the original lab reports.", size: 9, color: .darkGray)
+            pdf.space(12)
+            pdf.text("Entered by hand or scanned in Vialog. Please check against the original lab reports.", size: 9, color: .darkGray)
         }
-        let url = URL.temporaryDirectory.appending(path: "Blood test summary \(Date.now.formatted(.iso8601.year().month().day())).pdf")
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
-        return url
     }
 }

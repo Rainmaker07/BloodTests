@@ -83,16 +83,18 @@ extension Marker {
 }
 
 enum Catalog {
-    static let markers: [Marker] = {
-        guard let url = Bundle.main.url(forResource: "markers", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
-            assertionFailure("markers.txt is missing")
-            return []
-        }
-        return parse(text)
-    }()
+    static let markers: [Marker] = lines(of: "markers").compactMap(parseLine)
 
     static let byID: [String: Marker] = Dictionary(markers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+    /// The lines of one of the app's own text files, without comments.
+    static func lines(of name: String) -> [String] {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "txt"), let text = try? String(contentsOf: url, encoding: .utf8) else {
+            assertionFailure("\(name).txt is missing")
+            return []
+        }
+        return dataLines(text)
+    }
 
     static func dataLines(_ text: String) -> [String] {
         text.components(separatedBy: .newlines).filter { !$0.isEmpty && !$0.hasPrefix("#") }

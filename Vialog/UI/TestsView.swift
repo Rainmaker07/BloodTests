@@ -9,7 +9,6 @@ struct TestsView: View {
             if let profile = store.profile {
                 let tests = store.tests(for: profile)
                 LazyVStack(spacing: 14) {
-                    if store.data.profiles.count > 1 { ProfileSwitcher() }
                     if tests.isEmpty {
                         EmptyNote(title: "No tests yet", symbol: "calendar", text: "Each blood test you add appears here, newest first.")
                     }
@@ -27,6 +26,7 @@ struct TestsView: View {
         .background(AppBackground())
         .navigationTitle("Tests")
         .toolbar {
+            PersonMenu()
             if let profile = store.profile, store.tests(for: profile).count > 1 {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink { CompareView() } label: { Label("Compare tests", systemImage: "tablecells") }
@@ -129,6 +129,8 @@ struct TestDetailView: View {
                     }
                 }
                 .sheet(isPresented: $isEditing) { TestEditor(test: test) }
+                // Moved to the other person, so it no longer belongs on this list.
+                .onChange(of: profile.id) { dismiss() }
                 .confirmationDialog("Delete this test and its results?", isPresented: $asksToDelete, titleVisibility: .visible) {
                     Button("Delete test", role: .destructive) {
                         store.delete(test)
@@ -149,7 +151,7 @@ struct TestDetailView: View {
             Text("Original report").font(.headline)
             ForEach(Array(attachments.enumerated()), id: \.element.id) { index, attachment in
                 Button { shownReport = store.reports.url(attachment) } label: {
-                    Label("\(attachment.kind == .pdf ? "PDF" : "Page") \(index + 1)", systemImage: attachment.kind == .pdf ? "doc" : "photo")
+                    Label("\(attachment.label) \(index + 1)", systemImage: attachment.symbol)
                 }
             }
         }
@@ -157,16 +159,20 @@ struct TestDetailView: View {
     }
 
     private func section(_ title: String, _ points: [HistoryPoint], profile: Profile) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 18) {
             Text(title).font(.headline)
             ForEach(points) { point in
                 NavigationLink { MarkerDetailView(markerID: point.marker.id) } label: {
-                    ChangeRow(point: point, previous: store.previous(to: point, profile: profile)).contentShape(.rect)
+                    ResultRow(point: point, note: before(point, profile: profile))
                 }
                 .buttonStyle(.plain)
             }
         }
         .card()
+    }
+
+    private func before(_ point: HistoryPoint, profile: Profile) -> String? {
+        store.previous(to: point, profile: profile).map { "Before: \($0.evaluation.text(in: store.displayUnit(point.marker)))" }
     }
 
     private func share(_ test: BloodTest, profile: Profile, points: [HistoryPoint]) {

@@ -53,6 +53,12 @@ struct IntakeAdvice: Identifiable, Hashable {
     /// What sex, age or background add to it.
     var factors: [PersonalFactor] = []
 
+    /// Changes with a new result, so a hidden note comes back when there is something new to say.
+    func key(_ latest: [HistoryPoint]) -> String {
+        let date = markerID.flatMap { id in latest.first { $0.marker.id == id }?.test.date }
+        return "intake|\(id)|\(verdict.rawValue)|\(date.map { String(Int($0.timeIntervalSince1970 / 86_400)) } ?? "")"
+    }
+
     private struct Nutrient {
         let id: String
         let name: String
@@ -94,36 +100,66 @@ struct IntakeAdvice: Identifiable, Hashable {
     ]
 
     static func list(_ latest: [HistoryPoint], profile: Profile, intakes: [Intake], today: Date = .now) -> [IntakeAdvice] {
-        let age = profile.age(on: today)
         // Doses and ranges for children are different, so only a doctor should advise here.
-        guard age >= 18 else { return [] }
-        let audience = profile.audience
-        let day: TimeInterval = 86_400
-        let points = Dictionary(latest.filter { !$0.evaluation.isWordOnly }.map { ($0.marker.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard profile.age(on: today) >= 18 else { return [] }
+        let reader = Reader(latest, profile: profile, intakes: intakes, today: today)
+        var found = cautions(takes: reader.takes, side: reader.recentSide, points: reader.points)
+        if let warning = reader.allopurinolWarning { found.append(warning) }
+        found += nutrients.compactMap(reader.advice(for:))
+        // Nutrients a usual blood test does not show, but the diet makes harder to get.
+        for guide in reader.guides where ["omega3", "iodine", "calcium"].contains(guide.id) && !reader.takes(guide.id) {
+            found.append(IntakeAdvice(id: guide.id, title: guide.name, basis: .diet, verdict: .unseen, text: guide.text, steps: guide.steps,
+                                      suggestion: Substance.all.first { $0.id == guide.id }?.name))
+        }
+        return found.enumerated().sorted { ($0.element.verdict.rawValue, $0.offset) < ($1.element.verdict.rawValue, $1.offset) }.map(\.element)
+    }
+
+    /// One person's results next to what they take on one day.
+    private struct Reader {
+        let profile: Profile
+        let audience: Audience
+        let age: Int
+        let today: Date
+        let points: [String: HistoryPoint]
+        let guides: [DietGuide]
+        /// What is taken now, by substance.
+        private var taken: [String: [Intake]] = [:]
+
+        init(_ latest: [HistoryPoint], profile: Profile, intakes: [Intake], today: Date) {
+            self.profile = profile
+            self.today = today
+            audience = profile.audience
+            age = profile.age(on: today)
+            points = Dictionary(latest.filter { !$0.evaluation.isWordOnly }.map { ($0.marker.id, $0) }, uniquingKeysWith: { first, _ in first })
+            guides = DietGuide.all(for: profile.audience)
+            for intake in intakes where intake.isActive(on: today) {
+                for substance in Substance.allMatching(intake.name) { taken[substance.id, default: []].append(intake) }
+            }
+        }
+
+        func takes(_ id: String) -> Bool { taken[id] != nil }
+
         func side(_ id: String) -> RangeStatus? { points[id].flatMap { Assessment.concern($0, age: age) } }
+
         /// Only results that are still worth a warning today.
         func recentSide(_ id: String) -> RangeStatus? {
-            points[id].flatMap { today.timeIntervalSince($0.test.date) <= Double(Overview.maximumAge) * day ? side(id) : nil }
-        }
-        func date(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .omitted) }
-
-        /// What is taken now, by substance.
-        var taken: [String: [Intake]] = [:]
-        for intake in intakes where intake.isActive(on: today) {
-            for substance in Substance.allMatching(intake.name) { taken[substance.id, default: []].append(intake) }
-        }
-        var found = cautions(takes: { taken[$0] != nil }, side: recentSide, points: points)
-        let guides = DietGuide.all(for: audience)
-
-        // Allopurinol can cause a rare but severe skin reaction, more often with one inherited gene variant.
-        let atRisk: Set<Background> = [.eastAsian, .southeastAsian, .black]
-        if !atRisk.isDisjoint(with: profile.backgrounds ?? []),
-           (taken["allopurinol"] ?? []).contains(where: { $0.name.localizedCaseInsensitiveContains("allopurinol") && today.timeIntervalSince($0.start) < 90 * day }) {
-            found.append(IntakeAdvice(id: "caution_allopurinol", title: "New allopurinol", basis: .person, verdict: .caution,
-                                      text: "With East Asian, Southeast Asian or African ancestry, a gene variant (HLA-B*5801) that can lead to a severe skin reaction is more common. US guidelines suggest a test before the first tablet for some of these groups. Ask your doctor about it. If you get a rash, fever or sore mouth, contact a doctor immediately."))
+            points[id].flatMap { today.timeIntervalSince($0.test.date) <= Double(Overview.maximumAge) * 86_400 ? side(id) : nil }
         }
 
-        for nutrient in nutrients {
+        private static func day(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .omitted) }
+
+        /// Allopurinol can cause a rare but severe skin reaction, more often with one inherited gene variant.
+        var allopurinolWarning: IntakeAdvice? {
+            let atRisk: Set<Background> = [.eastAsian, .southeastAsian, .black]
+            guard !atRisk.isDisjoint(with: profile.backgrounds ?? []),
+                  (taken["allopurinol"] ?? []).contains(where: {
+                      $0.name.localizedCaseInsensitiveContains("allopurinol") && today.timeIntervalSince($0.start) < 90 * 86_400
+                  }) else { return nil }
+            return IntakeAdvice(id: "caution_allopurinol", title: "New allopurinol", basis: .person, verdict: .caution,
+                                text: "With East Asian, Southeast Asian or African ancestry, a gene variant (HLA-B*5801) that can lead to a severe skin reaction is more common. US guidelines suggest a test before the first tablet for some of these groups. Ask your doctor about it. If you get a rash, fever or sore mouth, contact a doctor immediately.")
+        }
+
+        func advice(for nutrient: Nutrient) -> IntakeAdvice? {
             let sources = ([nutrient.id] + nutrient.alsoIn).flatMap { taken[$0] ?? [] }
             let isTaking = !sources.isEmpty
             let names = sources.map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
@@ -131,32 +167,32 @@ struct IntakeAdvice: Identifiable, Hashable {
             let tested = nutrient.markerIDs.compactMap { points[$0] }.filter { $0.evaluation.status != .unknown }.max { $0.test.date < $1.test.date }
             let factors = PersonalFactor.of(tested.map { [$0.marker.id] } ?? nutrient.markerIDs,
                                             status: tested.map { side($0.marker.id) ?? $0.evaluation.status }, profile: profile, age: age)
-            func add(_ verdict: Verdict, _ text: String, steps: [String] = [], marker: String? = nil) {
-                found.append(IntakeAdvice(id: nutrient.id, title: nutrient.name, basis: marker != nil ? .results : isTaking ? .intakes : guide != nil ? .diet : .person, verdict: verdict, text: text.trimmingCharacters(in: .whitespaces), steps: steps,
-                                          markerID: marker, suggestion: isTaking || verdict == .notNeeded ? nil : nutrient.name, factors: factors))
+            func add(_ verdict: Verdict, _ text: String, steps: [String] = [], marker: String? = nil) -> IntakeAdvice {
+                IntakeAdvice(id: nutrient.id, title: nutrient.name, basis: marker != nil ? .results : isTaking ? .intakes : guide != nil ? .diet : .person, verdict: verdict, text: text.trimmingCharacters(in: .whitespaces), steps: steps,
+                             markerID: marker, suggestion: isTaking || verdict == .notNeeded ? nil : nutrient.name, factors: factors)
             }
 
             guard let point = tested else {
                 if nutrient.id == "iron", isTaking {
-                    add(.review, "You take \(names), but there is no ferritin result. Iron should only be taken when a test shows that you need it, so ask your doctor for one.")
+                    return add(.review, "You take \(names), but there is no ferritin result. Iron should only be taken when a test shows that you need it, so ask your doctor for one.")
                 } else if nutrient.id == "b12", profile.eating == .vegan, !isTaking {
-                    add(.consider, "There is no result yet, but you do not need one to start. \(guide?.text ?? "")", steps: guide?.steps ?? [])
+                    return add(.consider, "There is no result yet, but you do not need one to start. \(guide?.text ?? "")", steps: guide?.steps ?? [])
                 } else if isTaking {
-                    add(.unseen, "You take \(names). There is no result yet, so the app cannot say whether it fits.")
+                    return add(.unseen, "You take \(names). There is no result yet, so the app cannot say whether it fits.")
                 } else if let guide, ["b12", "vitamin_d"].contains(nutrient.id) {
-                    add(.unseen, "There is no result yet. \(guide.text) Ask your doctor about a test.")
+                    return add(.unseen, "There is no result yet. \(guide.text) Ask your doctor about a test.")
                 } else if !factors.isEmpty {
-                    add(.consider, "There is no result yet.")
+                    return add(.consider, "There is no result yet.")
                 }
-                continue
+                return nil
             }
 
             let id = point.marker.id
             let testDate = point.test.date
-            let result = "\(point.marker.name) was \(point.evaluation.status == .normal ? "in range" : point.evaluation.status.label.lowercased()) on \(date(testDate))."
-            let old = today.timeIntervalSince(testDate) > 365 * day ? " That is more than a year ago, so ask for a new test first." : ""
+            let result = "\(point.marker.name) was \(point.evaluation.status == .normal ? "in range" : point.evaluation.status.label.lowercased()) on \(Self.day(testDate))."
+            let old = today.timeIntervalSince(testDate) > 365 * 86_400 ? " That is more than a year ago, so ask for a new test first." : ""
             let start = sources.map(\.start).min() ?? today
-            let ready = start.addingTimeInterval(Double(nutrient.weeks) * 7 * day)
+            let ready = start.addingTimeInterval(Double(nutrient.weeks) * 7 * 86_400)
 
             /// Another value from about the same time as this one.
             func sideThen(_ id: String) -> RangeStatus? {
@@ -166,42 +202,36 @@ struct IntakeAdvice: Identifiable, Hashable {
             switch side(id) {
             case .low:
                 if !isTaking {
-                    add(.consider, "\(result)\(old) \(audience.text(nutrient.low))", steps: guide?.steps ?? [], marker: id)
+                    return add(.consider, "\(result)\(old) \(audience.text(nutrient.low))", steps: guide?.steps ?? [], marker: id)
                 } else if testDate < ready {
-                    let when = ready > today ? "A new test from about \(date(ready)) can show whether it works." : "You have now taken it long enough, so ask for a new test."
-                    add(.wait, "\(result) You have taken \(names) since \(date(start)), so that test could not show the full effect. \(when)", marker: id)
+                    let when = ready > today ? "A new test from about \(Self.day(ready)) can show whether it works." : "You have now taken it long enough, so ask for a new test."
+                    return add(.wait, "\(result) You have taken \(names) since \(Self.day(start)), so that test could not show the full effect. \(when)", marker: id)
                 } else {
-                    add(.review, "\(result) You had taken \(names) for more than \(nutrient.weeks) weeks by then.\(old) Ask your doctor about the dose, how you take it, and whether your body absorbs it.", marker: id)
+                    return add(.review, "\(result) You had taken \(names) for more than \(nutrient.weeks) weeks by then.\(old) Ask your doctor about the dose, how you take it, and whether your body absorbs it.", marker: id)
                 }
             case .high:
                 if isTaking {
-                    add(.review, "\(result) You take \(names).\(old) \(audience.text(nutrient.high))", marker: id)
+                    return add(.review, "\(result) You take \(names).\(old) \(audience.text(nutrient.high))", marker: id)
                 }
             default:
                 let inflamed = nutrient.id == "iron" && (sideThen("crp") == .high || sideThen("hscrp") == .high)
                 if inflamed {
-                    add(.unseen, "\(result) But CRP was high, and inflammation can make ferritin look better than it is. Ask your doctor about your iron.", marker: id)
+                    return add(.unseen, "\(result) But CRP was high, and inflammation can make ferritin look better than it is. Ask your doctor about your iron.", marker: id)
                 } else if isTaking {
-                    add(.fine, "\(result) You take \(names).\(old) \(audience.text(nutrient.fine))", marker: id)
+                    return add(.fine, "\(result) You take \(names).\(old) \(audience.text(nutrient.fine))", marker: id)
                 } else if nutrient.id == "b12", profile.eating == .vegan {
-                    add(.consider, "\(result) But the stores run down slowly, and everyone who eats vegan needs a supplement or enough foods with it added.", steps: guide?.steps ?? [], marker: id)
+                    return add(.consider, "\(result) But the stores run down slowly, and everyone who eats vegan needs a supplement or enough foods with it added.", steps: guide?.steps ?? [], marker: id)
                 } else if nutrient.id == "iron", sideThen("hemoglobin") == .low {
-                    add(.unseen, "\(result) But hemoglobin was low, so ask your doctor to look for the cause before you take iron.", marker: id)
+                    return add(.unseen, "\(result) But hemoglobin was low, so ask your doctor to look for the cause before you take iron.", marker: id)
                 } else if !factors.isEmpty {
                     // In range, but there is still a reason to think about it.
-                    add(.consider, "\(result)\(old)", marker: id)
+                    return add(.consider, "\(result)\(old)", marker: id)
                 } else {
-                    add(.notNeeded, "\(result)\(old)", marker: id)
+                    return add(.notNeeded, "\(result)\(old)", marker: id)
                 }
             }
+            return nil
         }
-
-        // Nutrients a usual blood test does not show, but the diet makes harder to get.
-        for guide in guides where ["omega3", "iodine", "calcium"].contains(guide.id) && taken[guide.id] == nil {
-            found.append(IntakeAdvice(id: guide.id, title: guide.name, basis: .diet, verdict: .unseen, text: guide.text, steps: guide.steps,
-                                      suggestion: Substance.all.first { $0.id == guide.id }?.name))
-        }
-        return found.enumerated().sorted { ($0.element.verdict.rawValue, $0.offset) < ($1.element.verdict.rawValue, $1.offset) }.map(\.element)
     }
 
     /// Things that do not go well together, and values that speak against something taken.

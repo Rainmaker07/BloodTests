@@ -296,6 +296,9 @@ struct BackupFile: FileDocument {
 
 struct BackupView: View {
     @Environment(Store.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    /// False on the first start, when there is nothing to back up yet.
+    var canCreate = true
     @State private var password = ""
     @State private var repeated = ""
     @State private var restorePassword = ""
@@ -310,18 +313,20 @@ struct BackupView: View {
 
     var body: some View {
         Form {
-            Section {
-                SecureField("Password", text: $password).textContentType(.newPassword)
-                SecureField("Repeat password", text: $repeated).textContentType(.newPassword)
-                if !store.data.attachments.isEmpty {
-                    Toggle("Include original reports (\(store.reports.size(of: store.data.attachments).formatted(.byteCount(style: .file))))", isOn: $includesReports)
+            if canCreate {
+                Section {
+                    SecureField("Password", text: $password).textContentType(.newPassword)
+                    SecureField("Repeat password", text: $repeated).textContentType(.newPassword)
+                    if !store.data.attachments.isEmpty {
+                        Toggle("Include original reports (\(store.reports.size(of: store.data.attachments).formatted(.byteCount(style: .file))))", isOn: $includesReports)
+                    }
+                    Button("Create backup file", action: create)
+                        .disabled(password.count < Backup.minimumPasswordLength || password != repeated || isWorking)
+                } header: {
+                    Text("Back up")
+                } footer: {
+                    Text("At least \(Backup.minimumPasswordLength) characters. Without the password nobody can open the file, including you.")
                 }
-                Button("Create backup file", action: create)
-                    .disabled(password.count < Backup.minimumPasswordLength || password != repeated || isWorking)
-            } header: {
-                Text("Back up")
-            } footer: {
-                Text("At least \(Backup.minimumPasswordLength) characters. Without the password nobody can open the file, including you.")
             }
             Section {
                 SecureField("Backup password", text: $restorePassword).textContentType(.password)
@@ -334,7 +339,8 @@ struct BackupView: View {
             if isWorking { HStack { ProgressView(); Text("Working") } }
         }
         .formBackground()
-        .navigationTitle("Backup and restore")
+        .navigationTitle(canCreate ? "Backup and restore" : "Restore a backup")
+        .toolbar { if !canCreate { ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } } } }
         .fileExporter(isPresented: $exports, document: file, contentType: .data,
                       defaultFilename: "Vialog \(Date.now.formatted(.iso8601.year().month().day())).vialog") { result in
             file = nil
@@ -350,8 +356,7 @@ struct BackupView: View {
         .confirmationDialog("Replace everything in the app?", isPresented: $asksToReplace, titleVisibility: .visible, presenting: restored) { data in
             Button("Replace with \(data.profiles.count) people and \(data.tests.count) tests", role: .destructive) {
                 do {
-                    try store.restore(data)
-                    guard store.data.tests == data.tests else { return }
+                    guard try store.restore(data) else { return }
                     restorePassword = ""
                     message = "Backup restored."
                     Task { await Reminders.rescheduleAll(data.reminders) }
@@ -389,10 +394,7 @@ struct BackupView: View {
         Task { @MainActor in
             defer { isWorking = false }
             do {
-                let url = try result.get()
-                let isScoped = url.startAccessingSecurityScopedResource()
-                defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-                let contents = try Data(contentsOf: url)
+                let contents = try Data(picked: result.get())
                 restored = try await Task.detached { try Backup.decrypt(contents, password: password) }.value
                 asksToReplace = true
             } catch {

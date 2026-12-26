@@ -93,14 +93,7 @@ struct DietGuide: Identifiable, Hashable {
     let steps: [String]
     let link: AdviceLink
 
-    private static let lines: [String] = {
-        guard let url = Bundle.main.url(forResource: "diet", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
-            assertionFailure("diet.txt is missing")
-            return []
-        }
-        return Catalog.dataLines(text)
-    }()
+    private static let lines: [String] = Catalog.lines(of: "diet")
 
     /// Only the nutrients that matter for this person's diet.
     static func all(for audience: Audience) -> [DietGuide] { lines.compactMap { parseLine($0, for: audience) } }

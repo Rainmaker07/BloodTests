@@ -35,14 +35,7 @@ struct PersonalFactor: Identifiable, Hashable {
     let text: String
     let source: AdviceLink
 
-    static let all: [PersonalFactor] = {
-        guard let url = Bundle.main.url(forResource: "factors", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
-            assertionFailure("factors.txt is missing")
-            return []
-        }
-        return Catalog.dataLines(text).compactMap(parseLine)
-    }()
+    static let all: [PersonalFactor] = Catalog.lines(of: "factors").compactMap(parseLine)
 
     static func parseLine(_ line: String) -> PersonalFactor? {
         let fields = line.components(separatedBy: "|").map { $0.trimmingCharacters(in: .whitespaces) }

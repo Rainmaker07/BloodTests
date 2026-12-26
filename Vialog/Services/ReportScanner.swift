@@ -13,7 +13,7 @@ enum ReportSource {
 
 struct ScanResult {
     var lines: [ScannedLine] = []
-    /// What can be kept with the test.
+    /// The pages themselves, to compare with and to keep.
     var originals: [(kind: Attachment.Kind, data: Data)] = []
     /// Pages of very long documents that were not read.
     var skippedPages = 0
@@ -29,19 +29,19 @@ enum ReportScanner {
     static let maximumPages = 60
 
     /// Works away from the screen, and one page at a time to save memory.
-    static func read(_ sources: [ReportSource], keepsOriginals: Bool) async throws -> ScanResult {
+    static func read(_ sources: [ReportSource]) async throws -> ScanResult {
         try await Task.detached(priority: .userInitiated) {
             var result = ScanResult()
             for source in sources {
                 switch source {
                 case .picture(let image):
-                    try add(image, to: &result, keepsOriginals: keepsOriginals)
+                    try add(image, to: &result)
                 case .file(let data):
                     if let image = UIImage(data: data) {
-                        try add(image, to: &result, keepsOriginals: keepsOriginals)
+                        try add(image, to: &result)
                     } else {
                         try add(pdf: data, to: &result)
-                        if keepsOriginals { result.originals.append((.pdf, data)) }
+                        result.originals.append((.pdf, data))
                     }
                 }
             }
@@ -55,12 +55,12 @@ enum ReportScanner {
         }.value
     }
 
-    private static func add(_ image: UIImage, to result: inout ScanResult, keepsOriginals: Bool) throws {
+    private static func add(_ image: UIImage, to result: inout ScanResult) throws {
         try autoreleasepool {
             guard let upright = image.uprightCGImage else { throw Failure.unreadable }
             result.lines += try recognize(upright)
             // Drawn as a new picture, which also drops the place and time a photo carries.
-            if keepsOriginals, let data = UIImage(cgImage: upright).smaller(than: 2400).jpegData(compressionQuality: 0.7) {
+            if let data = UIImage(cgImage: upright).smaller(than: 2400).jpegData(compressionQuality: 0.7) {
                 result.originals.append((.jpg, data))
             }
         }

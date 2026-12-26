@@ -38,6 +38,7 @@ struct MarkersView: View {
         }
         .background(AppBackground())
         .navigationTitle(system?.label ?? "Markers")
+        .toolbar { if system == nil { PersonMenu() } }
         .searchable(text: $search, prompt: "Find a marker")
     }
 }
@@ -132,19 +133,25 @@ struct MarkerDetailView: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Results").font(.headline)
             ForEach(history) { point in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(point.test.date.formatted(date: .long, time: .omitted))
-                        Text(source(point, shown: unit)).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text(point.evaluation.text(in: unit)).font(.title3.bold())
-                        .foregroundStyle(point.evaluation.status.isOutside ? Color.outside : .primary)
-                }
-                .accessibilityElement(children: .combine)
+                NavigationLink { TestDetailView(testID: point.test.id) } label: { resultRow(point, unit: unit) }.buttonStyle(.plain)
             }
         }
         .card()
+    }
+
+    private func resultRow(_ point: HistoryPoint, unit: UnitOption) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(point.test.date.formatted(date: .long, time: .omitted))
+                Text(source(point, shown: unit)).font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(point.evaluation.text(in: unit)).font(.title3.bold())
+                .foregroundStyle(point.evaluation.status.isOutside ? Color.outside : .primary)
+            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 
     private func source(_ point: HistoryPoint, shown unit: UnitOption) -> String {
@@ -155,11 +162,52 @@ struct MarkerDetailView: View {
 }
 
 struct MarkerChart: View {
-    let history: [HistoryPoint]
+    /// Oldest first.
+    let all: [HistoryPoint]
     let unit: UnitOption
     var intakes: [Intake] = []
+    @State private var showsYear = false
+    @State private var touched: Date?
+
+    init(history: [HistoryPoint], unit: UnitOption, intakes: [Intake] = []) {
+        all = history
+        self.unit = unit
+        self.intakes = intakes
+    }
+
+    /// Everything, or the year before the newest result.
+    private var lastYear: [HistoryPoint] {
+        guard let newest = all.last?.test.date else { return [] }
+        return all.filter { Overview.days(from: $0.test.date, to: newest) <= 365 }
+    }
+
+    private var history: [HistoryPoint] { showsYear ? lastYear : all }
+
+    /// The result nearest to the finger.
+    private var picked: HistoryPoint? {
+        touched.flatMap { date in history.min { abs($0.test.date.timeIntervalSince(date)) < abs($1.test.date.timeIntervalSince(date)) } }
+    }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if lastYear.count < all.count {
+                Picker("Period", selection: $showsYear) {
+                    Text("1 year").tag(true)
+                    Text("All").tag(false)
+                }
+                .pickerStyle(.segmented)
+            }
+            // Keeps its place, so the chart does not jump under the finger.
+            if all.count > 1 {
+                Text(picked.map { "\($0.test.date.formatted(date: .long, time: .omitted)): \($0.evaluation.text(in: unit)) \(unit.symbol)" } ?? "Touch the chart to read a value")
+                    .font(.subheadline.weight(picked == nil ? .regular : .semibold))
+                    .foregroundStyle(picked == nil ? Color.secondary : .primary)
+            }
+            chart
+        }
+    }
+
+    private var chart: some View {
         let values = history.map { unit.fromBase($0.evaluation.value) }
         let range = history.last?.evaluation.range?.map(unit.fromBase)
         let y = yDomain(values, range: range)
@@ -167,7 +215,7 @@ struct MarkerChart: View {
         let bandLow = max(range?.low ?? y.lowerBound, y.lowerBound)
         let bandHigh = min(range?.high ?? y.upperBound, y.upperBound)
 
-        Chart {
+        return Chart {
             if range != nil, bandLow < bandHigh {
                 RectangleMark(
                     xStart: .value("Start", x.lowerBound), xEnd: .value("End", x.upperBound),
@@ -175,6 +223,9 @@ struct MarkerChart: View {
                 )
                 .foregroundStyle(Color.inRange.opacity(0.18))
                 .accessibilityHidden(true)
+            }
+            if let picked {
+                RuleMark(x: .value("Date", picked.test.date)).foregroundStyle(Color.brand.opacity(0.5)).accessibilityHidden(true)
             }
             // Where a supplement or medicine was started.
             ForEach(intakes.filter { x.contains($0.start) }) { intake in
@@ -198,6 +249,7 @@ struct MarkerChart: View {
                     }
             }
         }
+        .chartXSelection(value: $touched)
         .chartXScale(domain: x)
         .chartYScale(domain: y)
         .chartXAxis { AxisMarks(values: .automatic(desiredCount: 4)) }

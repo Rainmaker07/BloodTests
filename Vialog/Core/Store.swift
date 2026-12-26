@@ -107,13 +107,15 @@ final class Store {
     }
 
     /// Replaces everything with a backup, including its original reports.
-    func restore(_ backup: AppData) throws {
+    @discardableResult
+    func restore(_ backup: AppData) throws -> Bool {
         var data = backup
         data.reportFiles = nil
         data.useWholeDays()
         try reports.restore(backup.reportFiles ?? [:], for: data.attachments)
-        guard update({ $0 = data }) else { return }
+        guard update({ $0 = data }) else { return false }
         reports.clean(keeping: data.attachments)
+        return true
     }
 
     /// Adds a received person, including original reports if they were sent along.

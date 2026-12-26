@@ -6,8 +6,20 @@ struct Attachment: Identifiable, Codable, Hashable {
     var id = UUID()
     var kind: Kind
 
+    var label: String { kind == .pdf ? "PDF" : "Page" }
+    var symbol: String { kind == .pdf ? "doc" : "photo" }
+
     /// Made only from the id, so a received file can never choose its own path.
     var fileName: String { "\(id.uuidString).\(kind.rawValue)" }
+}
+
+extension Data {
+    /// Reads a file another app offers.
+    init(picked url: URL) throws {
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+        self = try Data(contentsOf: url)
+    }
 }
 
 /// Reads and writes original reports, protected like the other data while the phone is locked.

@@ -1454,6 +1454,55 @@ final class ValueCheckTests: XCTestCase {
     }
 }
 
+final class UnreadRowTests: XCTestCase {
+    func testRowsThatWereNotReadAreListed() throws {
+        let rows = ["Testosteronoid X  4,2  ng/ml  1,0 - 6,0", "Kalium  4,1  mmol/l  3,5 - 5,1", "Tel. 030 123 456/78", "Seite 1 von 2 1 - 2", "Dr. Example"]
+        let read = LabParser.read(rows.map { ScannedLine(text: $0) }, country: .germany, markers: Catalog.markers)
+        XCTAssertTrue(read.results.contains { $0.markerID == "potassium" })
+        XCTAssertFalse(read.unread.contains { !$0.hasPrefix("Testosteronoid") }, "\(read.unread)")
+
+        // Choosing the marker by hand still reads the number, unit and range.
+        let marker = try XCTUnwrap(Catalog.byID["ferritin"])
+        let result = try XCTUnwrap(LabParser.parse("Speichereisen XY  22  µg/l  30 - 400", as: marker, country: .germany))
+        XCTAssertEqual(result.markerID, "ferritin")
+        XCTAssertEqual(result.value, 22)
+        XCTAssertEqual(result.labRange, ValueRange(low: 30, high: 400))
+    }
+}
+
+final class ChangesTests: XCTestCase {
+    @MainActor
+    func testWhatMovedSinceTheLastTest() throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        store.save(Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0)))
+        let person = store.data.profiles[0]
+        func add(_ values: [(String, Double)], daysAgo: Double) {
+            store.save(BloodTest(profileID: person.id, date: .now.addingTimeInterval(-daysAgo * 86_400), country: .germany,
+                                 results: values.map { LabResult(markerID: $0.0, value: $0.1, unit: Catalog.byID[$0.0]!.baseUnit.symbol) }))
+        }
+        XCTAssertNil(Changes.of(person, store: store))
+        add([("ferritin", 10), ("potassium", 4.2), ("sodium", 140)], daysAgo: 100)
+        XCTAssertNil(Changes.of(person, store: store))
+        add([("ferritin", 90), ("potassium", 5.9), ("sodium", 141), ("tsh", 2)], daysAgo: 5)
+        let changes = try XCTUnwrap(Changes.of(person, store: store))
+        XCTAssertEqual(changes.newlyOutside.map(\.point.marker.id), ["potassium"])
+        XCTAssertEqual(changes.backInRange.map(\.point.marker.id), ["ferritin"])
+        XCTAssertEqual(changes.compared, 3)
+    }
+
+    func testDiscussedNotesComeBack() {
+        var person = Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0))
+        person.setDiscussed("a", true)
+        XCTAssertTrue(person.hasDiscussed("a"))
+        XCTAssertFalse(person.hasDiscussed("b"))
+        XCTAssertFalse(person.hasDiscussed("a", today: Date.now.addingTimeInterval(400 * 86_400)))
+        person.setDiscussed("a", false)
+        XCTAssertNil(person.discussed)
+    }
+}
+
 final class PeopleTests: XCTestCase {
     @MainActor
     func testTestsStayWithTheirPerson() throws {

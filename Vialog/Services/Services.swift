@@ -101,54 +101,16 @@ struct ReportRow {
 
 enum ReportPDF {
     static func make(profile: Profile, test: BloodTest, rows: [ReportRow]) throws -> URL {
-        let page = CGRect(x: 0, y: 0, width: 595, height: 842)
-        let margin: CGFloat = 48
-        let columns: [CGFloat] = [margin, 240, 350, 485]
-        let data = UIGraphicsPDFRenderer(bounds: page).pdfData { context in
-            var y: CGFloat = 0
-            func draw(_ text: String, x: CGFloat, width: CGFloat, size: CGFloat = 10.5, bold: Bool = false) {
-                let style = NSMutableParagraphStyle()
-                style.lineBreakMode = .byTruncatingTail
-                (text as NSString).draw(in: CGRect(x: x, y: y, width: width, height: size * 1.4), withAttributes: [
-                    .font: UIFont.systemFont(ofSize: size, weight: bold ? .semibold : .regular),
-                    .foregroundColor: UIColor.black, .paragraphStyle: style
-                ])
-            }
-            func header() {
-                for (x, title) in zip(columns, ["Marker", "Result", "Range", "Status"]) { draw(title, x: x, width: 110, bold: true) }
-                y += 20
-            }
-            context.beginPage()
-            y = margin
-            draw("Blood test results", x: margin, width: 500, size: 22, bold: true)
-            y += 34
-            let born = profile.birthDate.formatted(date: .abbreviated, time: .omitted)
-            draw("\(profile.name), born \(born), \(profile.sex.label.lowercased())", x: margin, width: 500)
-            y += 16
+        try PDFWriter.write(named: "Blood test \(test.date.formatted(.iso8601.year().month().day()))") { pdf in
+            pdf.text("Blood test results", size: 22, bold: true, gap: 6)
+            pdf.text("\(profile.name), born \(profile.birthDate.formatted(date: .abbreviated, time: .omitted)), \(profile.sex.label.lowercased())")
             let details = [test.date.formatted(date: .long, time: .omitted), test.location, test.fasting ? "fasting" : nil]
-            draw(details.compactMap { $0 }.joined(separator: ", "), x: margin, width: 500)
-            y += 30
-            header()
-            for row in rows {
-                if y > page.height - margin - 40 {
-                    context.beginPage()
-                    y = margin
-                    header()
-                }
-                let bold = row.status.isOutside
-                draw(row.name, x: columns[0], width: 185, bold: bold)
-                draw(row.value, x: columns[1], width: 105, bold: bold)
-                draw(row.range, x: columns[2], width: 130)
-                draw(row.status.label, x: columns[3], width: 70, bold: bold)
-                y += 17
-            }
-            y = page.height - margin
-            draw("Entered by hand or scanned in Vialog. Check against the original lab report.", x: margin, width: 500, size: 9)
+            pdf.text(details.compactMap { $0 }.joined(separator: ", "), gap: 14)
+            pdf.table(columns: [(48, 185), (240, 105), (350, 130), (485, 70)], titles: ["Marker", "Result", "Range", "Status"],
+                      rows: rows.map { ([$0.name, $0.value, $0.range, $0.status.label], $0.status.isOutside) })
+            pdf.space(12)
+            pdf.text("Entered by hand or scanned in Vialog. Check against the original lab report.", size: 9, color: .darkGray)
         }
-        let day = test.date.formatted(.iso8601.year().month().day())
-        let url = URL.temporaryDirectory.appending(path: "Blood test \(day).pdf")
-        try data.write(to: url, options: [.atomic, .completeFileProtection])
-        return url
     }
 }
 

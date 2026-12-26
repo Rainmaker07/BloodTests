@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(Store.self) private var store
     @State private var showsSettings = false
+    @State private var showsAll = false
 
     var body: some View {
         ScrollView {
@@ -11,25 +12,24 @@ struct HomeView: View {
                 // The same results the assessment uses, so both show the same numbers.
                 let recent = Overview.recent(latest)
                 VStack(alignment: .leading, spacing: 16) {
-                    if store.data.profiles.count > 1 { ProfileSwitcher() }
                     if latest.isEmpty {
                         EmptyNote(title: "No results yet", symbol: "drop", text: "Tap the plus button to type in a blood test or scan a report.")
                     } else {
-                        summary(recent, profile: profile)
-                        assessment(latest, profile: profile)
-                        attention(recent)
-                        systems(recent)
+                        assessment(latest, recent: recent, profile: profile)
+                        attention(recent, changes: Changes.of(profile, store: store))
                     }
-                    tools(profile)
                     reminders(profile)
+                    tools(profile)
+                    if !latest.isEmpty { systems(recent) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
             }
         }
         .background(AppBackground())
-        .navigationTitle(store.profile?.name ?? "Vialog")
+        .navigationTitle("Overview")
         .toolbar {
+            PersonMenu()
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Settings", systemImage: "gearshape") { showsSettings = true }
             }
@@ -37,51 +37,55 @@ struct HomeView: View {
         .sheet(isPresented: $showsSettings) { SettingsView() }
     }
 
-    private func summary(_ latest: [HistoryPoint], profile: Profile) -> some View {
-        let rated = latest.filter { $0.evaluation.status != .unknown }
+    /// The one thing to know first. Everything else about it is a tap away.
+    private func assessment(_ latest: [HistoryPoint], recent: [HistoryPoint], profile: Profile) -> some View {
+        let overview = Overview.of(latest, profile: profile)
+        let rated = recent.filter { $0.evaluation.status != .unknown }
         let good = rated.filter { $0.evaluation.status == .normal }
-        return VStack(alignment: .leading, spacing: 4) {
-            Text("\(good.count) of \(rated.count)").font(.system(size: 56, weight: .bold)).contentTransition(.numericText())
-            Text("latest values in range").font(.headline)
-            if let date = store.tests(for: profile).first?.date {
-                Text("Last test \(date.formatted(date: .long, time: .omitted))").font(.subheadline)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder
-    private func assessment(_ latest: [HistoryPoint], profile: Profile) -> some View {
-        if let overview = Overview.of(latest, profile: profile) {
-            NavigationLink { OverviewView() } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Assessment").font(.headline)
-                        Spacer()
-                        Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
-                    }
-                    Text(overview.title).font(.title3.bold()).foregroundStyle(overview.urgent.isEmpty ? Color.primary : Color.outside)
-                    Text(overview.text).font(.subheadline)
-                    Text("General information, not medical advice.").font(.footnote).foregroundStyle(.secondary)
+        return NavigationLink { OverviewView() } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(overview?.title ?? "No values to rate yet").font(.title2.bold())
+                        .foregroundStyle(overview?.urgent.isEmpty == false ? Color.outside : .primary)
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
                 }
-                .multilineTextAlignment(.leading)
-                .card()
+                Text("\(good.count) of \(rated.count) latest values in range").font(.headline)
+                if let date = store.tests(for: profile).first?.date {
+                    Text("Last test \(date.formatted(date: .long, time: .omitted))").font(.subheadline).foregroundStyle(.secondary)
+                }
+                Text("Tap for the assessment. Not medical advice.").font(.footnote).foregroundStyle(.secondary)
             }
-            .buttonStyle(.plain)
+            .multilineTextAlignment(.leading)
+            .card()
         }
+        .buttonStyle(.plain)
     }
 
+    /// Values outside their range, those that are new first, and what got better.
     @ViewBuilder
-    private func attention(_ latest: [HistoryPoint]) -> some View {
+    private func attention(_ latest: [HistoryPoint], changes: Changes?) -> some View {
+        let new = Set((changes?.newlyOutside ?? []).map(\.point.marker.id))
         let outside = latest.filter { $0.evaluation.status.isOutside }
+        let sorted = outside.filter { new.contains($0.marker.id) } + outside.filter { !new.contains($0.marker.id) }
+        let better = changes?.backInRange ?? []
         VStack(alignment: .leading, spacing: 14) {
             Text("Worth a look").font(.headline)
             if outside.isEmpty {
                 Text("Nothing is outside its range.").foregroundStyle(.secondary)
             }
-            ForEach(outside) { point in
-                NavigationLink { MarkerDetailView(markerID: point.marker.id) } label: { ResultRow(point: point) }
-                    .buttonStyle(.plain)
+            ForEach(showsAll ? sorted : Array(sorted.prefix(3))) { point in
+                NavigationLink { MarkerDetailView(markerID: point.marker.id) } label: {
+                    ResultRow(point: point, note: new.contains(point.marker.id) ? "Was in range before" : nil)
+                }
+                .buttonStyle(.plain)
+            }
+            if sorted.count > 3 {
+                Button(showsAll ? "Show fewer" : "Show all \(sorted.count)") { withAnimation { showsAll.toggle() } }.font(.subheadline.weight(.semibold))
+            }
+            if !better.isEmpty {
+                Label("Back in range: \(better.map(\.point.marker.name).joined(separator: ", "))", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline).foregroundStyle(Color.inRange)
             }
         }
         .card()
@@ -163,24 +167,12 @@ struct HomeView: View {
     }
 }
 
-struct ProfileSwitcher: View {
-    @Environment(Store.self) private var store
-    var body: some View {
-        Picker("Person", selection: Binding(
-            get: { store.profile?.id },
-            set: { id in if let profile = store.data.profiles.first(where: { $0.id == id }) { store.select(profile) } }
-        )) {
-            ForEach(store.data.profiles) { Text($0.name).tag(Optional($0.id)) }
-        }
-        .pickerStyle(.segmented)
-        .controlSize(.large)
-    }
-}
-
 struct ResultRow: View {
     @Environment(Store.self) private var store
     @AppStorage(BarStyle.settingKey) private var barStyle = BarStyle.sections
     let point: HistoryPoint
+    /// A short remark, such as the value before.
+    var note: String?
 
     var body: some View {
         let unit = store.displayUnit(point.marker)
@@ -198,6 +190,7 @@ struct ResultRow: View {
                 Text(point.evaluation.isWordOnly ? status.label : point.evaluation.label).fontWeight(.semibold).foregroundStyle(scale?.zone.textColor ?? status.color)
                 Spacer()
                 // The bar prints the limits itself.
+                if let note { Text(note).foregroundStyle(.secondary) }
                 if scale == nil, let normal { Text(normal).foregroundStyle(.secondary) }
             }
             .font(.footnote)

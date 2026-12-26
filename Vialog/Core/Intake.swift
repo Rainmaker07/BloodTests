@@ -48,14 +48,7 @@ struct Substance: Identifiable, Hashable {
     /// May hold parts for one sex or diet, see `Audience`.
     let effect: String
 
-    static let all: [Substance] = {
-        guard let url = Bundle.main.url(forResource: "intakes", withExtension: "txt"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
-            assertionFailure("intakes.txt is missing")
-            return []
-        }
-        return Catalog.dataLines(text).compactMap(parseLine)
-    }()
+    static let all: [Substance] = Catalog.lines(of: "intakes").compactMap(parseLine)
 
     /// id | name | kind | aliases (;) | marker ids (,) | effect
     static func parseLine(_ line: String) -> Substance? {

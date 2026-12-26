@@ -7,11 +7,23 @@ struct VialogApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(store)
-                .environment(lock)
-                .tint(.brand)
+            #if DEBUG
+            if Demo.screen != nil {
+                Demo.Screen().environment(Demo.store).environment(lock).tint(.brand)
+            } else {
+                root
+            }
+            #else
+            root
+            #endif
         }
+    }
+
+    private var root: some View {
+        RootView()
+            .environment(store)
+            .environment(lock)
+            .tint(.brand)
     }
 }
 
@@ -88,6 +100,9 @@ struct LoadErrorView: View {
 
 struct WelcomeView: View {
     @State private var isAdding = false
+    @State private var receives = false
+    @State private var restores = false
+    @State private var incoming: IncomingFile?
     var body: some View {
         ZStack {
             AppBackground()
@@ -102,12 +117,19 @@ struct WelcomeView: View {
                     LockToggle().card()
                     Button { isAdding = true } label: { Text("Create your profile").frame(maxWidth: .infinity) }
                         .buttonStyle(.glassProminent).controlSize(.extraLarge).padding(.top, 12)
+                    Button { receives = true } label: { Text("Open a shared person").frame(maxWidth: .infinity) }.buttonStyle(.glass).controlSize(.large)
+                    Button { restores = true } label: { Text("Restore a backup").frame(maxWidth: .infinity) }.buttonStyle(.glass).controlSize(.large)
                 }
                 .padding(24)
             }
             .defaultScrollAnchor(.bottom)
         }
         .sheet(isPresented: $isAdding) { ProfileEditor(profile: nil) }
+        .sheet(item: $incoming) { ReceivePersonView(file: $0) }
+        .sheet(isPresented: $restores) { NavigationStack { BackupView(canCreate: false) } }
+        .fileImporter(isPresented: $receives, allowedContentTypes: [.data]) { result in
+            do { incoming = try IncomingFile(url: result.get()) } catch { TopWindow.alert("The file could not be opened", error.localizedDescription) }
+        }
     }
 }
 
@@ -115,8 +137,11 @@ enum AppTab: Hashable { case home, tests, markers, intakes, add }
 
 struct MainTabs: View {
     @Environment(Store.self) private var store
-    @State private var tab = AppTab.home
+    @State private var tab: AppTab
     @State private var isAdding = false
+    @State private var addsIntake = false
+
+    init(tab: AppTab = .home) { _tab = State(initialValue: tab) }
 
     var body: some View {
         // Starts every tab afresh for another person, so nobody sees a page of the one before.
@@ -132,9 +157,11 @@ struct MainTabs: View {
         .onChange(of: tab) { old, new in
             if new == .add {
                 tab = old
-                isAdding = true
+                // Adds what the open tab is about.
+                if old == .intakes { addsIntake = true } else { isAdding = true }
             }
         }
         .sheet(isPresented: $isAdding) { TestEditor(test: nil) }
+        .sheet(isPresented: $addsIntake) { IntakeEditor(intake: nil) }
     }
 }
