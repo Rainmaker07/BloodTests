@@ -150,7 +150,7 @@ struct MarkerDetailView: View {
     private func source(_ point: HistoryPoint, shown unit: UnitOption) -> String {
         if point.result.isCalculated { return "Calculated by Vialog" }
         if point.evaluation.isWordOnly || point.result.unit == unit.symbol { return point.test.location }
-        return "\(point.test.location), reported as \(Num.text(point.result.value)) \(point.result.unit)"
+        return "\(point.test.location), reported as \(point.result.valueText) \(point.result.unit)"
     }
 }
 

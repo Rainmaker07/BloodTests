@@ -20,12 +20,13 @@ struct Evaluation: Hashable {
     var finding: Finding?
     /// Set when the report gave words but no number.
     var wordStatus: RangeStatus?
+    var bound: Bound?
     var isWordOnly: Bool { wordStatus != nil }
-    var status: RangeStatus { wordStatus ?? range?.status(of: value) ?? .unknown }
+    var status: RangeStatus { wordStatus ?? range?.status(of: value, bound: bound) ?? .unknown }
     /// "Non-reactive" if the report says so, else "In range" and the like.
     var label: String { finding?.label ?? RangeScale(self)?.zone.label ?? status.label }
 
-    func text(in unit: UnitOption) -> String { isWordOnly ? finding?.label ?? "" : Num.text(unit.fromBase(value)) }
+    func text(in unit: UnitOption) -> String { isWordOnly ? finding?.label ?? "" : (bound.map { "\($0.rawValue) " } ?? "") + Num.text(unit.fromBase(value)) }
 
     /// The report's own range wins, then the personal range, then the built-in one.
     static func of(_ result: LabResult, marker: Marker, profile: Profile, date: Date) -> Evaluation {
@@ -35,6 +36,7 @@ struct Evaluation: Hashable {
         }
         var evaluation = byNumber(result, marker: marker, profile: profile, date: date)
         evaluation.finding = result.finding
+        evaluation.bound = result.bound
         return evaluation
     }
 
@@ -66,7 +68,8 @@ struct HistoryPoint: Identifiable, Hashable {
 enum Calculated {
     static func results(for test: BloodTest) -> [LabResult] {
         func base(_ id: String) -> Double? {
-            guard let result = test.results.first(where: { $0.markerID == id }), let marker = Catalog.byID[id],
+            // Nothing exact can be worked out from "< 0.5".
+            guard let result = test.results.first(where: { $0.markerID == id }), result.bound == nil, let marker = Catalog.byID[id],
                   let unit = marker.unit(result.unit) else { return nil }
             return unit.toBase(result.value)
         }

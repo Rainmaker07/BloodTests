@@ -12,6 +12,9 @@ struct DraftResult: Identifiable {
     var warning: String?
     /// The result in words. Enough on its own if the report gives no number.
     var finding: Finding?
+    var bound: Bound?
+    /// The value and unit a person has already checked.
+    private var confirmed: String?
 
     init(marker: Marker, country: LabCountry) {
         markerID = marker.id
@@ -23,15 +26,18 @@ struct DraftResult: Identifiable {
         markerID = result.markerID
         value = result.isWordOnly == true ? "" : Self.text(result.value)
         finding = result.finding
+        bound = result.bound
         unit = result.unit
         low = result.labRange?.low.map(Self.text) ?? ""
         high = result.labRange?.high.map(Self.text) ?? ""
+        confirmed = key
     }
 
     init(_ parsed: ParsedResult) {
         markerID = parsed.markerID
         value = parsed.hasNumber ? Self.text(parsed.value) : ""
         finding = parsed.finding
+        bound = parsed.bound
         unit = parsed.unit
         low = parsed.labRange?.low.map(Self.text) ?? ""
         high = parsed.labRange?.high.map(Self.text) ?? ""
@@ -53,12 +59,19 @@ struct DraftResult: Identifiable {
 
     /// Looks for an unlikely value after the marker or unit changed. Other warnings stay until someone checks them.
     mutating func recheck(_ marker: Marker) {
-        guard let option = marker.unit(unit), let number = Num.parse(value, commaDecimal: true) else { return }
-        if LabParser.isUnlikely(option.toBase(number), for: marker) {
-            warning = LabParser.unusualValue
-        } else if warning == LabParser.unusualValue {
+        guard confirmed != key, let option = marker.unit(unit), let number = Num.parse(value, commaDecimal: true) else { return }
+        if let problem = LabParser.problem(option.toBase(number), for: marker) {
+            warning = problem
+        } else if warning == LabParser.unusualValue || warning == LabParser.lostDecimal {
             warning = nil
         }
+    }
+
+    private var key: String { "\(markerID) \(value) \(unit)" }
+
+    mutating func confirm() {
+        warning = nil
+        confirmed = key
     }
 
     /// Full precision, so editing a test never rounds a saved value.
@@ -73,7 +86,7 @@ struct DraftResult: Identifiable {
         }
         guard let number = Num.parse(value, commaDecimal: true),
               let range = ValueRange(lowText: low, highText: high, commaDecimal: true) else { return nil }
-        return LabResult(id: id, markerID: markerID, value: number, unit: unit, labRange: range.isEmpty ? nil : range, finding: finding)
+        return LabResult(id: id, markerID: markerID, value: number, unit: unit, labRange: range.isEmpty ? nil : range, finding: finding, bound: bound)
     }
 }
 
@@ -103,19 +116,25 @@ struct TestEditor: View {
     @State private var isScanning = false
     @State private var message: String?
     @State private var asksToDiscard = false
+    @State private var pickedDate = false
+    @State private var duplicate: BloodTest?
+    @State private var asksAboutDuplicate = false
+
+    /// A saved test stays with its person, whoever is selected.
+    private var profile: Profile? { test.flatMap(store.owner) ?? store.profile }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: .date)
+                    DatePicker("Date", selection: Binding(get: { date }, set: { date = $0; pickedDate = true }), in: ...max(Date.now, date), displayedComponents: .date)
                     Picker("Lab country", selection: $country) { ForEach(LabCountry.allCases) { Text($0.label).tag($0) } }
                     TextField("Place, such as the lab, clinic or city", text: $place)
                     Toggle("Fasting", isOn: $fasting)
                     TextField("Title (optional)", text: $title)
                     TextField("Notes, such as illness or medication", text: $note, axis: .vertical)
                 } footer: {
-                    if let profile = store.profile { Text("For \(profile.name). The country sets the usual units, which you can change for each value.") }
+                    if let profile { Text("For \(profile.name). The country sets the usual units, which you can change for each value.") }
                 }
                 Section("Scan a report") {
                     if isScanning {
@@ -134,7 +153,7 @@ struct TestEditor: View {
                 Section {
                     ForEach($drafts) { $draft in
                         if let marker = store.marker(draft.markerID) { 
-                            DraftRow(draft: $draft, marker: marker, date: date, country: country,
+                            DraftRow(draft: $draft, marker: marker, profile: profile, date: date, country: country,
                                      used: Set(drafts.map(\.markerID)).subtracting([draft.markerID]))
                         }
                     }
@@ -154,10 +173,15 @@ struct TestEditor: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { if drafts.isEmpty { dismiss() } else { asksToDiscard = true } }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Save", action: save).disabled(drafts.isEmpty || isScanning) }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(drafts.isEmpty || isScanning) }
             }
             .confirmationDialog("Close without saving?", isPresented: $asksToDiscard, titleVisibility: .visible) {
                 Button("Discard changes", role: .destructive) { dismiss() }
+            }
+            .confirmationDialog("This test may already be saved", isPresented: $asksAboutDuplicate, titleVisibility: .visible, presenting: duplicate) { _ in
+                Button("Save anyway") { save(evenIfDuplicate: true) }
+            } message: { other in
+                Text("The test from \(other.date.formatted(date: .long, time: .omitted)) has the same values.")
             }
             .alert("Please check", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -172,11 +196,7 @@ struct TestEditor: View {
         }
         .fullScreenCover(isPresented: $showsCamera) {
             DocumentCamera { images in
-                scan {
-                    var report = ScannedReport()
-                    images.forEach { report.add($0) }
-                    return report
-                }
+                scan { images.map(ReportSource.picture) }
             }.ignoresSafeArea()
         }
         .photosPicker(isPresented: $showsPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
@@ -184,11 +204,11 @@ struct TestEditor: View {
             guard !items.isEmpty else { return }
             photos = []
             scan {
-                var report = ScannedReport()
+                var sources: [ReportSource] = []
                 for item in items {
-                    if let data = try await item.loadTransferable(type: Data.self), let image = UIImage(data: data) { report.add(image) }
+                    if let data = try await item.loadTransferable(type: Data.self) { sources.append(.file(data)) }
                 }
-                return report
+                return sources
             }
         }
         .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.pdf, .image]) { result in
@@ -196,10 +216,7 @@ struct TestEditor: View {
                 let url = try result.get()
                 let isScoped = url.startAccessingSecurityScopedResource()
                 defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-                let data = try Data(contentsOf: url)
-                var report = ScannedReport()
-                if let image = UIImage(data: data) { report.add(image) } else { try report.add(pdf: data) }
-                return report
+                return [.file(try Data(contentsOf: url))]
             }
         }
     }
@@ -221,29 +238,33 @@ struct TestEditor: View {
         }
     }
 
-    private func scan(_ load: @escaping @MainActor () async throws -> ScannedReport) {
+    private func scan(_ load: @escaping @MainActor () async throws -> [ReportSource]) {
         isScanning = true
         Task { @MainActor in
             defer { isScanning = false }
             do {
-                let report = try await load()
-                guard !report.images.isEmpty else { throw ReportScanner.Failure.unreadable }
-                let lines = try await ReportScanner.lines(in: report.images)
-                let found = LabParser.parse(lines, country: country, markers: store.allMarkers)
+                let sources = try await load()
+                guard !sources.isEmpty else { throw ReportScanner.Failure.unreadable }
+                let report = try await ReportScanner.read(sources, keepsOriginals: keepsReports)
+                let lines = report.lines, country = country, markers = store.allMarkers
+                let (found, info) = await Task.detached(priority: .userInitiated) {
+                    (LabParser.parse(lines, country: country, markers: markers), ReportInfo.find(in: lines))
+                }.value
                 let new = found.filter { result in !drafts.contains { $0.markerID == result.markerID } }
                 drafts += new.map(DraftResult.init)
-                if keepsReports {
-                    for original in report.originals {
-                        let attachment = Attachment(kind: original.kind)
-                        originals[attachment.id] = original.data
-                        attachments.append(attachment)
-                    }
+                for original in report.originals {
+                    let attachment = Attachment(kind: original.kind)
+                    originals[attachment.id] = original.data
+                    attachments.append(attachment)
                 }
                 let unsure = new.filter { $0.warning != nil }.count
                 if found.isEmpty {
                     message = "No known markers were found. Try a flat, well-lit photo, or type the values in."
                 } else {
-                    message = "Found \(new.count) new results. \(unsure == 0 ? "" : "\(unsure) need a closer look. ")Compare every value with your report before saving."
+                    message = "Found \(new.count) new results. \(unsure == 0 ? "" : "\(unsure) need a closer look. ")\(use(info))Compare every value with your report before saving."
+                }
+                if report.skippedPages > 0 {
+                    message = (message ?? "") + " Only the first \(ReportScanner.maximumPages) pages of a document are read. \(report.skippedPages) were left out."
                 }
             } catch {
                 message = error.localizedDescription
@@ -251,8 +272,22 @@ struct TestEditor: View {
         }
     }
 
-    private func save() {
-        guard let profile = store.profile else { return }
+    /// Fills in the printed date and lab, but never replaces what a person entered. Returns a sentence about it.
+    private func use(_ info: ReportInfo) -> String {
+        guard test == nil else { return "" }
+        if place.isEmpty, let found = info.place { place = found }
+        guard !pickedDate else { return "" }
+        guard let printed = info.date else { return "No date was found, so please set it yourself. " }
+        date = printed
+        pickedDate = true
+        return "The date was set to \(printed.formatted(date: .long, time: .omitted)). "
+    }
+
+    private func save(evenIfDuplicate: Bool = false) {
+        guard let profile else { return }
+        for index in drafts.indices {
+            if let marker = store.marker(drafts[index].markerID) { drafts[index].recheck(marker) }
+        }
         if let unsure = drafts.first(where: { $0.warning != nil }) {
             message = "\(store.marker(unsure.markerID)?.name ?? "A result") still needs checking. Correct it, or tap \"Looks right\"."
             return
@@ -275,6 +310,11 @@ struct TestEditor: View {
         saved.fasting = fasting
         saved.results = results
         saved.attachments = attachments.isEmpty ? nil : attachments
+        if test == nil, !evenIfDuplicate, let other = store.duplicate(of: saved) {
+            duplicate = other
+            asksAboutDuplicate = true
+            return
+        }
         do {
             for attachment in attachments {
                 if let data = originals[attachment.id] { try store.reports.write(data, for: attachment) }
@@ -291,17 +331,18 @@ struct TestEditor: View {
 }
 
 private struct DraftRow: View {
-    @Environment(Store.self) private var store
     @Binding var draft: DraftResult
     let marker: Marker
+    let profile: Profile?
     let date: Date
     let country: LabCountry
     /// Markers of the other rows, as each can only appear once in a test.
     let used: Set<String>
     @State private var changesMarker = false
+    @FocusState private var editsValue: Bool
 
     private var check: RangeCheck? {
-        guard let profile = store.profile, let result = draft.result(), let lab = result.labRange, result.isWordOnly != true,
+        guard let profile, let result = draft.result(), let lab = result.labRange, result.isWordOnly != true,
               let unit = marker.unit(result.unit) else { return nil }
         return RangeCheck.of(lab: lab.map(unit.toBase), value: unit.toBase(result.value), marker: marker, sex: profile.sex, age: profile.age(on: date))
     }
@@ -321,7 +362,15 @@ private struct DraftRow: View {
                 .accessibilityLabel(marker.name)
                 .accessibilityHint("Changes which marker this is")
                 Spacer()
+                Menu(draft.bound?.rawValue ?? "=") {
+                    Button("Exact value (=)") { draft.bound = nil }
+                    Button("Less than (<)") { draft.bound = .below }
+                    Button("More than (>)") { draft.bound = .above }
+                }
+                .foregroundStyle(draft.bound == nil ? Color.secondary : Color.brand)
+                .accessibilityLabel(draft.bound == .below ? "Less than" : draft.bound == .above ? "More than" : "Exact value")
                 TextField("Value", text: $draft.value)
+                    .focused($editsValue)
                     .keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.title3.bold()).frame(maxWidth: 110)
                     .accessibilityLabel("\(marker.name) value")
                 if marker.units.count > 1 {
@@ -368,12 +417,14 @@ private struct DraftRow: View {
                 HStack {
                     Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Color.outside)
                     Spacer()
-                    Button("Looks right") { draft.warning = nil }.buttonStyle(.bordered)
+                    Button("Looks right") { draft.confirm() }.buttonStyle(.bordered)
                 }
                 .font(.subheadline)
             }
         }
         .onChange(of: draft.value) { draft.warning = nil }
+        // Checked once typing is done, as "1" on the way to "14.8" is always unusual.
+        .onChange(of: editsValue) { if !editsValue { draft.recheck(marker) } }
         .onChange(of: draft.finding) { if draft.finding != nil { draft.warning = nil } }
         .sheet(isPresented: $changesMarker) {
             MarkerPicker(used: used, current: marker) { draft.change(to: $0, country: country) }

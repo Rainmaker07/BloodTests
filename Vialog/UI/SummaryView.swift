@@ -11,13 +11,16 @@ struct SummaryView: View {
     @Environment(Store.self) private var store
     @State private var questions = ""
     @State private var includesNormal = false
+    /// The person these questions belong to, as another one can be selected meanwhile.
+    @State private var ownerID: UUID?
     @State private var file: SharedFile?
     @State private var error: String?
 
     var body: some View {
         Form {
             if let profile = store.profile {
-                let summary = DoctorSummary.make(profile: profile, store: store, questions: questions)
+                // The questions come in when the PDF is made, so typing stays fast.
+                let summary = DoctorSummary.make(profile: profile, store: store, questions: "")
                 Section {
                     LabeledContent("Outside their range", value: "\(summary.outside.count)")
                     LabeledContent("Supplements and medicines", value: "\(summary.taking.count)")
@@ -35,7 +38,7 @@ struct SummaryView: View {
                     Text("They are kept until you delete them.")
                 }
                 Section {
-                    Button("Create PDF", systemImage: "doc.richtext") { create(summary) }
+                    Button("Create PDF", systemImage: "doc.richtext") { create(profile) }
                 } footer: {
                     if let error { Text(error).foregroundStyle(Color.outside) }
                 }
@@ -43,15 +46,19 @@ struct SummaryView: View {
         }
         .formBackground()
         .navigationTitle("Doctor summary")
-        .onAppear { questions = store.profile?.questions ?? "" }
+        .onAppear {
+            ownerID = store.profile?.id
+            questions = store.profile?.questions ?? ""
+        }
         .onDisappear(perform: keepQuestions)
         .sheet(item: $file) { file in
             ShareSheet(url: file.url).onDisappear { try? FileManager.default.removeItem(at: file.url) }
         }
     }
 
-    private func create(_ summary: DoctorSummary) {
+    private func create(_ profile: Profile) {
         keepQuestions()
+        let summary = DoctorSummary.make(profile: profile, store: store, questions: questions)
         do {
             file = SharedFile(url: try SummaryPDF.make(summary, includesNormal: includesNormal))
             error = nil
@@ -61,7 +68,7 @@ struct SummaryView: View {
     }
 
     private func keepQuestions() {
-        guard var profile = store.profile else { return }
+        guard var profile = store.data.profiles.first(where: { $0.id == ownerID }) else { return }
         let text = questions.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text != profile.questions ?? "" else { return }
         profile.questions = text.isEmpty ? nil : text

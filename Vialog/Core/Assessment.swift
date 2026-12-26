@@ -200,13 +200,21 @@ enum Warning {
     /// Any value above the range counts for these.
     private static let alwaysHigh: Set<String> = ["troponin_t", "troponin_i"]
 
-    static func text(for point: HistoryPoint) -> String? {
+    static func text(for point: HistoryPoint, today: Date = .now) -> String? {
         let id = point.marker.id
         guard !point.evaluation.isWordOnly else { return nil }
         let value = point.evaluation.value
         let limit = limits[id]
         let isFar = limit?.low.map { value < $0 } == true || limit?.high.map { value >= $0 } == true
         guard isFar || (alwaysHigh.contains(id) && point.evaluation.status == .high) else { return nil }
+        let age = Overview.days(from: point.test.date, to: today)
+        let day = point.test.date.formatted(date: .abbreviated, time: .omitted)
+        if age > Overview.maximumAge {
+            return "This value was far outside the usual range on \(day). That is more than a year ago, so ask your doctor for a new test soon, unless it was checked since then."
+        }
+        if age > 30 {
+            return "This value was far outside the usual range on \(day). First check that it was entered correctly. If nobody has looked at it since then, contact a doctor today. If you feel seriously ill, call 112 (999 in the UK)."
+        }
         return "This value is far outside the usual range. First check that it was entered correctly. If it is new and nobody has explained it to you, contact a doctor today. If you feel seriously ill, call 112 (999 in the UK)."
     }
 }

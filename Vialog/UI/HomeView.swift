@@ -8,15 +8,17 @@ struct HomeView: View {
         ScrollView {
             if let profile = store.profile {
                 let latest = store.latest(for: profile)
+                // The same results the assessment uses, so both show the same numbers.
+                let recent = Overview.recent(latest)
                 VStack(alignment: .leading, spacing: 16) {
                     if store.data.profiles.count > 1 { ProfileSwitcher() }
                     if latest.isEmpty {
                         EmptyNote(title: "No results yet", symbol: "drop", text: "Tap the plus button to type in a blood test or scan a report.")
                     } else {
-                        summary(latest, profile: profile)
+                        summary(recent, profile: profile)
                         assessment(latest, profile: profile)
-                        attention(latest)
-                        systems(latest)
+                        attention(recent)
+                        systems(recent)
                     }
                     tools(profile)
                     reminders(profile)

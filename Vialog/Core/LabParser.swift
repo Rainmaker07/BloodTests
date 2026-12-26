@@ -16,6 +16,7 @@ struct ParsedResult: Hashable {
     var finding: Finding?
     /// False if the report only gave a word, such as "Non Reactive".
     var hasNumber = true
+    var bound: Bound?
 }
 
 /// Turns rows such as "Hämoglobin 14,8 g/dl 13,5 - 17,5" into results.
@@ -248,20 +249,35 @@ enum LabParser {
         if country.usesDecimalComma && !digits.contains(",") && Num.looksLikeThousands(digits, separator: ".") {
             warning = "\(digits) could mean thousands"
         }
-        if isUnlikely(chosen.unit.toBase(amount), for: chosen.marker) { warning = unusualValue }
+        if let found = problem(chosen.unit.toBase(amount), for: chosen.marker) { warning = found }
         if line.confidence < 0.5 { warning = "Hard to read" }
         var result = ParsedResult(markerID: chosen.marker.id, value: amount, unit: chosen.unit.symbol, labRange: range, warning: warning, finding: wording?.finding)
+        result.bound = Bound(rawValue: String(number.output.1))
         checkAgreement(&result)
         return result
     }
 
     static let unusualValue = "Unusual value"
+    static let lostDecimal = "Check the decimal point"
+
+    /// Why a value should be checked, if anything looks wrong. In the marker's base unit.
+    static func problem(_ value: Double, for marker: Marker) -> String? {
+        if isUnlikely(value, for: marker) { return unusualValue }
+        // "14,8" read as "148". Only for markers whose normal values lie close together, where it is certain enough.
+        guard let highest = marker.rules.compactMap(\.range.high).max(), let lowest = marker.rules.compactMap(\.range.low).min(),
+              lowest > 0, highest / lowest < 3 else { return nil }
+        let plausible = lowest / 1.5...highest * 1.5
+        if value > highest * 3, plausible.contains(value / 10) { return lostDecimal }
+        if value < lowest / 3, plausible.contains(value * 10) { return lostDecimal }
+        return nil
+    }
 
     /// Far outside any normal range, which often means a wrong marker, unit or digit.
     static func isUnlikely(_ value: Double, for marker: Marker) -> Bool {
-        if value == 0 { return true }
         let highest = marker.rules.compactMap(\.range.high).max()
         let lowest = marker.rules.compactMap(\.range.low).min()
+        // No basophils at all is normal, no potassium is not.
+        if value == 0 { return lowest != nil || highest == nil }
         if let highest, value > highest * 10 { return true }
         if let lowest, value < lowest / 10 { return true }
         return false

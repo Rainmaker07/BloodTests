@@ -100,7 +100,7 @@ struct TestDetailView: View {
 
     var body: some View {
         ScrollView {
-            if let profile = store.profile, let test = store.data.tests.first(where: { $0.id == testID }) {
+            if let test = store.test(testID), let profile = store.owner(of: test) {
                 let points = store.points(in: test, profile: profile)
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -174,7 +174,7 @@ struct TestDetailView: View {
             let unit = point.marker.unit(point.result.unit) ?? point.marker.baseUnit
             return ReportRow(
                 name: point.marker.name + (point.result.isCalculated ? " (calculated)" : ""),
-                value: point.evaluation.isWordOnly ? point.evaluation.text(in: unit) : "\(Num.text(point.result.value)) \(unit.symbol)",
+                value: point.evaluation.isWordOnly ? point.evaluation.text(in: unit) : "\(point.result.valueText) \(unit.symbol)",
                 range: point.evaluation.range?.map(unit.fromBase).text() ?? "",
                 status: point.evaluation.status
             )

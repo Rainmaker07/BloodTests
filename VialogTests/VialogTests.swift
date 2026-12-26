@@ -895,6 +895,13 @@ final class IntakeTests: XCTestCase {
         XCTAssertEqual(Substance.matching("Pantoprazol 20 mg")?.id, "acid_blocker")
         XCTAssertEqual(Substance.matching("L-Thyroxin 75")?.id, "thyroxine")
         XCTAssertEqual(Substance.matching("Folsäure")?.id, "folic_acid")
+        // The salt a medicine is made with is not a supplement.
+        XCTAssertEqual(Substance.allMatching("Losartan-Kalium 50 mg").map(\.id), ["ace"])
+        XCTAssertEqual(Substance.allMatching("Atorvastatin-Calcium").map(\.id), ["statin"])
+        XCTAssertEqual(Substance.allMatching("Kalium").map(\.id), ["potassium"])
+        XCTAssertEqual(Substance.matching("Levothyroxin 75")?.id, "thyroxine")
+        XCTAssertEqual(Substance.matching("Ferro sanol")?.id, "iron")
+        XCTAssertEqual(Substance.matching("ASS 100")?.id, "antiplatelet")
         XCTAssertEqual(Substance.matching("Vitamin D3 + K2")?.id, "vitamin_d")
         XCTAssertNil(Substance.matching("Ashwagandha"))
     }
@@ -1057,7 +1064,7 @@ final class NextTestsTests: XCTestCase {
         XCTAssertEqual(test.id, "iron")
         XCTAssertEqual(test.reason, .outside)
         // Twelve weeks after the test, not after today.
-        XCTAssertEqual(try XCTUnwrap(test.due).timeIntervalSince(today) / 86_400, 74, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(test.due).timeIntervalSince(today) / 86_400, 74, accuracy: 1)
     }
 
     @MainActor
@@ -1161,6 +1168,26 @@ final class IntakeAdviceTests: XCTestCase {
         XCTAssertEqual(ids([("tsh", 2)], ["Folic acid"]), ["caution_folic_b12"])
         XCTAssertEqual(ids([("tsh", 2)], ["Vitamin D", "Vitamin B12"]), [])
         XCTAssertEqual(Substance.allMatching("Iron + Vitamin C").map(\.id), ["iron", "vitamin_c"])
+    }
+
+    @MainActor
+    func testNewestB12ResultCounts() throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        var person = Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 500_000_000))
+        person.diet = .vegan
+        store.save(person)
+        person = store.data.profiles[0]
+        for (id, value, days) in [("holotc", 20.0, 900.0), ("b12", 500, 10), ("potassium", 6.5, 900)] {
+            store.save(BloodTest(profileID: person.id, date: today.addingTimeInterval(-days * 86_400), country: .germany,
+                                 results: [LabResult(markerID: id, value: value, unit: Catalog.byID[id]!.baseUnit.symbol)]))
+        }
+        let intakes = ["Vitamin B12", "Ramipril"].map { Intake(profileID: person.id, name: $0, start: today.addingTimeInterval(-1000 * 86_400)) }
+        let items = IntakeAdvice.list(store.latest(for: person), profile: person, intakes: intakes, today: today)
+        XCTAssertEqual(items.first { $0.id == "b12" }?.verdict, .fine)
+        // A potassium value from years ago is no reason for a warning today.
+        XCTAssertFalse(items.contains { $0.verdict == .caution })
     }
 
     @MainActor
@@ -1343,6 +1370,132 @@ final class ComparisonTests: XCTestCase {
         let tsh = try XCTUnwrap(table.rows.first { $0.id == "tsh" })
         XCTAssertNil(tsh.cells[0])
         XCTAssertFalse(tsh.isEverOutside)
+    }
+}
+
+final class ReportInfoTests: XCTestCase {
+    private let today = Date(timeIntervalSince1970: 1_798_000_000) // 22 December 2026
+
+    private func find(_ rows: [String]) -> ReportInfo { ReportInfo.find(in: rows.map { ScannedLine(text: $0) }, today: today) }
+    private func day(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        Date.noonCalendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
+    func testDates() {
+        XCTAssertEqual(find(["Geb.: 01.05.1988", "Eingang: 05.11.2026", "Abnahme: 04.11.2026 08:30", "Befund vom 06.11.2026"]).date, day(2026, 11, 4))
+        XCTAssertEqual(find(["Date  05/Nov/2026  Unit  Bio Ref Interval"]).date, day(2026, 11, 5))
+        XCTAssertEqual(find(["Collected  Received  Reported", "3 March 2026  4 March 2026  4 March 2026"]).date, day(2026, 3, 3))
+        XCTAssertEqual(find(["Probenentnahme 7.3.26"]).date, day(2026, 3, 7))
+        XCTAssertEqual(find(["Sample date 2026-02-28"]).date, day(2026, 2, 28))
+        // Not a date, in the future, impossible, or not clear which.
+        XCTAssertNil(find(["Hämoglobin 14,8 g/dl 13.5-17.5", "Kalium 4,1 3.5-5.1"]).date)
+        XCTAssertNil(find(["Datum 31.12.2027", "Datum 31.02.2026"]).date)
+        XCTAssertNil(find(["DOB 03/04/1990"]).date)
+        XCTAssertNil(find(["Seite 1  03.04.2026", "Seite 2  05.04.2026"]).date)
+    }
+
+    func testPlaces() {
+        XCTAssertEqual(find(["Laborbefund", "MVZ Musterstadt", "Hämoglobin 14,8 g/dl"]).place, "MVZ Musterstadt")
+        XCTAssertEqual(find(["Example Diagnostics Ltd"]).place, "Example Diagnostics Ltd")
+        XCTAssertNil(find(["Laboratory Report", "Department of Haematology", "Hospital"]).place)
+    }
+
+    func testDayStaysTheSameInEveryCountry() {
+        let zones = ["Europe/Berlin", "Europe/London", "Asia/Kolkata"].map { TimeZone(identifier: $0)! }
+        let saved = Date.now.asDay
+        XCTAssertEqual(saved.asDay, saved)
+        let days = zones.map { zone -> Int in
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = zone
+            return calendar.component(.day, from: saved)
+        }
+        XCTAssertEqual(Set(days), [Calendar(identifier: .gregorian).component(.day, from: .now)])
+    }
+}
+
+final class ValueCheckTests: XCTestCase {
+    func testLostDecimalPoint() throws {
+        func problem(_ id: String, _ value: Double) throws -> String? { LabParser.problem(value, for: try XCTUnwrap(Catalog.byID[id])) }
+        for (id, value) in [("hemoglobin", 148.0), ("potassium", 42), ("sodium", 14), ("mcv", 9)] {
+            XCTAssertNotNil(try problem(id, value), id)
+        }
+        // Really high or low values must not be called typing errors.
+        for (id, value) in [("hemoglobin", 7.0), ("potassium", 6.8), ("ferritin", 8), ("glucose", 280), ("creatinine", 2.5), ("basophils", 0), ("crp", 45)] {
+            XCTAssertNil(try problem(id, value), id)
+        }
+    }
+
+    func testResultsPrintedAsLimits() {
+        XCTAssertEqual(LabParser.parse([ScannedLine(text: "CRP  < 0,6  mg/l  < 5")], country: .germany).first?.bound, .below)
+        XCTAssertEqual(ValueRange(high: 5).status(of: 0.6, bound: .below), .normal)
+        XCTAssertEqual(ValueRange(low: 60).status(of: 90, bound: .above), .normal)
+        XCTAssertEqual(ValueRange(low: 30, high: 400).status(of: 5, bound: .below), .low)
+        XCTAssertEqual(ValueRange(low: 4, high: 20).status(of: 10, bound: .below), .unknown)
+        XCTAssertEqual(ValueRange(high: 5).status(of: 6, bound: .above), .high)
+        var draft = DraftResult(LabResult(markerID: "crp", value: 0.6, unit: "mg/L", bound: .below))
+        XCTAssertEqual(draft.result()?.bound, .below)
+        XCTAssertTrue(draft.result()?.valueText.hasPrefix("< ") == true)
+        draft.bound = nil
+        XCTAssertNil(draft.result()?.bound)
+    }
+
+    func testCheckedValueIsNotAskedAboutAgain() throws {
+        let marker = try XCTUnwrap(Catalog.byID["hemoglobin"])
+        var draft = DraftResult(marker: marker, country: .germany)
+        draft.value = "148"
+        draft.recheck(marker)
+        XCTAssertEqual(draft.warning, LabParser.lostDecimal)
+        draft.confirm()
+        draft.recheck(marker)
+        XCTAssertNil(draft.warning)
+        draft.value = "149"
+        draft.recheck(marker)
+        XCTAssertEqual(draft.warning, LabParser.lostDecimal)
+    }
+}
+
+final class PeopleTests: XCTestCase {
+    @MainActor
+    func testTestsStayWithTheirPerson() throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        let first = Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0)), second = Profile(name: "Sam", sex: .female, birthDate: Date(timeIntervalSince1970: 0))
+        store.save(first)
+        store.save(second)
+        var test = BloodTest(profileID: first.id, date: .now, country: .germany,
+                             results: ["ferritin", "tsh", "ldl", "hdl", "potassium"].map { LabResult(markerID: $0, value: 3, unit: Catalog.byID[$0]!.baseUnit.symbol) })
+        store.save(test)
+        store.select(try XCTUnwrap(store.data.profiles.last))
+        XCTAssertEqual(store.owner(of: store.data.tests[0])?.name, "Alex")
+
+        // The same report again, also with another date, but not for another person.
+        test.id = UUID()
+        XCTAssertNotNil(store.duplicate(of: test))
+        test.date = Date.now.addingTimeInterval(-40 * 86_400)
+        XCTAssertNotNil(store.duplicate(of: test))
+        test.profileID = second.id
+        XCTAssertNil(store.duplicate(of: test))
+    }
+
+    @MainActor
+    func testRememberedResultsFollowEveryChange() throws {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        store.save(Profile(name: "Alex", sex: .male, birthDate: Date(timeIntervalSince1970: 0)))
+        store.save(BloodTest(profileID: store.data.profiles[0].id, date: .now, country: .germany, results: [LabResult(markerID: "ferritin", value: 50, unit: "µg/L")]))
+        XCTAssertEqual(store.latest(for: store.data.profiles[0]).first?.evaluation.status, .normal)
+        var person = store.data.profiles[0]
+        person.ranges["ferritin"] = ValueRange(low: 60)
+        store.save(person)
+        XCTAssertEqual(store.latest(for: store.data.profiles[0]).first?.evaluation.status, .low)
+        var test = store.data.tests[0]
+        test.results[0].value = 70
+        store.save(test)
+        XCTAssertEqual(store.latest(for: store.data.profiles[0]).first?.evaluation.value, 70)
+        store.delete(store.data.tests[0])
+        XCTAssertTrue(store.latest(for: store.data.profiles[0]).isEmpty)
     }
 }
 

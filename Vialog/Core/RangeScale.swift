@@ -43,7 +43,7 @@ struct RangeScale {
     let position: Double
 
     init?(_ evaluation: Evaluation) {
-        guard let range = evaluation.range else { return nil }
+        guard let range = evaluation.range, evaluation.status != .unknown else { return nil }
         let value = evaluation.value
         // The value at the start of the first section, then at the end of each one.
         let edges: [Double], sections: [Section], limits: [Limit]

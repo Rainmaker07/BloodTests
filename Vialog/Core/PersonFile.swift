@@ -152,7 +152,10 @@ extension BloodTest {
 
     /// Same day and at least four of five values alike: one report entered twice.
     func isSameReport(as other: BloodTest) -> Bool {
-        guard Calendar.current.isDate(date, inSameDayAs: other.date) else { return false }
+        Calendar.current.isDate(date, inSameDayAs: other.date) && hasSameValues(as: other)
+    }
+
+    func hasSameValues(as other: BloodTest) -> Bool {
         let (few, many) = results.count <= other.results.count ? (results, other.results) : (other.results, results)
         guard !few.isEmpty else { return false }
         let alike = few.filter { result in

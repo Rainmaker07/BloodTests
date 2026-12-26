@@ -34,6 +34,11 @@ enum RangeStatus: String {
     var isOutside: Bool { self == .low || self == .high }
 }
 
+/// A result a lab gives only as a limit, such as "< 0.5" or "> 90".
+enum Bound: String, Codable, CaseIterable {
+    case below = "<", above = ">"
+}
+
 struct ValueRange: Codable, Hashable {
     var low: Double?
     var high: Double?
@@ -47,6 +52,20 @@ struct ValueRange: Codable, Hashable {
         if let low, value < low - slack { return .low }
         if let high, value > high + slack { return .high }
         return .normal
+    }
+
+    /// Rates "< 0.5" only if every value it can stand for is on the same side.
+    func status(of value: Double, bound: Bound?) -> RangeStatus {
+        switch bound {
+        case nil: return status(of: value)
+        case .below:
+            if let low, low > 0, value <= low { return .low }
+            if let high, value <= high, (low ?? 0) <= 0 { return .normal }
+        case .above:
+            if let high, value >= high { return .high }
+            if let low, value >= low, high == nil { return .normal }
+        }
+        return .unknown
     }
 
     func map(_ transform: (Double) -> Double) -> ValueRange {
@@ -97,6 +116,11 @@ struct LabResult: Identifiable, Codable, Hashable {
     var finding: Finding?
     /// True if the report gave no number. `value` is then meaningless and never shown.
     var isWordOnly: Bool?
+    /// Set if the report printed "<" or ">" before the number.
+    var bound: Bound?
+
+    /// "< 0.5", as printed on the report.
+    var valueText: String { (bound.map { "\($0.rawValue) " } ?? "") + Num.text(value) }
 }
 
 struct BloodTest: Identifiable, Codable, Hashable {
@@ -152,6 +176,16 @@ struct AppData: Codable, Equatable {
     var reportFiles: [String: Data]?
 
     var attachments: [Attachment] { tests.flatMap { $0.attachments ?? [] } }
+
+    /// Older versions saved the time too, so a day could shift in another country.
+    mutating func useWholeDays() {
+        for index in profiles.indices { profiles[index].birthDate = profiles[index].birthDate.asDay }
+        for index in tests.indices { tests[index].date = tests[index].date.asDay }
+        for index in (intakes ?? []).indices {
+            intakes?[index].start = intakes![index].start.asDay
+            intakes?[index].end = intakes![index].end?.asDay
+        }
+    }
 }
 
 enum Num {

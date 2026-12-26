@@ -11,6 +11,7 @@ extension Color {
 
     static let brand = Color(light: 0xC91D3F, dark: 0xFF8D7C)
     static let inRange = Color(light: 0x0A6B35, dark: 0x6FE79A)
+    static let surface = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.1) : UIColor(white: 1, alpha: 0.82) })
     static let outside = Color(light: 0xA8320A, dark: 0xFFB59F)
 }
 
@@ -55,10 +56,9 @@ struct AppBackground: View {
                 colors: (dark ? [0x6D0F22, 0x3A0713, 0x22040B] : [0xFF9C8C, 0xFFCFC2, 0xFBEEEE, 0xF6EEF2]).map(Color.init(hex:)),
                 startPoint: .top, endPoint: .bottom
             )
-            Circle()
-                .fill(Color(hex: dark ? 0xE0294A : 0xE5304C).opacity(dark ? 0.4 : 0.45))
-                .frame(width: 320, height: 320)
-                .blur(radius: 70)
+            // A soft gradient looks like a blurred circle, but costs almost nothing to draw.
+            RadialGradient(colors: [Color(hex: dark ? 0xE0294A : 0xE5304C).opacity(dark ? 0.4 : 0.45), .clear], center: .center, startRadius: 40, endRadius: 230)
+                .frame(width: 460, height: 460)
                 .offset(x: dark ? -150 : 160, y: dark ? -180 : -360)
         }
         .ignoresSafeArea()
@@ -67,11 +67,14 @@ struct AppBackground: View {
 }
 
 extension View {
+    /// Text stands on a calm surface. Glass is left to bars and buttons, as in Apple's own apps.
     func card(tint: Color? = nil, radius: CGFloat = 26) -> some View {
-        let glass: Glass = tint == nil ? .regular : .regular.tint(tint?.opacity(0.28))
-        return padding(16)
+        padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(glass, in: .rect(cornerRadius: radius))
+            .background {
+                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color.surface)
+                if let tint { RoundedRectangle(cornerRadius: radius, style: .continuous).fill(tint.opacity(0.2)) }
+            }
     }
 
     func formBackground() -> some View {

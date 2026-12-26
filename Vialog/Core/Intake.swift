@@ -66,11 +66,13 @@ struct Substance: Identifiable, Hashable {
                          markerIDs: fields[4].components(separatedBy: ",").filter { !$0.isEmpty }, effect: fields[5])
     }
 
+    private static let salts: Set<String> = ["potassium", "calcium", "magnesium", "zinc"]
+
     /// Finds "Vitamin B12 1000" or "Pantoprazol 20 mg". The longest name wins.
     static func matching(_ name: String) -> Substance? {
         let text = " \(simple(name)) "
         var best: (substance: Substance, length: Int)?
-        for substance in all {
+        for substance in allMatching(name) {
             for alias in substance.aliases where text.contains(" \(alias) ") && alias.count > (best?.length ?? 0) {
                 best = (substance, alias.count)
             }
@@ -80,8 +82,16 @@ struct Substance: Identifiable, Hashable {
 
     /// Everything a name mentions, so "Iron + Vitamin C" counts as both.
     static func allMatching(_ name: String) -> [Substance] {
-        let text = " \(simple(name)) "
-        return all.filter { $0.aliases.contains { text.contains(" \($0) ") } }
+        // "Iron + Vitamin C" is two things, "Losartan-Kalium" is one.
+        let parts = name.split { "+&,;/".contains($0) }.map { " \(simple(String($0))) " }
+        var found = Set<String>()
+        for part in parts {
+            let named = all.filter { $0.aliases.contains { part.contains(" \($0) ") } }
+            // Next to a medicine, a mineral is only the salt it is made with.
+            let isSalt = named.contains { $0.kind == .medicine }
+            found.formUnion(named.filter { !(isSalt && salts.contains($0.id)) }.map(\.id))
+        }
+        return all.filter { found.contains($0.id) }
     }
 
     /// Lower case words without accents, separated by single spaces.

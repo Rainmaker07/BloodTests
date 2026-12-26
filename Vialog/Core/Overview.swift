@@ -37,10 +37,17 @@ struct Overview {
     /// Results are only read together if they are from about the same time.
     static let maximumGap = 92
 
+    /// Without results that are more than a year older than the newest test.
+    static func recent(_ latest: [HistoryPoint]) -> [HistoryPoint] {
+        guard let newest = latest.map(\.test.date).max() else { return [] }
+        return latest.filter { days(from: $0.test.date, to: newest) <= maximumAge }
+    }
+
     /// `latest` holds the newest result of every marker. Nil without any result to rate.
-    static func of(_ latest: [HistoryPoint], profile: Profile) -> Overview? {
+    static func of(_ latest: [HistoryPoint], profile: Profile, today: Date = .now) -> Overview? {
         guard let newest = latest.map(\.test.date).max() else { return nil }
-        let recent = latest.filter { days(from: $0.test.date, to: newest) <= maximumAge }
+        let recent = Self.recent(latest)
+        let isOld = days(from: newest, to: today) > maximumAge
         let rated = recent.filter { $0.evaluation.status != .unknown }
         guard !rated.isEmpty else { return nil }
         let age = profile.age(on: newest)
@@ -48,7 +55,7 @@ struct Overview {
         let patterns = age >= 18 ? Patterns(recent, audience: profile.audience).all : []
         let covered = Set(patterns.flatMap(\.markerIDs))
         let assessed = concerns.map { Assessment.named($0, profile: profile) }
-        let urgent = recent.filter { Warning.text(for: $0) != nil }.map { Assessment.named($0, profile: profile) }
+        let urgent = isOld ? [] : recent.filter { Warning.text(for: $0) != nil }.map { Assessment.named($0, profile: profile) }
         let urgentIDs = Set(urgent.map(\.id))
         let good = rated.count - rated.filter { $0.evaluation.status.isOutside }.count
 
@@ -67,6 +74,7 @@ struct Overview {
             notes.append("Ranges are set so that about 1 in 20 healthy people falls outside. With many tests, one or two values slightly outside are common.")
         }
         if concerns.isEmpty { notes.append("Normal results do not rule out every illness. See a doctor if you have symptoms.") }
+        if isOld { notes.append("Your newest test is more than a year old, so things may have changed. Ask your doctor for a new one.") }
         let left = latest.count - recent.count
         if left > 0 { notes.append("\(left) \(left == 1 ? "result was" : "results were") left out because \(left == 1 ? "it is" : "they are") more than a year older than your newest test.") }
         if age < 18 { notes.append("Children and teenagers need different ranges and advice, so results are not read together here.") }

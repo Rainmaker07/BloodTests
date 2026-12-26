@@ -19,8 +19,6 @@ struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(AppLock.self) private var lock
     @Environment(\.scenePhase) private var phase
-    @State private var incoming: IncomingFile?
-    @State private var openError: String?
 
     var body: some View {
         Group {
@@ -44,18 +42,16 @@ struct RootView: View {
             }
         }
         .onOpenURL { url in
-            do { incoming = try IncomingFile(url: url) } catch { openError = error.localizedDescription }
+            do {
+                TopWindow.sheet(ReceivePersonView(file: try IncomingFile(url: url)).environment(store))
+            } catch {
+                TopWindow.alert("The file could not be opened", error.localizedDescription)
+            }
         }
-        .sheet(item: $incoming) { ReceivePersonView(file: $0) }
-        .alert("The file could not be opened", isPresented: Binding(get: { openError != nil }, set: { if !$0 { openError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(openError ?? "")
-        }
-        .alert("Not saved", isPresented: Binding(get: { store.saveError != nil }, set: { if !$0 { store.saveError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(store.saveError ?? "")
+        .onChange(of: store.saveError) { _, error in
+            guard let error else { return }
+            store.saveError = nil
+            TopWindow.alert("Not saved", error)
         }
     }
 }
@@ -95,18 +91,21 @@ struct WelcomeView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            VStack(alignment: .leading, spacing: 16) {
-                Spacer()
-                Image(systemName: "drop.fill").font(.system(size: 72)).foregroundStyle(Color.brand)
-                Text("Vialog").font(.system(size: 52, weight: .bold))
-                Text("Keep your blood tests in one place, see what is in range, and follow each marker over time.").font(.title3)
-                Text("Vialog explains values. It does not diagnose. Talk to a doctor about results that worry you.")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                LockToggle().card()
-                Button { isAdding = true } label: { Text("Create your profile").frame(maxWidth: .infinity) }
-                    .buttonStyle(.glassProminent).controlSize(.extraLarge).padding(.top, 12)
+            // Scrolls with large text or on a small phone.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Image(systemName: "drop.fill").font(.system(size: 72)).foregroundStyle(Color.brand)
+                    Text("Vialog").font(.system(size: 52, weight: .bold))
+                    Text("Keep your blood tests in one place, see what is in range, and follow each marker over time.").font(.title3)
+                    Text("Vialog explains values. It does not diagnose. Talk to a doctor about results that worry you.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    LockToggle().card()
+                    Button { isAdding = true } label: { Text("Create your profile").frame(maxWidth: .infinity) }
+                        .buttonStyle(.glassProminent).controlSize(.extraLarge).padding(.top, 12)
+                }
+                .padding(24)
             }
-            .padding(24)
+            .defaultScrollAnchor(.bottom)
         }
         .sheet(isPresented: $isAdding) { ProfileEditor(profile: nil) }
     }
@@ -115,15 +114,18 @@ struct WelcomeView: View {
 enum AppTab: Hashable { case home, tests, markers, intakes, add }
 
 struct MainTabs: View {
+    @Environment(Store.self) private var store
     @State private var tab = AppTab.home
     @State private var isAdding = false
 
     var body: some View {
+        // Starts every tab afresh for another person, so nobody sees a page of the one before.
+        let person = store.profile?.id
         TabView(selection: $tab) {
-            Tab("Home", systemImage: "drop.fill", value: AppTab.home) { NavigationStack { HomeView() } }
-            Tab("Tests", systemImage: "calendar", value: AppTab.tests) { NavigationStack { TestsView() } }
-            Tab("Markers", systemImage: "chart.xyaxis.line", value: AppTab.markers) { NavigationStack { MarkersView(system: nil) } }
-            Tab("Supplements", systemImage: "pills.fill", value: AppTab.intakes) { NavigationStack { IntakesView() } }
+            Tab("Home", systemImage: "drop.fill", value: AppTab.home) { NavigationStack { HomeView() }.id(person) }
+            Tab("Tests", systemImage: "calendar", value: AppTab.tests) { NavigationStack { TestsView() }.id(person) }
+            Tab("Markers", systemImage: "chart.xyaxis.line", value: AppTab.markers) { NavigationStack { MarkersView(system: nil) }.id(person) }
+            Tab("Supplements", systemImage: "pills.fill", value: AppTab.intakes) { NavigationStack { IntakesView() }.id(person) }
             // The search role gives the separate round button beside the tab bar.
             Tab("Add", systemImage: "plus", value: AppTab.add, role: .search) { AppBackground() }
         }

@@ -23,10 +23,14 @@ final class Store {
 
     func load() {
         do {
-            data = try JSONDecoder().decode(AppData.self, from: Data(contentsOf: url))
+            var saved = try JSONDecoder().decode(AppData.self, from: Data(contentsOf: url))
+            saved.useWholeDays()
+            data = saved
+            cache = [:]
             loadError = nil
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             data = AppData()
+            cache = [:]
             loadError = nil
         } catch {
             loadError = error.localizedDescription
@@ -45,6 +49,7 @@ final class Store {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(copy).write(to: url, options: [.atomic, .completeFileProtection])
             data = copy
+            cache = [:]
             return true
         } catch {
             saveError = error.localizedDescription
@@ -61,6 +66,8 @@ final class Store {
     func select(_ profile: Profile) { update { $0.selectedProfileID = profile.id } }
 
     func save(_ profile: Profile) {
+        var profile = profile
+        profile.birthDate = profile.birthDate.asDay
         update { data in
             if let index = data.profiles.firstIndex(where: { $0.id == profile.id }) {
                 data.profiles[index] = profile
@@ -89,6 +96,7 @@ final class Store {
     func save(_ test: BloodTest) -> Bool {
         var test = test
         test.modified = .now
+        test.date = test.date.asDay
         return update { data in
             if let index = data.tests.firstIndex(where: { $0.id == test.id }) { data.tests[index] = test } else { data.tests.append(test) }
         }
@@ -102,6 +110,7 @@ final class Store {
     func restore(_ backup: AppData) throws {
         var data = backup
         data.reportFiles = nil
+        data.useWholeDays()
         try reports.restore(backup.reportFiles ?? [:], for: data.attachments)
         guard update({ $0 = data }) else { return }
         reports.clean(keeping: data.attachments)
@@ -111,13 +120,26 @@ final class Store {
     func add(_ person: PersonFile, as target: UUID?) throws -> PersonFile.Counts? {
         try reports.restore(person.reportFiles ?? [:], for: person.tests.flatMap { $0.attachments ?? [] })
         var counts = PersonFile.Counts()
-        return update({ counts = person.merge(into: &$0, as: target) }) ? counts : nil
+        return update({ counts = person.merge(into: &$0, as: target); $0.useWholeDays() }) ? counts : nil
+    }
+
+    func test(_ id: UUID) -> BloodTest? { data.tests.first { $0.id == id } }
+
+    /// The person a test belongs to, who need not be the one selected.
+    func owner(of test: BloodTest) -> Profile? { data.profiles.first { $0.id == test.profileID } }
+
+    /// A saved test with the same values, so nobody adds one report twice.
+    func duplicate(of test: BloodTest) -> BloodTest? {
+        data.tests.first { other in
+            guard other.id != test.id, other.profileID == test.profileID else { return false }
+            if test.isSameReport(as: other) { return true }
+            // The same values on another day, probably with a wrong date.
+            return test.results.count >= 5 && test.hasSameValues(as: other)
+        }
     }
 
     /// Newest first.
-    func tests(for profile: Profile) -> [BloodTest] {
-        data.tests.filter { $0.profileID == profile.id }.sorted { $0.date > $1.date }
-    }
+    func tests(for profile: Profile) -> [BloodTest] { results(for: profile).tests }
 
     // MARK: Supplements and medicines
 
@@ -133,6 +155,8 @@ final class Store {
     func save(_ intake: Intake) -> Bool {
         var intake = intake
         intake.modified = .now
+        intake.start = intake.start.asDay
+        intake.end = intake.end?.asDay
         return update { data in
             var all = data.intakes ?? []
             if let index = all.firstIndex(where: { $0.id == intake.id }) { all[index] = intake } else { all.append(intake) }
@@ -156,7 +180,40 @@ final class Store {
 
     // MARK: Results
 
-    func points(in test: BloodTest, profile: Profile) -> [HistoryPoint] {
+    /// Everything worked out from one person's tests. Kept until the data changes, as every screen needs it.
+    private struct Results {
+        let profile: Profile
+        /// Newest first.
+        let tests: [BloodTest]
+        let points: [UUID: [HistoryPoint]]
+        /// The newest value of every marker.
+        let latest: [HistoryPoint]
+        /// Oldest first, by marker id.
+        let history: [String: [HistoryPoint]]
+    }
+
+    @ObservationIgnored private var cache: [UUID: Results] = [:]
+
+    private func results(for profile: Profile) -> Results {
+        // Read first, so views still notice when the data changes.
+        let data = data
+        if let known = cache[profile.id], known.profile == profile { return known }
+        let tests = data.tests.filter { $0.profileID == profile.id }.sorted { $0.date > $1.date }
+        var points: [UUID: [HistoryPoint]] = [:], latest: [HistoryPoint] = [], history: [String: [HistoryPoint]] = [:]
+        for test in tests {
+            let found = evaluate(test, profile: profile)
+            points[test.id] = found
+            for point in found {
+                if history[point.marker.id] == nil { latest.append(point) }
+                history[point.marker.id, default: []].append(point)
+            }
+        }
+        let results = Results(profile: profile, tests: tests, points: points, latest: latest, history: history.mapValues { $0.reversed() })
+        cache[profile.id] = results
+        return results
+    }
+
+    private func evaluate(_ test: BloodTest, profile: Profile) -> [HistoryPoint] {
         (test.results + Calculated.results(for: test)).compactMap { result in
             guard let marker = marker(result.markerID) else { return nil }
             return HistoryPoint(test: test, result: result, marker: marker,
@@ -164,16 +221,16 @@ final class Store {
         }
     }
 
-    /// The newest value of every marker.
-    func latest(for profile: Profile) -> [HistoryPoint] {
-        var seen = Set<String>()
-        return tests(for: profile).flatMap { points(in: $0, profile: profile) }.filter { seen.insert($0.marker.id).inserted }
+    func points(in test: BloodTest, profile: Profile) -> [HistoryPoint] {
+        if let known = results(for: profile).points[test.id], self.test(test.id) == test { return known }
+        return evaluate(test, profile: profile)
     }
 
+    /// The newest value of every marker.
+    func latest(for profile: Profile) -> [HistoryPoint] { results(for: profile).latest }
+
     /// Oldest first.
-    func history(of markerID: String, profile: Profile) -> [HistoryPoint] {
-        tests(for: profile).reversed().flatMap { points(in: $0, profile: profile) }.filter { $0.marker.id == markerID }
-    }
+    func history(of markerID: String, profile: Profile) -> [HistoryPoint] { results(for: profile).history[markerID] ?? [] }
 
     /// The value before this test, if the marker was measured earlier.
     func previous(to point: HistoryPoint, profile: Profile) -> HistoryPoint? {

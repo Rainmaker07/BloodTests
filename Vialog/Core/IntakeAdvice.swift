@@ -56,7 +56,7 @@ struct IntakeAdvice: Identifiable, Hashable {
     private struct Nutrient {
         let id: String
         let name: String
-        /// The first one with a result counts.
+        /// The newest one counts.
         let markerIDs: [String]
         /// Other supplements that contain it.
         var alsoIn: [String] = []
@@ -101,6 +101,10 @@ struct IntakeAdvice: Identifiable, Hashable {
         let day: TimeInterval = 86_400
         let points = Dictionary(latest.filter { !$0.evaluation.isWordOnly }.map { ($0.marker.id, $0) }, uniquingKeysWith: { first, _ in first })
         func side(_ id: String) -> RangeStatus? { points[id].flatMap { Assessment.concern($0, age: age) } }
+        /// Only results that are still worth a warning today.
+        func recentSide(_ id: String) -> RangeStatus? {
+            points[id].flatMap { today.timeIntervalSince($0.test.date) <= Double(Overview.maximumAge) * day ? side(id) : nil }
+        }
         func date(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .omitted) }
 
         /// What is taken now, by substance.
@@ -108,7 +112,8 @@ struct IntakeAdvice: Identifiable, Hashable {
         for intake in intakes where intake.isActive(on: today) {
             for substance in Substance.allMatching(intake.name) { taken[substance.id, default: []].append(intake) }
         }
-        var found = cautions(takes: { taken[$0] != nil }, side: side, points: points)
+        var found = cautions(takes: { taken[$0] != nil }, side: recentSide, points: points)
+        let guides = DietGuide.all(for: audience)
 
         // Allopurinol can cause a rare but severe skin reaction, more often with one inherited gene variant.
         let atRisk: Set<Background> = [.eastAsian, .southeastAsian, .black]
@@ -122,8 +127,8 @@ struct IntakeAdvice: Identifiable, Hashable {
             let sources = ([nutrient.id] + nutrient.alsoIn).flatMap { taken[$0] ?? [] }
             let isTaking = !sources.isEmpty
             let names = sources.map(\.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
-            let guide = DietGuide.all(for: audience).first { $0.id == nutrient.id }
-            let tested = nutrient.markerIDs.compactMap { points[$0] }.first.flatMap { $0.evaluation.status == .unknown ? nil : $0 }
+            let guide = guides.first { $0.id == nutrient.id }
+            let tested = nutrient.markerIDs.compactMap { points[$0] }.filter { $0.evaluation.status != .unknown }.max { $0.test.date < $1.test.date }
             let factors = PersonalFactor.of(tested.map { [$0.marker.id] } ?? nutrient.markerIDs,
                                             status: tested.map { side($0.marker.id) ?? $0.evaluation.status }, profile: profile, age: age)
             func add(_ verdict: Verdict, _ text: String, steps: [String] = [], marker: String? = nil) {
@@ -153,6 +158,11 @@ struct IntakeAdvice: Identifiable, Hashable {
             let start = sources.map(\.start).min() ?? today
             let ready = start.addingTimeInterval(Double(nutrient.weeks) * 7 * day)
 
+            /// Another value from about the same time as this one.
+            func sideThen(_ id: String) -> RangeStatus? {
+                points[id].flatMap { Overview.days(from: $0.test.date, to: testDate) <= Overview.maximumGap ? side(id) : nil }
+            }
+
             switch side(id) {
             case .low:
                 if !isTaking {
@@ -168,14 +178,14 @@ struct IntakeAdvice: Identifiable, Hashable {
                     add(.review, "\(result) You take \(names).\(old) \(audience.text(nutrient.high))", marker: id)
                 }
             default:
-                let inflamed = nutrient.id == "iron" && (side("crp") == .high || side("hscrp") == .high)
+                let inflamed = nutrient.id == "iron" && (sideThen("crp") == .high || sideThen("hscrp") == .high)
                 if inflamed {
                     add(.unseen, "\(result) But CRP was high, and inflammation can make ferritin look better than it is. Ask your doctor about your iron.", marker: id)
                 } else if isTaking {
                     add(.fine, "\(result) You take \(names).\(old) \(audience.text(nutrient.fine))", marker: id)
                 } else if nutrient.id == "b12", profile.eating == .vegan {
                     add(.consider, "\(result) But the stores run down slowly, and everyone who eats vegan needs a supplement or enough foods with it added.", steps: guide?.steps ?? [], marker: id)
-                } else if nutrient.id == "iron", side("hemoglobin") == .low {
+                } else if nutrient.id == "iron", sideThen("hemoglobin") == .low {
                     add(.unseen, "\(result) But hemoglobin was low, so ask your doctor to look for the cause before you take iron.", marker: id)
                 } else if !factors.isEmpty {
                     // In range, but there is still a reason to think about it.
@@ -187,7 +197,7 @@ struct IntakeAdvice: Identifiable, Hashable {
         }
 
         // Nutrients a usual blood test does not show, but the diet makes harder to get.
-        for guide in DietGuide.all(for: audience) where ["omega3", "iodine", "calcium"].contains(guide.id) && taken[guide.id] == nil {
+        for guide in guides where ["omega3", "iodine", "calcium"].contains(guide.id) && taken[guide.id] == nil {
             found.append(IntakeAdvice(id: guide.id, title: guide.name, basis: .diet, verdict: .unseen, text: guide.text, steps: guide.steps,
                                       suggestion: Substance.all.first { $0.id == guide.id }?.name))
         }
@@ -200,7 +210,7 @@ struct IntakeAdvice: Identifiable, Hashable {
         func add(_ id: String, _ title: String, _ text: String, marker: String? = nil) {
             found.append(IntakeAdvice(id: "caution_\(id)", title: title, basis: marker != nil ? .results : .intakes, verdict: .caution, text: text, markerID: marker))
         }
-        let thinners = ["blood_thinner", "doac", "heparin"].contains(where: takes)
+        let thinners = ["blood_thinner", "doac", "heparin", "antiplatelet"].contains(where: takes)
         let pressure = ["ace", "diuretic"].contains(where: takes)
 
         if side("potassium") == .high, takes("potassium") || takes("ace") {
