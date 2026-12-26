@@ -1091,6 +1091,81 @@ final class NextTestsTests: XCTestCase {
     }
 }
 
+final class IntakeAdviceTests: XCTestCase {
+    private let today = Date(timeIntervalSince1970: 1_780_000_000)
+
+    /// `taking` holds names and how many days ago each was started. The test was ten days ago.
+    @MainActor
+    private func list(age: Int = 30, diet: Diet = .vegan, _ values: [(String, Double)], taking: [(String, Double)] = []) -> [IntakeAdvice] {
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = Store(url: url)
+        var person = Profile(name: "Alex", sex: .male, birthDate: today.addingTimeInterval(-(Double(age) + 0.5) * 365.25 * 86_400))
+        person.diet = diet
+        store.save(person)
+        store.save(BloodTest(profileID: person.id, date: today.addingTimeInterval(-10 * 86_400), country: .germany,
+                             results: values.map { LabResult(markerID: $0.0, value: $0.1, unit: Catalog.byID[$0.0]!.baseUnit.symbol) }))
+        let intakes = taking.map { Intake(profileID: person.id, name: $0.0, start: today.addingTimeInterval(-$0.1 * 86_400)) }
+        return IntakeAdvice.list(store.latest(for: person), profile: person, intakes: intakes, today: today)
+    }
+
+    @MainActor
+    private func verdict(_ id: String, _ values: [(String, Double)], taking: [(String, Double)] = [], diet: Diet = .vegan) -> IntakeAdvice.Verdict? {
+        list(diet: diet, values, taking: taking).first { $0.id == id }?.verdict
+    }
+
+    @MainActor
+    func testResultAgainstWhatIsTaken() {
+        XCTAssertEqual(verdict("iron", [("ferritin", 8)]), .consider)
+        XCTAssertEqual(verdict("iron", [("ferritin", 8)], taking: [("Iron", 20)]), .wait)
+        XCTAssertEqual(verdict("iron", [("ferritin", 8)], taking: [("Iron", 200)]), .review)
+        XCTAssertEqual(verdict("iron", [("ferritin", 900)], taking: [("Iron", 200)]), .review)
+        XCTAssertNil(verdict("iron", [("ferritin", 900)]))
+        XCTAssertEqual(verdict("iron", [("ferritin", 90)], taking: [("Iron", 200)]), .fine)
+        XCTAssertEqual(verdict("iron", [("ferritin", 90)]), .notNeeded)
+        // Iron without a test is a reason to ask, and inflammation hides low stores.
+        XCTAssertEqual(verdict("iron", [("tsh", 2)], taking: [("Eisen 50 mg", 200)]), .review)
+        XCTAssertEqual(verdict("iron", [("ferritin", 90), ("crp", 40)]), .unseen)
+    }
+
+    @MainActor
+    func testVegansAlwaysNeedB12() {
+        XCTAssertEqual(verdict("b12", [("tsh", 2)]), .consider)
+        XCTAssertEqual(verdict("b12", [("b12", 500)]), .consider)
+        XCTAssertEqual(verdict("b12", [("b12", 500)], diet: Diet.none), .notNeeded)
+        XCTAssertEqual(verdict("b12", [("b12", 500)], taking: [("Multivitamin", 300)]), .fine)
+        XCTAssertEqual(verdict("omega3", []), .unseen)
+        XCTAssertNil(verdict("omega3", [], taking: [("Algae oil", 5)]))
+    }
+
+    @MainActor
+    func testCautions() {
+        func ids(_ values: [(String, Double)], _ names: [String]) -> Set<String> {
+            Set(list(values, taking: names.map { ($0, 100) }).filter { $0.verdict == .caution }.map(\.id))
+        }
+        XCTAssertEqual(ids([("tsh", 2)], ["Euthyrox 75", "Iron"]), ["caution_thyroxine"])
+        XCTAssertEqual(ids([("tsh", 2)], ["Marcumar", "Vitamin D3 + K2"]), ["caution_vitamin_k"])
+        XCTAssertEqual(ids([("potassium", 5.6)], ["Ramipril"]), ["caution_potassium_high"])
+        XCTAssertEqual(ids([("calcium", 2.8)], ["Vitamin D"]), ["caution_calcium_high"])
+        XCTAssertEqual(ids([("tsh", 2)], ["Folic acid"]), ["caution_folic_b12"])
+        XCTAssertEqual(ids([("tsh", 2)], ["Vitamin D", "Vitamin B12"]), [])
+        XCTAssertEqual(Substance.allMatching("Iron + Vitamin C").map(\.id), ["iron", "vitamin_c"])
+    }
+
+    @MainActor
+    func testChildrenAndTexts() {
+        XCTAssertTrue(list(age: 10, [("ferritin", 5)]).isEmpty)
+        for diet in Diet.allCases {
+            let items = list(diet: diet, [("ferritin", 5), ("b12", 100), ("vitamin_d", 8), ("zinc", 40)], taking: [("Selenium", 100), ("Biotin", 5)])
+            XCTAssertEqual(Set(items.map(\.id)).count, items.count)
+            for item in items {
+                XCTAssertFalse(item.text.contains("[") || item.text.contains("  "), item.text)
+                if diet == .vegan { XCTAssertFalse(item.text.lowercased().contains("fish oil"), item.text) }
+            }
+        }
+    }
+}
+
 final class ReportFileTests: XCTestCase {
     @MainActor
     private func makeStore() -> Store { Store(url: URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/vialog.json")) }

@@ -108,11 +108,7 @@ struct HomeView: View {
     }
 
     private func tools(_ profile: Profile) -> some View {
-        let taking = store.intakes(for: profile).filter { $0.isActive(on: .now) }
-        return VStack(alignment: .leading, spacing: 16) {
-            NavigationLink { IntakesView() } label: {
-                toolRow("What you take", symbol: "pills", detail: taking.isEmpty ? "Add supplements and medicines" : taking.map(\.name).joined(separator: ", "))
-            }
+        VStack(alignment: .leading, spacing: 16) {
             NavigationLink { NextTestsView() } label: {
                 let next = NextTests.list(store.latest(for: profile), profile: profile, intakes: store.intakes(for: profile))
                 toolRow("What to test next", symbol: "calendar.badge.clock", detail: next.isEmpty ? "Nothing to suggest right now" : next.map(\.title).joined(separator: ", "))

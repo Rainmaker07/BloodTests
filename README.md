@@ -25,7 +25,7 @@ A person can be sent to another phone as an encrypted file (`PersonFile.swift`),
 
 Original reports are kept only if "Keep the original report" is on. They lie in `vialog.reports` next to the data (`ReportFiles.swift`), protected in the same way, and are left out of a shared person unless the sender includes them.
 
-`NextTests.swift` holds the fixed rules for "What to test next". They are not medically reviewed.
+`NextTests.swift` holds the fixed rules for "What to test next", and `IntakeAdvice.swift` those that compare results with what someone takes. They are not medically reviewed.
 
 All data stays on the phone. The app makes no network requests.
 

@@ -14,6 +14,7 @@ biotin|Biotin|supplement|vitamin b7;vitamin h;hair skin nails|tsh,ft4,ft3,tropon
 vitamin_c|Vitamin C|supplement|ascorbic acid;ascorbinsaure|ferritin,iron|Helps the body absorb iron from plants when taken with a meal.
 vitamin_k|Vitamin K|supplement|vitamin k2;vitamin k1;k2;mk 7|inr,quick|Works against warfarin and phenprocoumon (Marcumar). Take it with these only if your doctor agrees.
 multivitamin|Multivitamin|supplement|multi;multivitamins;centrum;a z;veg1|b12,vitamin_d,folate,zinc,selenium|Can raise several vitamins at once. If it contains a lot of biotin, it can disturb some lab tests.
+b_complex|Vitamin B complex|supplement|b complex;vitamin b komplex;b komplex;b vitamins|b12,folate,homocysteine|Contains several B vitamins. Many products contain a lot of biotin, which can disturb some lab tests.
 creatine|Creatine|supplement|kreatin;creatine monohydrate|creatinine,egfr|Raises creatinine without harming healthy kidneys, so eGFR can look too low. Cystatin C is not affected.
 potassium|Potassium|supplement|kalium|potassium|Raises potassium. With kidney disease or some blood pressure medicines this can be dangerous.
 thyroxine|Levothyroxine|medicine|l thyroxin;l thyroxine;thyroxine;euthyrox;eltroxin;thyronorm|tsh,ft4,ft3|TSH needs about six to eight weeks to settle after a change of dose. Take the tablet after the blood test, unless your doctor says otherwise.

@@ -112,7 +112,7 @@ struct WelcomeView: View {
     }
 }
 
-enum AppTab: Hashable { case home, tests, markers, add }
+enum AppTab: Hashable { case home, tests, markers, intakes, add }
 
 struct MainTabs: View {
     @State private var tab = AppTab.home
@@ -123,6 +123,7 @@ struct MainTabs: View {
             Tab("Home", systemImage: "drop.fill", value: AppTab.home) { NavigationStack { HomeView() } }
             Tab("Tests", systemImage: "calendar", value: AppTab.tests) { NavigationStack { TestsView() } }
             Tab("Markers", systemImage: "chart.xyaxis.line", value: AppTab.markers) { NavigationStack { MarkersView(system: nil) } }
+            Tab("Supplements", systemImage: "pills.fill", value: AppTab.intakes) { NavigationStack { IntakesView() } }
             // The search role gives the separate round button beside the tab bar.
             Tab("Add", systemImage: "plus", value: AppTab.add, role: .search) { AppBackground() }
         }

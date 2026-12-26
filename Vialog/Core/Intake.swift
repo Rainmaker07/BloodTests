@@ -78,6 +78,12 @@ struct Substance: Identifiable, Hashable {
         return best?.substance
     }
 
+    /// Everything a name mentions, so "Iron + Vitamin C" counts as both.
+    static func allMatching(_ name: String) -> [Substance] {
+        let text = " \(simple(name)) "
+        return all.filter { $0.aliases.contains { text.contains(" \($0) ") } }
+    }
+
     /// Lower case words without accents, separated by single spaces.
     private static func simple(_ text: String) -> String {
         LabParser.fold(text).split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")

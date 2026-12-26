@@ -1,22 +1,31 @@
 import SwiftUI
 
-/// All supplements and medicines of the selected person.
+/// The Supplements tab: what the selected person takes, and how it fits their results.
 struct IntakesView: View {
     @Environment(Store.self) private var store
+    /// A name to start with. Empty for the plus button.
+    private struct NewIntake: Identifiable {
+        let name: String
+        var id: String { name }
+    }
+
     @State private var edited: Intake?
-    @State private var isAdding = false
+    @State private var added: NewIntake?
 
     var body: some View {
         ScrollView {
             if let profile = store.profile {
                 let all = store.intakes(for: profile)
+                let advice = IntakeAdvice.list(store.latest(for: profile), profile: profile, intakes: all)
                 VStack(alignment: .leading, spacing: 16) {
+                    if store.data.profiles.count > 1 { ProfileSwitcher() }
                     if all.isEmpty {
                         EmptyNote(title: "Nothing added yet", symbol: "pills", text: "Add the supplements and medicines you take. Their start appears on the charts, so you can see what changed.")
                     }
                     section("Taking now", all.filter { $0.isActive(on: .now) }, profile: profile)
+                    recommendations(advice, profile: profile)
                     section("Planned or stopped", all.filter { !$0.isActive(on: .now) }, profile: profile)
-                    Label("General information, not medical advice. Never start, stop or change a medicine without your doctor.", systemImage: "info.circle")
+                    Label(profile.audience.text("General information, not medical advice. Ask your doctor or pharmacist before you start a supplement[f:, above all if you are pregnant or breastfeeding]. Never start, stop or change a medicine without your doctor.[vegan: Capsules can contain gelatin, so check that a product is vegan.]"), systemImage: "info.circle")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 20)
@@ -25,9 +34,30 @@ struct IntakesView: View {
         }
         .background(AppBackground())
         .navigationTitle("What you take")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add", systemImage: "plus") { isAdding = true } } }
-        .sheet(isPresented: $isAdding) { IntakeEditor(intake: nil) }
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add what you take", systemImage: "pills") { added = NewIntake(name: "") } } }
+        .sheet(item: $added) { IntakeEditor(intake: nil, suggestion: $0.name) }
         .sheet(item: $edited) { IntakeEditor(intake: $0) }
+    }
+
+    @ViewBuilder
+    private func recommendations(_ advice: [IntakeAdvice], profile: Profile) -> some View {
+        Text("Based on your results").font(.title2.bold()).padding(.top, 8)
+        if advice.isEmpty {
+            Text(profile.age(on: .now) < 18 ? "Recommendations are made for adults only. Please ask a doctor." : "Nothing to suggest right now.")
+                .foregroundStyle(.secondary)
+        }
+        ForEach(IntakeAdvice.Verdict.allCases, id: \.self) { verdict in
+            let items = advice.filter { $0.verdict == verdict }
+            if !items.isEmpty {
+                VStack(alignment: .leading, spacing: 18) {
+                    Label(verdict.title, systemImage: verdict.symbol).font(.headline).foregroundStyle(verdict.color)
+                    ForEach(items) { item in
+                        IntakeAdviceRow(item: item) { added = NewIntake(name: $0) }
+                    }
+                }
+                .card()
+            }
+        }
     }
 
     @ViewBuilder
@@ -41,6 +71,59 @@ struct IntakesView: View {
             }
             .card()
         }
+    }
+}
+
+private extension IntakeAdvice.Verdict {
+    var symbol: String {
+        switch self {
+        case .caution: return "exclamationmark.triangle.fill"
+        case .review: return "stethoscope"
+        case .consider: return "lightbulb"
+        case .wait: return "clock"
+        case .unseen: return "eye.slash"
+        case .fine: return "checkmark.circle.fill"
+        case .notNeeded: return "minus.circle"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .caution: return .outside
+        case .fine: return .inRange
+        default: return .primary
+        }
+    }
+}
+
+private struct IntakeAdviceRow: View {
+    let item: IntakeAdvice
+    let onAdd: (String) -> Void
+    @State private var isOpen = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(item.title).fontWeight(.semibold)
+            Text(item.text).font(.subheadline)
+            if !item.steps.isEmpty {
+                DisclosureGroup("How to get enough", isExpanded: $isOpen) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(item.steps, id: \.self) { Label($0, systemImage: "checkmark.circle") }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 8)
+                }
+                .font(.subheadline)
+            }
+            if let marker = item.markerID {
+                NavigationLink("See the result") { MarkerDetailView(markerID: marker) }.font(.subheadline)
+            }
+            if let name = item.suggestion {
+                Button("I already take this", systemImage: "plus") { onAdd(name) }.font(.subheadline)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -66,6 +149,8 @@ struct IntakeEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let intake: Intake?
+    /// Filled in as the name of a new one.
+    var suggestion = ""
     @State private var name = ""
     @State private var kind = Intake.Kind.supplement
     @State private var dose = ""
@@ -160,6 +245,9 @@ struct IntakeEditor: View {
             note = intake.note
             markerIDs = intake.markerIDs
             choseMarkers = true
+        } else if !suggestion.isEmpty {
+            name = suggestion
+            follow()
         }
         // The change of name above must not reset the markers.
         Task { @MainActor in isReady = true }
