@@ -143,6 +143,8 @@ struct ProfileEditor: View {
     @State private var sex = Sex.female
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -35, to: .now) ?? .now
     @State private var diet = Diet.vegan
+    @State private var backgrounds: Set<Background> = []
+    @State private var isReady = false
     @State private var asksToDelete = false
 
     var body: some View {
@@ -161,6 +163,16 @@ struct ProfileEditor: View {
                 } footer: {
                     Text("\(diet.explanation) Food suggestions in the assessments follow this.")
                 }
+                Section {
+                    NavigationLink {
+                        BackgroundPicker(chosen: $backgrounds)
+                    } label: {
+                        LabeledContent("Ethnic background", value: backgrounds.isEmpty ? "Not given"
+                            : Background.allCases.filter(backgrounds.contains).map(\.label).joined(separator: ", "))
+                    }
+                } footer: {
+                    Text("Optional. Some blood values and risks differ between groups. This adds notes to your results, but never changes a range. It stays on your phone, and is part of a backup or of a person you share.")
+                }
                 if profile != nil { Button("Delete this person", role: .destructive) { asksToDelete = true } }
             }
             .formBackground()
@@ -175,6 +187,7 @@ struct ProfileEditor: View {
                         saved.sex = sex
                         saved.birthDate = birthDate
                         saved.diet = diet
+                        saved.backgrounds = backgrounds.isEmpty ? nil : Background.allCases.filter(backgrounds.contains)
                         store.save(saved)
                         dismiss()
                     }
@@ -190,13 +203,41 @@ struct ProfileEditor: View {
                 }
             }
             .onAppear {
-                guard let profile else { return }
+                // Coming back from the background page must not undo changes.
+                guard let profile, !isReady else { return }
+                isReady = true
                 name = profile.name
                 sex = profile.sex
                 birthDate = profile.birthDate
                 diet = profile.eating
+                backgrounds = Set(profile.backgrounds ?? [])
             }
         }
+    }
+}
+
+/// Several can be chosen, as many people have more than one background.
+struct BackgroundPicker: View {
+    @Binding var chosen: Set<Background>
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Background.allCases) { background in
+                    Toggle(background.label, isOn: Binding(
+                        get: { chosen.contains(background) },
+                        set: { isOn in
+                            if isOn { chosen.insert(background) } else { chosen.remove(background) }
+                        }
+                    ))
+                }
+            } footer: {
+                Text("Choose all that fit your parents and grandparents, or none if you prefer not to say. The notes describe averages of large groups and can be wrong for one person.")
+            }
+        }
+        .formBackground()
+        .navigationTitle("Ethnic background")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

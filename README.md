@@ -11,6 +11,7 @@ A blood test tracker for iPhone (iOS 26 or later), written in SwiftUI with Liqui
 - `Vialog/Resources/advice.txt`: general information on low and high values, one line per marker and side
 - `Vialog/Resources/diet.txt`: nutrients that are harder to get on some diets
 - `Vialog/Resources/intakes.txt`: supplements and medicines, and what they do to blood values
+- `Vialog/Resources/factors.txt`: facts that depend on sex, age or ethnic background, each with its source
 - `Config/Info.plist`: the file type for a shared person. Xcode adds the other keys from the build settings
 - `Vialog/Services`: scanning, Face ID, reminders and PDF
 - `Vialog/UI`: the screens

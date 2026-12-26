@@ -108,6 +108,27 @@ enum NextTests {
                              reason: last == nil ? .untested : .old, markerIDs: group.markerIDs, due: soon))
             }
         }
+        // 5. Sex, age and background.
+        let backgrounds = Set(profile.backgrounds ?? [])
+        func never(_ ids: [String]) -> Bool { !latest.contains { ids.contains($0.marker.id) } }
+        if (25..<35).contains(age), !backgrounds.isDisjoint(with: [.southAsian, .eastAsian]), never(["hba1c", "glucose"]) {
+            add(NextTest(id: "sugar", title: "Blood sugar", text: "No result yet. UK guidance advises checking the diabetes risk of people with a South Asian or Chinese background from the age of 25, and a blood test above a BMI of 23.",
+                         reason: .untested, markerIDs: ["hba1c", "glucose"], due: soon))
+        }
+        if never(["lpa", "lpa_mass"]) {
+            let more = backgrounds.isDisjoint(with: [.black, .southAsian]) ? "" : " It is higher on average with African or South Asian ancestry."
+            add(NextTest(id: "lpa", title: "Lipoprotein(a)", text: "No result yet. European guidelines suggest measuring this inherited heart risk once in every adult's life.\(more) Ask your doctor, as insurance may not pay for it.",
+                         reason: .untested, markerIDs: ["lpa", "lpa_mass"], due: soon))
+        }
+        if age >= 35, never(["hbsag", "hcv_ab"]) {
+            add(NextTest(id: "hepatitis", title: "Hepatitis B and C", text: "No result yet. In Germany, public health insurance pays for this test once from the age of 35, as part of the check-up.",
+                         reason: .untested, markerIDs: ["hbsag", "hcv_ab"], due: soon))
+        }
+        let prostateAge = backgrounds.contains(.black) ? 45 : 50
+        if profile.sex == .male, (prostateAge...70).contains(age), never(["psa"]) {
+            add(NextTest(id: "psa", title: "PSA (prostate)", text: "No result yet. European guidelines say men can choose this test from 50, or from 45 with African ancestry or prostate cancer in the family. It can find cancer early, but also leads to false alarms and treatment nobody needed. Talk about both sides with your doctor before you decide.",
+                         reason: .untested, markerIDs: ["psa"], due: soon))
+        }
         // Keeps the order within each reason.
         return found.enumerated().sorted { ($0.element.reason.rawValue, $0.offset) < ($1.element.reason.rawValue, $1.offset) }.map(\.element)
     }

@@ -4,7 +4,7 @@ struct AdviceLink: Hashable {
     let title: String
     let url: URL
 
-    private init(_ title: String, _ url: String) {
+    init(_ title: String, _ url: String) {
         self.title = title
         self.url = URL(string: url)!
     }
@@ -91,6 +91,8 @@ struct Assessment: Identifiable, Hashable {
     var dietNote: String?
     /// How to get enough of it. Empty if the steps above already say so.
     var dietSteps: [String] = []
+    /// What sex, age or background change about this result.
+    var factors: [PersonalFactor] = []
 
     static func disclaimer(for audience: Audience) -> String {
         audience.text("This is general information, not medical advice or a diagnosis. Vialog does not know your symptoms, medicines[f:, medical history or whether you are pregnant][m: or medical history]. Talk to your doctor before you act on it, and never stop a medicine on your own.")
@@ -99,6 +101,13 @@ struct Assessment: Identifiable, Hashable {
     // MARK: One marker
 
     static func of(_ point: HistoryPoint, previous: HistoryPoint?, profile: Profile) -> Assessment {
+        let age = profile.age(on: point.test.date)
+        var assessment = general(point, previous: previous, profile: profile)
+        assessment.factors = PersonalFactor.of([point.marker.id], status: concern(point, age: age) ?? point.evaluation.status, profile: profile, age: age)
+        return assessment
+    }
+
+    private static func general(_ point: HistoryPoint, previous: HistoryPoint?, profile: Profile) -> Assessment {
         let id = point.marker.id
         let evaluation = point.evaluation
         let warning = Warning.text(for: point)

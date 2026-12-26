@@ -1177,6 +1177,83 @@ final class IntakeAdviceTests: XCTestCase {
     }
 }
 
+final class PersonalFactorTests: XCTestCase {
+    private func person(_ sex: Sex, _ backgrounds: [Background]? = nil) -> Profile {
+        var person = Profile(name: "Alex", sex: sex, birthDate: Date(timeIntervalSince1970: 0))
+        person.backgrounds = backgrounds
+        return person
+    }
+
+    private func ids(_ marker: String, _ status: RangeStatus?, _ person: Profile, age: Int) -> [String] {
+        PersonalFactor.of([marker], status: status, profile: person, age: age).map(\.id)
+    }
+
+    func testEveryLineIsValid() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "factors", withExtension: "txt"))
+        let lines = Catalog.dataLines(try String(contentsOf: url, encoding: .utf8))
+        for line in lines {
+            let factor = try XCTUnwrap(PersonalFactor.parseLine(line), line)
+            for id in factor.markerIDs { XCTAssertNotNil(Catalog.byID[id], "\(factor.id): \(id)") }
+            XCTAssertEqual(factor.source.url.scheme, "https", factor.id)
+            XCTAssertFalse(factor.text.contains("["), factor.id)
+        }
+        XCTAssertEqual(Set(PersonalFactor.all.map(\.id)).count, lines.count)
+    }
+
+    func testSexAndAge() {
+        XCTAssertEqual(ids("ferritin", .low, person(.female), age: 30), ["iron_periods"])
+        XCTAssertEqual(ids("ferritin", .low, person(.female), age: 60), ["iron_menopause"])
+        XCTAssertEqual(ids("ferritin", .low, person(.male), age: 30), ["iron_men"])
+        XCTAssertEqual(ids("folate", nil, person(.female), age: 30), ["folic_acid"])
+        XCTAssertEqual(ids("folate", nil, person(.male), age: 30), [])
+        XCTAssertEqual(ids("tsh", .high, person(.male), age: 40), [])
+        XCTAssertEqual(ids("tsh", .high, person(.male), age: 75), ["tsh_age"])
+        XCTAssertEqual(ids("ferritin", .low, person(.female), age: 12), [])
+    }
+
+    func testBackgroundOnlyIfGiven() {
+        for factor in PersonalFactor.all where !factor.backgrounds.isEmpty {
+            for status in [.low, .high, .normal, nil] as [RangeStatus?] {
+                for marker in factor.markerIDs { XCTAssertFalse(ids(marker, status, person(factor.sex ?? .male), age: 40).contains(factor.id), factor.id) }
+            }
+        }
+        XCTAssertEqual(ids("neutrophils", .low, person(.male, [.eastAsian, .black]), age: 40), ["neutrophils"])
+        XCTAssertEqual(ids("vitamin_d", nil, person(.male, [.southAsian]), age: 70), ["vitamin_d_skin", "vitamin_d_age"])
+    }
+
+    func testBackgroundIsSavedAndOldPeopleStillOpen() throws {
+        let saved = person(.female, [.southAsian, .northernEuropean])
+        XCTAssertEqual(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(saved)), saved)
+        let old = try JSONEncoder().encode(person(.male))
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("backgrounds"))
+        XCTAssertNil(try JSONDecoder().decode(Profile.self, from: old).backgrounds)
+    }
+
+    func testRecommendationsUseThem() {
+        let today = Date(timeIntervalSince1970: 1_780_000_000)
+        func born(_ age: Double, _ sex: Sex, _ backgrounds: [Background]? = nil) -> Profile {
+            var person = Profile(name: "Alex", sex: sex, birthDate: today.addingTimeInterval(-(age + 0.5) * 365.25 * 86_400))
+            person.diet = Diet.none
+            person.backgrounds = backgrounds
+            return person
+        }
+        func advice(_ person: Profile) -> [String] { IntakeAdvice.list([], profile: person, intakes: [], today: today).filter { $0.basis == .person }.map(\.id) }
+        XCTAssertEqual(advice(born(30, .male)), [])
+        XCTAssertEqual(advice(born(30, .female)), ["folic_acid"])
+        XCTAssertEqual(advice(born(30, .male, [.black])), ["vitamin_d"])
+        XCTAssertEqual(advice(born(70, .male)), ["b12", "vitamin_d"])
+
+        func next(_ person: Profile) -> Set<String> { Set(NextTests.list([], profile: person, intakes: [], today: today).map(\.id)) }
+        XCTAssertTrue(next(born(47, .male, [.black])).contains("psa"))
+        XCTAssertFalse(next(born(47, .male)).contains("psa"))
+        XCTAssertTrue(next(born(55, .male)).contains("psa"))
+        XCTAssertFalse(next(born(55, .female)).contains("psa"))
+        XCTAssertTrue(next(born(28, .female, [.southAsian])).contains("sugar"))
+        XCTAssertFalse(next(born(28, .female)).contains("sugar"))
+        XCTAssertTrue(next(born(40, .female)).isSuperset(of: ["hepatitis", "lpa"]))
+    }
+}
+
 final class ReportFileTests: XCTestCase {
     @MainActor
     private func makeStore() -> Store { Store(url: URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/vialog.json")) }

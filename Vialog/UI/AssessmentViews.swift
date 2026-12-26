@@ -30,11 +30,30 @@ struct AssessmentBody: View {
                     Label(step, systemImage: "checkmark.circle").font(.subheadline)
                 }
             }
+            FactorNotes(factors: assessment.factors)
             ForEach(assessment.links, id: \.self) { link in
                 Link(destination: link.url) { Label(link.title, systemImage: "safari") }.font(.subheadline)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Facts for this person's sex, age or background, each with its source.
+struct FactorNotes: View {
+    let factors: [PersonalFactor]
+
+    var body: some View {
+        if !factors.isEmpty {
+            Text("Your age, sex and background").font(.subheadline.bold())
+            ForEach(factors) { factor in
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(factor.text, systemImage: "person")
+                    Link(destination: factor.source.url) { Label(factor.source.title, systemImage: "safari") }
+                }
+                .font(.subheadline)
+            }
+        }
     }
 }
 

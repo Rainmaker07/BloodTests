@@ -72,6 +72,8 @@ struct Profile: Identifiable, Codable, Hashable {
     var ranges: [String: ValueRange] = [:]
     /// Optional, so people saved by older versions still open. Read it through `eating`.
     var diet: Diet?
+    /// Nil if the person prefers not to say.
+    var backgrounds: [Background]?
     /// Ids this person has on other phones, so a later update finds them again.
     var sharedIDs: [UUID]?
     /// Questions for the next doctor visit.

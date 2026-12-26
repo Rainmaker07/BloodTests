@@ -115,6 +115,7 @@ private struct IntakeAdviceRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(item.title).fontWeight(.semibold)
             Text(item.text).font(.subheadline)
+            FactorNotes(factors: item.factors)
             if !item.steps.isEmpty {
                 DisclosureGroup("How to get enough", isExpanded: $isOpen) {
                     VStack(alignment: .leading, spacing: 10) {

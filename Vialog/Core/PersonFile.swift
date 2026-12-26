@@ -86,6 +86,7 @@ struct PersonFile: Codable, Equatable {
             local.sex = profile.sex
             local.birthDate = profile.birthDate
             if let diet = profile.diet { local.diet = diet }
+            if let backgrounds = profile.backgrounds { local.backgrounds = backgrounds }
             local.ranges.merge(profile.ranges) { _, new in new }
             if profile.id != localID { local.sharedIDs = Array(Set(local.sharedIDs ?? []).union([profile.id])) }
             data.profiles[index] = local

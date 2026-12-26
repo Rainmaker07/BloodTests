@@ -104,7 +104,7 @@ extension Assessment {
     static func named(_ point: HistoryPoint, profile: Profile) -> Assessment {
         let one = of(point, previous: nil, profile: profile)
         return Assessment(id: one.id, title: "\(point.marker.name): \(one.title.lowercasedFirst)", text: one.text, steps: one.steps, links: one.links,
-                          warning: one.warning, markerIDs: one.markerIDs, dietNote: one.dietNote, dietSteps: one.dietSteps)
+                          warning: one.warning, markerIDs: one.markerIDs, dietNote: one.dietNote, dietSteps: one.dietSteps, factors: one.factors)
     }
 }
 
