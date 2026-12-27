@@ -66,7 +66,7 @@ struct SettingsView: View {
 
     private var data: some View {
         Section("Privacy and data") {
-            LockToggle().labelStyle(SettingIcon(color: .green))
+            LockToggle(iconColor: .green)
             NavigationLink { SharingSettings() } label: {
                 Label("Share with another phone", systemImage: "square.and.arrow.up").labelStyle(SettingIcon(color: .blue))
             }
@@ -297,12 +297,21 @@ private struct AboutRanges: View {
 
 /// Turns the lock on or off, after checking that Face ID or the passcode works.
 struct LockToggle: View {
+    /// The colour of the square behind the symbol in Settings. Without one, only the symbol shows.
+    var iconColor: Color?
     @AppStorage(AppLock.settingKey) private var isOn = false
 
     var body: some View {
-        Toggle("Lock with Face ID", systemImage: "faceid", isOn: Binding(get: { isOn }, set: { on in
+        Toggle(isOn: Binding(get: { isOn }, set: { on in
             Task { if await AppLock.authenticate(on ? tr("Turn on the lock") : tr("Turn off the lock")) { isOn = on } }
-        }))
+        })) {
+            // The style has to sit on the label itself, as a toggle does not pass it on in a form.
+            if let iconColor {
+                Label("Lock with Face ID", systemImage: "faceid").labelStyle(SettingIcon(color: iconColor))
+            } else {
+                Label("Lock with Face ID", systemImage: "faceid")
+            }
+        }
     }
 }
 
