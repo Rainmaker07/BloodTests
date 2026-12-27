@@ -141,6 +141,9 @@ struct TestEditor: View {
     }
     @State private var unread: [UnreadRow] = []
     @State private var pickedRow: UnreadRow?
+    /// What the last scan read, to export if something is missing.
+    @State private var importReport: ImportReport?
+    @State private var showsImportReport = false
 
     /// A saved test stays with its person, whoever is selected.
     private var profile: Profile? {
@@ -183,6 +186,10 @@ struct TestEditor: View {
                         if DocumentCamera.isAvailable { Button("Camera", systemImage: "camera") { showsCamera = true } }
                         Button("Photos", systemImage: "photo") { showsPhotos = true }
                         Button("PDF or image file", systemImage: "doc") { showsFiles = true }
+                    }
+                    if let importReport, !isScanning {
+                        Button("Check what was read", systemImage: "doc.text.magnifyingglass") { showsImportReport = true }
+                            .sheet(isPresented: $showsImportReport) { ImportReportView(report: importReport) }
                     }
                     Toggle("Keep the original report", isOn: $keepsReports)
                     ForEach(Array(attachments.enumerated()), id: \.element.id) { index, attachment in
@@ -325,6 +332,8 @@ struct TestEditor: View {
                 let (read, info) = await Task.detached(priority: .userInitiated) {
                     (LabParser.read(lines, country: country, sex: sex, markers: markers), ReportInfo.find(in: lines))
                 }.value
+                importReport = ImportReport(lines: lines, sources: report.sources, country: country, sex: sex, markers: markers,
+                                            names: store.data.profiles.map(\.name), version: Bundle.main.version)
                 let found = read.results
                 let new = found.filter { result in !drafts.contains { $0.markerID == result.markerID } }
                 drafts += new.map(DraftResult.init)

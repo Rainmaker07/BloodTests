@@ -1627,6 +1627,37 @@ final class LongReportTests: XCTestCase {
     }
 }
 
+final class ImportReportTests: XCTestCase {
+    private let rows = [
+        "Example Diagnostics Ltd", "Patient Name : Alex Sample", "Herrn Sample, Musterstrasse 1", "12345 Musterstadt", "Sample, Alex",
+        "Collected 04/11/2026  SID 123456789", "Vitamin B12  333  pg/ml  191 - 663", "Something Unknown  4.4  mg/dl  1.1 - 9.9"
+    ]
+
+    private func report(showsNumbers: Bool) -> String {
+        ImportReport(lines: rows.map { ScannedLine(text: $0) }, sources: [.init(note: "page 1", rows: rows.count)], country: .germany, sex: .male,
+                     markers: Catalog.markers, names: ["Alex Sample"], version: "1").text(showsNumbers: showsNumbers)
+    }
+
+    func testPersonalDetailsAreLeftOut() {
+        for shows in [true, false] {
+            let text = report(showsNumbers: shows)
+            for secret in ["Alex", "Musterstrasse", "Musterstadt", "123456789", "04/11/2026"] {
+                XCTAssertFalse(text.contains(secret), "\(secret) in \(text)")
+            }
+        }
+    }
+
+    func testShowsWhatWasReadAndWhatWasNot() {
+        let full = report(showsNumbers: true)
+        XCTAssertTrue(full.contains("b12 | 333 | pg/mL | range 191..663"), full)
+        XCTAssertTrue(full.contains("Something Unknown  4.4  mg/dl  1.1 - 9.9\n   => NOT READ"), full)
+        let masked = report(showsNumbers: false)
+        XCTAssertTrue(masked.contains("Vitamin B12  999  pg/ml  999 - 999"), masked)
+        XCTAssertTrue(masked.contains("b12 | 999 | pg/mL | range 999..999"), masked)
+        XCTAssertFalse(masked.contains("333"), masked)
+    }
+}
+
 final class ReportInfoTests: XCTestCase {
     private let today = Date(timeIntervalSince1970: 1_798_000_000) // 22 December 2026
 

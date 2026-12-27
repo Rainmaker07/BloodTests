@@ -17,6 +17,13 @@ struct ScanResult {
     var originals: [(kind: Attachment.Kind, data: Data)] = []
     /// Pages of very long documents that were not read.
     var skippedPages = 0
+    /// Where the rows came from, in order.
+    var sources: [ImportReport.Source] = []
+
+    mutating func append(_ rows: [ScannedLine], from note: String) {
+        lines += rows
+        sources.append(.init(note: note, rows: rows.count))
+    }
 }
 
 /// Reads text from photos and PDFs on the phone. Nothing is uploaded.
@@ -58,7 +65,7 @@ enum ReportScanner {
     private static func add(_ image: UIImage, to result: inout ScanResult) throws {
         try autoreleasepool {
             guard let upright = image.uprightCGImage else { throw Failure.unreadable }
-            result.lines += try recognize(upright)
+            result.append(try recognize(upright), from: "photo or picture")
             // Drawn as a new picture, which also drops the place and time a photo carries.
             if let data = UIImage(cgImage: upright).smaller(than: 2400).jpegData(compressionQuality: 0.7) {
                 result.originals.append((.jpg, data))
@@ -73,22 +80,27 @@ enum ReportScanner {
             try autoreleasepool {
                 guard let page = document.page(at: index) else { return }
                 // Letters stored in the file are exact. Only pages without them, such as scans, are read from their picture.
-                let text = textRows(of: page)
-                if ReportLayout.isReadable(text) {
-                    result.lines += text
+                let (text, problem) = pdfText(of: page)
+                if problem == nil, ReportLayout.isReadable(text) {
+                    result.append(text, from: "page \(index + 1), text stored in the PDF")
                     return
                 }
                 let size = page.bounds(for: .mediaBox).size
                 let scale = 2400 / max(size.width, size.height, 1)
                 let picture = page.thumbnail(of: CGSize(width: size.width * scale, height: size.height * scale), for: .mediaBox)
-                if let image = picture.cgImage { result.lines += try recognize(image) }
+                if let image = picture.cgImage {
+                    result.append(try recognize(image), from: "page \(index + 1), read from its picture because \(problem ?? "the stored text is not usable")")
+                }
             }
         }
     }
 
     /// The rows of a page from the text inside the PDF. Empty if there is none, or its places cannot be trusted.
-    static func textRows(of page: PDFPage) -> [ScannedLine] {
-        guard page.rotation % 360 == 0, let text = page.string, !text.isEmpty else { return [] }
+    static func textRows(of page: PDFPage) -> [ScannedLine] { pdfText(of: page).rows }
+
+    private static func pdfText(of page: PDFPage) -> (rows: [ScannedLine], problem: String?) {
+        guard page.rotation % 360 == 0 else { return ([], "the page is turned") }
+        guard let text = page.string, !text.isEmpty else { return ([], "it holds no text") }
         var words: [Piece] = [], misplaced = 0
         for match in text.matches(of: #/\S+/#) {
             let word = String(match.output)
@@ -99,8 +111,8 @@ enum ReportScanner {
             words.append(Piece(text: word, confidence: 1, box: box))
         }
         // A missing word could be a result, so the picture is read instead.
-        guard misplaced * 50 <= words.count else { return [] }
-        return ReportLayout.rows(fromWords: words)
+        guard misplaced * 50 <= words.count else { return ([], "\(misplaced) of \(words.count + misplaced) words could not be placed") }
+        return (ReportLayout.rows(fromWords: words), nil)
     }
 
     private static func recognize(_ image: CGImage) throws -> [ScannedLine] {

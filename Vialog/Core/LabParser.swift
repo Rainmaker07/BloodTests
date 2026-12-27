@@ -29,7 +29,9 @@ enum LabParser {
 
     /// Also returns rows that look like a result but belong to no known marker, so none is lost unnoticed.
     /// The sex picks the right one if a report prints a range for men and one for women.
-    static func read(_ lines: [ScannedLine], country: LabCountry, sex: Sex? = nil, markers: [Marker]) -> (results: [ParsedResult], unread: [String]) {
+    /// `trace` hears what each row gave, for the import report.
+    static func read(_ lines: [ScannedLine], country: LabCountry, sex: Sex? = nil, markers: [Marker],
+                     trace: ((Int, ParsedResult?, Bool) -> Void)? = nil) -> (results: [ParsedResult], unread: [String]) {
         let blood = nameIndex(markers.filter { $0.system != .urine }), urine = nameIndex(markers.filter { $0.system == .urine })
         let rows = lines.map { fold($0.text).trimmingCharacters(in: .whitespaces) }
         let commaDecimal = usesDecimalComma(rows) ?? country.usesDecimalComma
@@ -42,6 +44,7 @@ enum LabParser {
             let parsed = isSentence(row) ? nil : isUrine ? parseUrine(line, row: row, commaDecimal: commaDecimal, names: names)
                 : parseLine(line, country: country, commaDecimal: commaDecimal, names: names)
             guard var found = parsed else {
+                trace?(index, nil, isUrine)
                 if looksLikeResult(line.text), !unread.contains(line.text), unread.count < 40 { unread.append(line.text) }
                 continue
             }
@@ -52,6 +55,7 @@ enum LabParser {
                 // Compared with the test's own limit, so the name of the unit changes nothing.
                 if found.warning == unitUnreadable, found.labRange != nil, Finding.applies(to: found.markerID) { found.warning = nil }
             }
+            trace?(index, found, isUrine)
             if let index = results.firstIndex(where: { $0.markerID == found.markerID }) {
                 results[index] = merge(results[index], found)
             } else {

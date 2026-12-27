@@ -804,3 +804,8 @@
 "Found" = "Gefunden";
 "As printed" = "Wie gedruckt";
 "Printed as %@" = "Gedruckt als %@";
+"Check what was read" = "Prüfen, was gelesen wurde";
+"Import report" = "Importbericht";
+"Include numbers" = "Zahlen mitschreiben";
+"Share report" = "Bericht teilen";
+"Names, addresses, dates and ID numbers are removed where Vialog recognises them. Read it through before you share it. Nothing is sent on its own." = "Namen, Adressen, Daten und ID-Nummern werden entfernt, wo Vialog sie erkennt. Lies den Bericht vor dem Teilen durch. Von selbst wird nichts gesendet.";
