@@ -49,6 +49,8 @@ enum LabParser {
                 // Reports often list several ranges, one per row: "0-20 Deficiency", "20-30 Insufficiency", "30-100 Sufficiency".
                 let below = rows[(index + 1)...].prefix(8).prefix { bestMatch(in: $0, names: names) == nil }
                 chooseRange(&found, row: row, below: Array(below), sex: sex, commaDecimal: commaDecimal)
+                // Compared with the test's own limit, so the name of the unit changes nothing.
+                if found.warning == unitUnreadable, found.labRange != nil, Finding.applies(to: found.markerID) { found.warning = nil }
             }
             if let index = results.firstIndex(where: { $0.markerID == found.markerID }) {
                 results[index] = merge(results[index], found)
@@ -77,7 +79,9 @@ enum LabParser {
             "who", "used", "recommended", "however", "their", "they", "it", "has", "have", "using", "seen", "people",
             "ist", "sind", "wird", "werden", "kann", "konnen", "sollte", "sollten", "eine", "einer", "einem", "der", "die", "das", "oder", "patienten"
         ]
-        return row.split { !$0.isLetter }.filter(ordinary.contains).count >= 2
+        let words = row.split { !$0.isLetter }
+        if words.count >= 8, row.hasSuffix("."), !row.contains("  ") { return true }
+        return words.filter(ordinary.contains).count >= 2
     }
 
     /// A name, then a number, then a unit or a range.
@@ -86,7 +90,7 @@ enum LabParser {
         guard !["tel", "fax", "str.", "seite", "page", "geb.", "datum", "date", "uhr"].contains(where: row.contains), !isSentence(row) else { return false }
         // The person's details, and tables that explain risk groups.
         if row.firstMatch(of: #/\b(?:age|gender|collected|received|reported|registered)\b/#) != nil { return false }
-        if row.prefixMatch(of: #/(?:low|moderate|high|very|extreme|normal|mild|severe|premature|child|adult|newborn|markers of|decreased|increased|family|\d+[.)])\b/#) != nil { return false }
+        if row.prefixMatch(of: #/(?:low|moderate|high|very|extreme|normal|mild|severe|premature|child|adult|newborn|markers of|decreased|increased|family|borderline|negative?|positive?|equivocal|grenzwertig|reactive|non[\s\-]*reactive|\d+[.)])\b/#) != nil { return false }
         return row.contains(#/[a-z]{3}.*\s[<>]?\s*\d+([.,]\d+)?\s.*(%|[a-z0-9\^]+\/[a-z0-9]+|\d\s*-\s*\d|[<>]\s*\d)/#)
     }
 
@@ -152,6 +156,8 @@ enum LabParser {
     static func fold(_ text: String) -> String {
         var folded = String(text.map { lookalikes[$0] ?? $0 }).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
         folded = folded.replacingOccurrences(of: "\u{00B5}", with: "u").replacingOccurrences(of: "\u{03BC}", with: "u")
+        // Some labs print "10~9/L" for 10⁹/L. Must come before "~" is taken for a dash.
+        folded = folded.replacingOccurrences(of: #"(?<![\d.,])10\s?[~˄ˆ](?=\s?(?:3|6|9|12)\s?/)"#, with: "10^", options: .regularExpression)
         // Including the ways small "<", ">" and dashes come back from a scan.
         let replacements: [Character: Character] = [
             "‹": "<", "«": "<", "〈": "<", "＜": "<", "≤": "<", "›": ">", "»": ">", "〉": ">", "＞": ">", "≥": ">",
@@ -327,7 +333,7 @@ enum LabParser {
             let unit = ([usual] + marker.units).first { !isUnlikely($0.toBase(value), for: marker) } ?? usual
             chosen = (marker, unit)
             // INR has no unit, and eGFR often has it in a note below.
-            if !["ratio", "index"].contains(unit.symbol) && marker.id != "egfr" { warning = tr("The unit was not readable") }
+            if !["ratio", "index"].contains(unit.symbol) && marker.id != "egfr" { warning = unitUnreadable }
         }
         guard let chosen else { return nil }
 
@@ -349,6 +355,7 @@ enum LabParser {
     }
 
     static let unusualValue = tr("Unusual value")
+    private static let unitUnreadable = tr("The unit was not readable")
     static let lostDecimal = tr("Check the decimal point")
 
     /// Why a value should be checked, if anything looks wrong. In the marker's base unit.
@@ -566,7 +573,12 @@ enum LabParser {
             return
         }
         if let first = mine.first, first.after.prefixMatch(of: normal) != nil || first.after.firstMatch(of: other) == nil { return }
-        result.labRange = all.first { $0.after.prefixMatch(of: normal) != nil }?.range
+        // The label can also come first, as in "Negative  < 0.90".
+        result.labRange = all.first { part in
+            if part.after.prefixMatch(of: normal) != nil { return true }
+            let label = part.before.trimmingCharacters(in: .whitespaces)
+            return label.split(separator: " ").count <= 3 && label.prefixMatch(of: normal) != nil && label.firstMatch(of: other) == nil
+        }?.range
     }
 
     // MARK: Urine
@@ -623,7 +635,7 @@ enum LabParser {
             unit = printed
         } else {
             unit = marker.units.first { !isUnlikely($0.toBase(value), for: marker) } ?? marker.baseUnit
-            if !["u_sg", "u_ph"].contains(marker.id), marker.units.count > 1 { warning = tr("The unit was not readable") }
+            if !["u_sg", "u_ph"].contains(marker.id), marker.units.count > 1 { warning = unitUnreadable }
         }
         if let found = problem(unit.toBase(value), for: marker) { warning = found }
         if line.confidence < 0.5 { warning = tr("Hard to read") }

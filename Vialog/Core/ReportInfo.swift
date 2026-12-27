@@ -87,7 +87,7 @@ struct ReportInfo: Equatable {
     // MARK: Place
 
     private static let placeWords = ["labor", "diagnost", "klinik", "hospital", "clinic", "pathlab", "mvz", "medical cent", "gesundheitszentrum", "speciality lab", "specialty lab", "pathology lab"]
-    private static let notPlaces = ["laborbefund", "laborbericht", "laborwert", "laboratory report", "laboratory test", "lab report", "clinical", "klinische", "department",
+    private static let notPlaces = ["laborbefund", "laborbericht", "laborwert", "laboratory report", "laboratory test", "lab report", "clinical", "klinische", "department", "investigation report",
                                     "laborarzt", "labornummer", "laborparameter", "method", "befund", "www", "@", "http"]
 
     private static func place(in lines: [ScannedLine]) -> String? {
@@ -99,6 +99,12 @@ struct ReportInfo: Equatable {
                       !["labor", "laboratory", "laboratorium", "klinik", "hospital", "clinic"].contains(folded) else { continue }
                 return text
             }
+        }
+        // Large chains print it at the bottom: "Test Performed at :1234 - Example Medical Centre, Example Road".
+        for line in lines where line.confidence >= 0.4 {
+            guard let match = line.text.firstMatch(of: #/(?i)performed\s+at\s*:\s*(?:\d+\s*-\s*)?([^,:]{4,60})/#) else { continue }
+            let text = match.output.1.split(separator: " ").joined(separator: " ")
+            if text.filter(\.isNumber).count < 3 { return text }
         }
         return nil
     }

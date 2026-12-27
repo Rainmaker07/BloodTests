@@ -1498,6 +1498,67 @@ final class LongReportTests: XCTestCase {
         }
     }
 
+    /// Counts as "10~9/L", names that touch the value, and limits of infection tests in rows of their own.
+    func testReportOfAnIndianHospitalChain() {
+        let rows = [
+            "Laboratory Investigation Report", "Date  03/Nov/2026  Unit  Bio Ref Interval", "Random Glucose  99.9  mg/dl  70 - 139", "Hexokinase",
+            "Total Leucocyte Count (TLC) 5.55  10~9/L  4.1-10.2", "Electrical Impedance", "RBC Count  4.44  10~12/L  4.4-5.6",
+            "Platelet Count  222  10~9/L  151-409", "Absolute Lymphocyte Count 2.65  10~9/L  1.1-3.1", "Absolute Basophil Count  0.033  10~9/L  0.01-0.1",
+            "HBsAg  Non Reactive", "CLIA", "HBsAg Test Value  0.333", "CLIA", "Ref. Range", "Negative  < 0.80", "Borderline  0.80 - < 1.1", "Positive  > =1.1",
+            "HIV (I and II)  Non Reactive", "HIV(I and II) Test Value  0.22  S/CO", "Ref. Range", "Negative  < 0.80", "Borderline  0.80 - 1.1", "Positive  > 1.1",
+            "immunodeficiency virus type 1 and/or type 2 (HIV-1/HIV-2) in human serum or plasma.",
+            "Test Performed at :1234 - Example Medical Centre Limited, Example Road"
+        ].map { ScannedLine(text: $0) }
+        for country in LabCountry.allCases {
+            let read = LabParser.read(rows, country: country, sex: .male, markers: Catalog.markers)
+            XCTAssertEqual(read.unread, [])
+            XCTAssertEqual(read.results.compactMap(\.warning), [])
+            XCTAssertEqual(read.results.map(\.markerID), ["glucose_random", "wbc", "rbc", "platelets", "lymphocytes", "basophils", "hbsag", "hiv_screen"])
+            XCTAssertEqual(read.results.map(\.value), [99.9, 5.55, 4.44, 222, 2.65, 0.033, 0.333, 0.22])
+            XCTAssertEqual(read.results.map(\.unit), ["mg/dL", "10⁹/L", "10¹²/L", "10⁹/L", "10⁹/L", "10⁹/L", "S/CO", "S/CO"])
+            XCTAssertEqual(read.results.map(\.labRange), [
+                ValueRange(low: 70, high: 139), ValueRange(low: 4.1, high: 10.2), ValueRange(low: 4.4, high: 5.6), ValueRange(low: 151, high: 409),
+                ValueRange(low: 1.1, high: 3.1), ValueRange(low: 0.01, high: 0.1), ValueRange(low: nil, high: 0.8), ValueRange(low: nil, high: 0.8)
+            ])
+            XCTAssertEqual(read.results.suffix(2).map(\.finding), [.nonReactive, .nonReactive])
+        }
+        XCTAssertEqual(ReportInfo.find(in: rows).place, "Example Medical Centre Limited")
+    }
+
+    /// German labs mark low and high results with signs before the number.
+    func testMarksBeforeTheResult() {
+        for mark in ["--", "-- ", "-  ", "—  ", "+  ", "++  ", "!  ", "*  "] {
+            let rows = ["25-Hydroxy-Vitamin-D i.S.  (CMIA)  \(mark)28.5  ng/ml  31 - 99", "Vitamin D (25-OH) Mangel."].map { ScannedLine(text: $0) }
+            let read = LabParser.read(rows, country: .germany, markers: Catalog.markers)
+            XCTAssertEqual(read.results, [ParsedResult(markerID: "vitamin_d", value: 28.5, unit: "ng/mL", labRange: ValueRange(low: 31, high: 99))], mark)
+            XCTAssertEqual(read.unread, [], mark)
+        }
+    }
+
+    /// Some labs forbid copying from their PDF. The page must be readable all the same, if need be from its picture.
+    @MainActor
+    func testPDFThatForbidsCopying() async throws {
+        let format = UIGraphicsPDFRendererFormat()
+        format.documentInfo = [kCGPDFContextOwnerPassword as String: "example", kCGPDFContextAllowsCopying as String: false]
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842), format: format).pdfData { context in
+            context.beginPage()
+            let rows = [["Vitamin B12 i.S.", "(CMIA)", "333", "pg/ml", "191 - 663"], ["25-Hydroxy-Vitamin-D i.S.", "(CMIA)", "-- 28.5", "ng/ml", "31 - 99"]]
+            for (index, row) in rows.enumerated() {
+                for (cell, x) in zip(row, [40, 200, 280, 360, 460] as [CGFloat]) {
+                    (cell as NSString).draw(at: CGPoint(x: x, y: 300 + CGFloat(index) * 18), withAttributes: [.font: UIFont.systemFont(ofSize: 10), .foregroundColor: UIColor.black])
+                }
+            }
+        }
+        let scan: ScanResult
+        do { scan = try await ReportScanner.read([.file(data)]) } catch { throw XCTSkip("Text recognition is not available here: \(error)") }
+        print("LOCKEDPDF", scan.lines.map(\.text))
+        if scan.lines.isEmpty { throw XCTSkip("Text recognition returned nothing here") }
+        let results = LabParser.parse(scan.lines, country: .germany)
+        XCTAssertEqual(results.map(\.markerID), ["b12", "vitamin_d"])
+        XCTAssertEqual(results.map(\.value), [333, 28.5])
+        XCTAssertEqual(results.map(\.labRange), [ValueRange(low: 191, high: 663), ValueRange(low: 31, high: 99)])
+    }
+
     func testRangeFitsTheSex() {
         func range(_ rows: [String], _ sex: Sex) -> ValueRange? {
             LabParser.parse(rows.map { ScannedLine(text: $0) }, country: .india, sex: sex).first?.labRange
