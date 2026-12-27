@@ -226,6 +226,9 @@ struct IntakeEditor: View {
     @State private var name = ""
     @State private var kind = Intake.Kind.supplement
     @State private var dose = ""
+    @State private var picked = Dose(unit: .milligram)
+    /// Typed freely instead of picked, as older entries may be.
+    @State private var isOwnWords = false
     @State private var start = Date.now
     @State private var isTaking = true
     @State private var end = Date.now
@@ -249,9 +252,13 @@ struct IntakeEditor: View {
                     TextField("Name, such as Vitamin B12", text: $name)
                     if intake == nil, trimmed.isEmpty { suggestions }
                     Picker("Type", selection: $kind) { ForEach(Intake.Kind.allCases) { Text($0.label).tag($0) } }
-                    TextField("Dose, such as 1000 µg daily", text: $dose)
+                    doseRows(substance)
                 } footer: {
                     if let substance, let profile = store.profile { Text(profile.audience.text(substance.effect)) }
+                }
+                if kind == .supplement, let substance, let profile = store.profile,
+                   let suggested = DoseSuggestion.of(substance.id, profile: profile, latest: store.latest(for: profile), intakes: store.intakes(for: profile)) {
+                    suggestionSection(suggested)
                 }
                 Section {
                     DatePicker("Start", selection: $start, displayedComponents: .date)
@@ -299,6 +306,52 @@ struct IntakeEditor: View {
         }
     }
 
+    @ViewBuilder private func doseRows(_ substance: Substance?) -> some View {
+        if isOwnWords {
+            TextField("Dose, such as 1000 µg daily", text: $dose)
+            Button("Pick from lists") {
+                isOwnWords = false
+                picked = Dose(dose) ?? Dose(unit: Dose.usualUnit(for: substance?.id))
+                dose = picked.text
+            }
+        } else {
+            HStack {
+                TextField("Amount", text: Binding { picked.amount } set: { picked.amount = $0; dose = picked.text })
+                    .keyboardType(.decimalPad)
+                Picker("Unit", selection: Binding { picked.unit } set: { picked.unit = $0; dose = picked.text }) {
+                    ForEach(Dose.Unit.allCases) { Text($0.label).tag($0) }
+                }
+                .labelsHidden()
+            }
+            Picker("How often", selection: Binding { picked.every } set: { picked.every = $0; dose = picked.text }) {
+                ForEach(Dose.Every.allCases) { Text($0.label).tag($0) }
+            }
+            Button("Write it in own words") { isOwnWords = true }
+        }
+    }
+
+    private func suggestionSection(_ suggested: DoseSuggestion) -> some View {
+        Section {
+            if let usual = suggested.dose {
+                Text(usual.text).font(.title3.bold())
+            }
+            Text(suggested.reason)
+            if let limit = suggested.limit { Label(limit, systemImage: "exclamationmark.triangle") }
+            if let usual = suggested.dose {
+                Button("Use this dose", systemImage: "checkmark") {
+                    picked = usual
+                    isOwnWords = false
+                    dose = usual.text
+                }
+            }
+            if let source = suggested.source, let link = suggested.link { Link(source, destination: link) }
+        } header: {
+            Text("Suggested dose")
+        } footer: {
+            Text("From published reference values and your age, sex, diet and results of the last year. Not medical advice. Ask your doctor or pharmacist first.")
+        }
+    }
+
     private var reminderNote: String {
         if denied { return tr("Notifications are off. Allow them for Vialog in the Settings app, then try again.") }
         if let count = intake?.takenCount(days: 14), intake?.remindAt != nil { return tr("Ticked off on \(count.taken) of the last \(count.of) days.") }
@@ -318,6 +371,7 @@ struct IntakeEditor: View {
     private func follow() {
         guard !choseMarkers else { return }
         let substance = Substance.matching(name)
+        if !isOwnWords, picked.amount.isEmpty { picked.unit = Dose.usualUnit(for: substance?.id) }
         markerIDs = substance?.markerIDs ?? []
         if let substance { kind = substance.kind }
     }
@@ -328,6 +382,8 @@ struct IntakeEditor: View {
             name = intake.name
             kind = intake.kind
             dose = intake.dose
+            if let known = Dose(dose) { picked = known } else if !dose.isEmpty { isOwnWords = true }
+            if dose.isEmpty { picked.unit = Dose.usualUnit(for: Substance.matching(name)?.id) }
             start = intake.start
             isTaking = intake.end == nil
             end = intake.end ?? .now

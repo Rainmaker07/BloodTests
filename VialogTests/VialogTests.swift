@@ -1873,6 +1873,44 @@ final class PersonTests: XCTestCase {
     }
 }
 
+final class DoseTests: XCTestCase {
+    private func profile(_ sex: Sex = .male, age: Int = 30, diet: Diet = .vegan) -> Profile {
+        var profile = Profile(name: "A", sex: sex, birthDate: Calendar.current.date(byAdding: .year, value: -age, to: .now) ?? .now)
+        profile.diet = diet
+        return profile
+    }
+
+    private func suggest(_ id: String, _ profile: Profile) -> DoseSuggestion? {
+        DoseSuggestion.of(id, profile: profile, latest: [], intakes: [])
+    }
+
+    func testDoseTextGoesBothWays() {
+        XCTAssertEqual(Dose("1000 µg daily"), Dose(amount: "1000", unit: .microgram))
+        XCTAssertEqual(Dose("2,5 mg jeden zweiten Tag"), Dose(amount: "2,5", unit: .milligram, every: .otherDay))
+        XCTAssertEqual(Dose("2000 IE einmal pro Woche"), Dose(amount: "2000", unit: .iu, every: .weekly))
+        XCTAssertEqual(Dose("20 mg"), Dose(amount: "20", unit: .milligram))
+        XCTAssertNil(Dose("1 in the morning, 2 at night"))
+        XCTAssertNil(Dose("50 mg before breakfast"))
+        for unit in Dose.Unit.allCases {
+            for every in Dose.Every.allCases {
+                let dose = Dose(amount: "5", unit: unit, every: every)
+                XCTAssertEqual(Dose(dose.text), dose, dose.text)
+            }
+        }
+    }
+
+    func testSuggestionsFitThePerson() {
+        XCTAssertEqual(suggest("b12", profile())?.dose, Dose(amount: "10", unit: .microgram))
+        XCTAssertNil(suggest("b12", profile(diet: .none))?.dose)
+        XCTAssertNil(suggest("iron", profile())?.dose)
+        XCTAssertEqual(suggest("folic_acid", profile(.female))?.dose?.amount, "400")
+        XCTAssertNil(suggest("folic_acid", profile(.male))?.dose)
+        XCTAssertEqual(suggest("vitamin_d", profile(age: 70))?.dose?.amount, "20")
+        XCTAssertNil(suggest("b12", profile(age: 12))?.dose)
+        XCTAssertNil(suggest("thyroxine", profile()))
+    }
+}
+
 final class GermanTests: XCTestCase {
     /// The same line in both languages, for every line of the app's text files.
     private func pairs(_ file: String) throws -> [(english: String, german: String)] {
