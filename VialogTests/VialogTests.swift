@@ -1638,6 +1638,21 @@ final class ImportReportTests: XCTestCase {
                      markers: Catalog.markers, names: ["Alex Sample"], version: "1").text(showsNumbers: showsNumbers)
     }
 
+    func testExplanationsAndPhoneNumbersAreNotResults() {
+        let rows = [
+            "Category  GFR (ml/min/1.73 sq.m)  Terms",
+            "CKD-eGFR <30 ml/min",
+            "Decreased GFR GFR <60 ml/min/1.73 sq.m",
+            "e-GFR (Estimated Glomerular Filtration Rate)  84  mL/min/1.73m2  > 90",
+            "URINE EXAMINATION, ROUTINE",
+            "Ph: 0000000,0000000",
+            "Reaction PH  6.5  5.0-8.0"
+        ]
+        let read = LabParser.read(rows.map { ScannedLine(text: $0) }, country: .india, markers: Catalog.markers)
+        XCTAssertEqual(read.results.map(\.markerID), ["egfr", "u_ph"])
+        XCTAssertEqual(read.results.map(\.value), [84, 6.5])
+    }
+
     func testPersonalDetailsAreLeftOut() {
         for shows in [true, false] {
             let text = report(showsNumbers: shows)

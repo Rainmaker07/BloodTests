@@ -41,7 +41,7 @@ enum LabParser {
             let row = rows[index]
             if startsUrine(row) { isUrine = true } else if isUrine, endsUrine(row) { isUrine = false }
             let names = isUrine ? urine : blood
-            let parsed = isSentence(row) ? nil : isUrine ? parseUrine(line, row: row, commaDecimal: commaDecimal, names: names)
+            let parsed = isSentence(row) || isExplanation(row) ? nil : isUrine ? parseUrine(line, row: row, commaDecimal: commaDecimal, names: names)
                 : parseLine(line, country: country, commaDecimal: commaDecimal, names: names)
             guard var found = parsed else {
                 trace?(index, nil, isUrine)
@@ -88,13 +88,19 @@ enum LabParser {
         return words.filter(ordinary.contains).count >= 2
     }
 
+    /// Rows of risk tables and the lab's own phone number, which would otherwise pass for eGFR or a urine pH.
+    private static func isExplanation(_ row: String) -> Bool {
+        row.prefixMatch(of: #/(?:ckd|category|decreased|increased)\b/#) != nil
+            || row.firstMatch(of: #/^ph\.?\s*(?:no\.?)?\s*:\s*\+?[\d\s,\-\/]{7,}$/#) != nil
+    }
+
     /// A name, then a number, then a unit or a range.
     static func looksLikeResult(_ text: String) -> Bool {
         let row = fold(text).trimmingCharacters(in: .whitespaces)
         guard !["tel", "fax", "str.", "seite", "page", "geb.", "datum", "date", "uhr"].contains(where: row.contains), !isSentence(row) else { return false }
         // The person's details, and tables that explain risk groups.
         if row.firstMatch(of: #/\b(?:age|gender|collected|received|reported|registered)\b/#) != nil { return false }
-        if row.prefixMatch(of: #/(?:low|moderate|high|very|extreme|normal|mild|severe|premature|child|adult|newborn|markers of|decreased|increased|family|borderline|negative?|positive?|equivocal|grenzwertig|reactive|non[\s\-]*reactive|\d+[.)])\b/#) != nil { return false }
+        if row.prefixMatch(of: #/(?:low|moderate|high|very|extreme|normal|mild|severe|premature|child|adult|newborn|markers of|presence|dm\s+with|decreased|increased|family|borderline|negative?|positive?|equivocal|grenzwertig|reactive|non[\s\-]*reactive|\d+[.)])\b/#) != nil { return false }
         return row.contains(#/[a-z]{3}.*\s[<>]?\s*\d+([.,]\d+)?\s.*(%|[a-z0-9\^]+\/[a-z0-9]+|\d\s*-\s*\d|[<>]\s*\d)/#)
     }
 

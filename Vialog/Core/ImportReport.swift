@@ -77,7 +77,7 @@ struct ImportReport {
     }
 
     private func clean(_ text: String, showsNumbers: Bool) -> String {
-        var row = text.replacing(#/\d{1,2}[.\/\-](?:\d{1,2}|[A-Za-z]{3})[.\/\-](?:\d{4}|\d{2})(?![\d])/#, with: "[date]")
+        var row = text.replacing(#/\d{1,2}([.\/\-])(?:\d{1,2}|[A-Za-z]{3})\1(?:\d{4}|\d{2})(?![\d])/#, with: "[date]")
         row = row.replacing(#/\d{6,}/#, with: "[number]")
         // Also codes such as "SRN1234567".
         row = row.replacing(#/\b[A-Z]{2,}[\/\-]?\d{5,}[A-Z0-9\/\-]*/#, with: "[number]")
