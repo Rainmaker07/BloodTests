@@ -244,7 +244,7 @@ struct MarkerChart: View {
                 RuleMark(x: .value("Start", intake.start))
                     .foregroundStyle(Color.secondary)
                     .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 4]))
-                    .annotation(position: .top, alignment: .leading, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                    .annotation(position: .trailing, alignment: .top, spacing: 4, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
                         Text(intake.name).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                     }
                     .accessibilityLabel("Started \(intake.name)")
