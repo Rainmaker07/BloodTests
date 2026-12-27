@@ -794,3 +794,7 @@
 "Ask about a supplement and the cause" = "Nach Präparat und Ursache fragen";
 "[vegan:Keep taking it (vegan diet)]" = "[vegan:Weiter nehmen (vegane Ernährung)]";
 "Ask how long to go on" = "Frag, wie lange noch";
+"Appearance" = "Darstellung";
+"Privacy and data" = "Datenschutz und Daten";
+"Export as a table" = "Als Tabelle exportieren";
+"Changing the units resets units you chose for single markers." = "Ein Wechsel setzt Einheiten zurück, die du für einzelne Werte gewählt hast.";

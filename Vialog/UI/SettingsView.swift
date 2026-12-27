@@ -8,143 +8,290 @@ struct SettingsView: View {
     @State private var editedProfile: Profile?
     @State private var addsProfile = false
     @State private var addsReminder = false
-    @State private var sharedProfile: Profile?
-    @State private var receives = false
-    @State private var incoming: IncomingFile?
-    @State private var receiveError: String?
-    @State private var editedMarker: CustomMarker?
-    @State private var table: SharedFile?
     @State private var icon = UIApplication.shared.alternateIconName
-
-    private let icons: [(name: String?, label: String)] = [(nil, tr("Two drops")), ("IconDrop", tr("Glass drop")), ("IconVial", tr("Vial"))]
-
-    private let exampleUnit = UnitOption(symbol: "", factor: 1, offset: 0)
-    private let example = RangeScale(Evaluation(value: 91, range: ValueRange(low: 80, high: 100), origin: .automatic))
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("People") {
-                    ForEach(store.data.profiles) { profile in
-                        Button { editedProfile = profile } label: {
-                            LabeledContent(profile.name, value: "\(profile.sex.label), \(profile.age(on: .now))").foregroundStyle(.primary)
-                        }
-                    }
-                    Button("Add a person", systemImage: "plus") { addsProfile = true }
-                }
-                sharing
-                Section {
-                    Picker("Show values as in", selection: Binding(
-                        get: { store.data.displayCountry },
-                        set: { country in store.update { $0.displayCountry = country; $0.displayUnits = [:] } }
-                    )) { ForEach([LabCountry.germany, .uk, .india]) { Text($0.label).tag($0) } }
-                } header: {
-                    Text("Units")
-                } footer: {
-                    Text("This only changes how values are shown. Changing it resets units you chose for single markers.")
-                }
-                Section {
-                    ForEach(BarStyle.allCases) { style in
-                        Button { barStyle = style } label: {
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack {
-                                    Text(style.label)
-                                    Spacer()
-                                    if barStyle == style { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
-                                }
-                                if let example { RangeBar(scale: example, unit: exampleUnit, style: style).accessibilityHidden(true) }
-                            }
-                            .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(barStyle == style ? .isSelected : [])
-                    }
-                } header: {
-                    Text("Range bar")
-                } footer: {
-                    Text("Green is the middle of the normal range. Yellow is still normal, but near a limit. Orange is outside.")
-                }
-                if !store.data.customMarkers.isEmpty {
-                    Section("Your own markers") {
-                        ForEach(store.data.customMarkers) { marker in
-                            Button { editedMarker = marker } label: { LabeledContent(marker.name, value: marker.unit).foregroundStyle(.primary) }
-                        }
-                    }
-                }
-                Section {
-                    ForEach(store.data.profiles) { profile in
-                        Button("Table of \(profile.name)'s results", systemImage: "tablecells") {
-                            do { table = SharedFile(url: try CSVExport.file(profile: profile, store: store)) } catch { store.saveError = error.localizedDescription }
-                        }
-                    }
-                } header: {
-                    Text("Export for Numbers or Excel")
-                } footer: {
-                    Text("This CSV file is not encrypted. Anyone who gets it can read it.")
-                }
-                Section("Privacy") {
-                    LockToggle()
-                    NavigationLink("Backup and restore") { BackupView() }
-                }
-                Section("Reminders") { Button("Add a retest reminder", systemImage: "bell") { addsReminder = true } }
-                Section("App icon") {
-                    ForEach(icons, id: \.label) { option in
-                        Button {
-                            Task {
-                                try? await UIApplication.shared.setAlternateIconName(option.name)
-                                icon = UIApplication.shared.alternateIconName
-                            }
-                        } label: {
-                            HStack {
-                                Text(option.label).foregroundStyle(.primary)
-                                Spacer()
-                                if icon == option.name { Image(systemName: "checkmark").accessibilityLabel("Selected") }
-                            }
-                        }
-                    }
-                }
-                Section("About ranges") {
-                    Text("Automatic ranges are typical adult values and common decision limits by sex and age. They are not checked against your lab, and do not cover children or pregnancy. The range on your lab report always takes priority.")
-                        .font(.subheadline)
-                    Text("Vialog does not diagnose or recommend treatment.").font(.subheadline)
-                }
+                people
+                appearance
+                data
+                more
             }
             .formBackground()
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .sheet(item: $editedMarker) { CustomMarkerEditor(marker: $0) }
-            .sheet(item: $table) { file in
-                ShareSheet(url: file.url).onDisappear { try? FileManager.default.removeItem(at: file.url) }
-            }
             .sheet(item: $editedProfile) { ProfileEditor(profile: $0) }
             .sheet(isPresented: $addsProfile) { ProfileEditor(profile: nil) }
             .sheet(isPresented: $addsReminder) { ReminderEditor() }
-            .sheet(item: $sharedProfile) { SharePersonView(profile: $0) }
-            .sheet(item: $incoming) { ReceivePersonView(file: $0) }
-            .fileImporter(isPresented: $receives, allowedContentTypes: [.data]) { result in
-                do {
-                    incoming = try IncomingFile(url: result.get())
-                    receiveError = nil
-                } catch {
-                    receiveError = error.localizedDescription
+        }
+    }
+
+    private var people: some View {
+        Section("People") {
+            ForEach(Array(store.data.profiles.enumerated()), id: \.element.id) { index, profile in
+                Button { editedProfile = profile } label: { PersonRow(profile: profile, color: index % 2 == 0 ? .brand : .purple) }
+            }
+            Button("Add a person", systemImage: "plus") { addsProfile = true }
+        }
+    }
+
+    private var appearance: some View {
+        Section {
+            Picker(selection: Binding(
+                get: { store.data.displayCountry },
+                set: { country in store.update { $0.displayCountry = country; $0.displayUnits = [:] } }
+            )) {
+                ForEach([LabCountry.germany, .uk, .india]) { Text($0.label).tag($0) }
+            } label: {
+                Label("Units", systemImage: "ruler").labelStyle(SettingIcon(color: .blue))
+            }
+            NavigationLink { RangeBarSettings() } label: {
+                LabeledContent { Text(barStyle.label) } label: {
+                    Label("Range bar", systemImage: "slider.horizontal.below.rectangle").labelStyle(SettingIcon(color: .green))
                 }
+            }
+            NavigationLink { AppIconSettings(chosen: $icon) } label: {
+                LabeledContent { Text(AppIconSettings.label(of: icon)) } label: {
+                    Label("App icon", systemImage: "app.badge").labelStyle(SettingIcon(color: .brand))
+                }
+            }
+        } header: {
+            Text("Appearance")
+        } footer: {
+            Text("Changing the units resets units you chose for single markers.")
+        }
+    }
+
+    private var data: some View {
+        Section("Privacy and data") {
+            LockToggle().labelStyle(SettingIcon(color: .green))
+            NavigationLink { SharingSettings() } label: {
+                Label("Share with another phone", systemImage: "square.and.arrow.up").labelStyle(SettingIcon(color: .blue))
+            }
+            NavigationLink { BackupView() } label: {
+                Label("Backup and restore", systemImage: "archivebox").labelStyle(SettingIcon(color: .orange))
+            }
+            NavigationLink { ExportSettings() } label: {
+                Label("Export as a table", systemImage: "tablecells").labelStyle(SettingIcon(color: .gray))
             }
         }
     }
 
-    private var sharing: some View {
-        Section {
-            ForEach(store.data.profiles) { profile in
-                Button("Send \(profile.name)", systemImage: "square.and.arrow.up") { sharedProfile = profile }
+    private var more: some View {
+        Section("More") {
+            Button { addsReminder = true } label: {
+                Label("Add a retest reminder", systemImage: "bell").labelStyle(SettingIcon(color: .red)).foregroundStyle(Color.primary)
             }
-            Button("Open a received file", systemImage: "square.and.arrow.down") { receives = true }
-        } header: {
-            Text("Share with another phone")
-        } footer: {
-            Text(receiveError ?? tr("Sends one person as an encrypted file, for example by AirDrop. The other phone merges it with what it already has."))
-                .foregroundStyle(receiveError == nil ? Color.secondary : Color.outside)
+            if !store.data.customMarkers.isEmpty {
+                NavigationLink { OwnMarkerSettings() } label: {
+                    LabeledContent { Text("\(store.data.customMarkers.count)") } label: {
+                        Label("Your own markers", systemImage: "plus").labelStyle(SettingIcon(color: .purple))
+                    }
+                }
+            }
+            NavigationLink { AboutRanges() } label: {
+                Label("About ranges", systemImage: "info").labelStyle(SettingIcon(color: .gray))
+            }
         }
+    }
+}
+
+/// A white symbol on a coloured square, to find a setting at a glance.
+private struct SettingIcon: LabelStyle {
+    let color: Color
+    @ScaledMetric var size: CGFloat = 29
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.icon
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: size / 4, style: .continuous))
+                .accessibilityHidden(true)
+            configuration.title
+        }
+    }
+}
+
+private struct PersonRow: View {
+    let profile: Profile
+    let color: Color
+    @ScaledMetric var size: CGFloat = 34
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(profile.name.prefix(1).uppercased())
+                .font(.headline).foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(color.gradient, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading) {
+                Text(profile.name).fontWeight(.semibold).foregroundStyle(Color.primary)
+                Text("\(profile.sex.label), \(profile.age(on: .now))").font(.footnote).foregroundStyle(Color.primary.opacity(0.6))
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary.opacity(0.3))
+                .accessibilityHidden(true)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct RangeBarSettings: View {
+    @AppStorage(BarStyle.settingKey) private var barStyle = BarStyle.sections
+    private let exampleUnit = UnitOption(symbol: "", factor: 1, offset: 0)
+    private let example = RangeScale(Evaluation(value: 91, range: ValueRange(low: 80, high: 100), origin: .automatic))
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(BarStyle.allCases) { style in
+                    Button { barStyle = style } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text(style.label)
+                                Spacer()
+                                if barStyle == style { Image(systemName: "checkmark").foregroundStyle(Color.brand) }
+                            }
+                            if let example { RangeBar(scale: example, unit: exampleUnit, style: style).accessibilityHidden(true) }
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(barStyle == style ? .isSelected : [])
+                }
+            } footer: {
+                Text("Green is the middle of the normal range. Yellow is still normal, but near a limit. Orange is outside.")
+            }
+        }
+        .formBackground()
+        .navigationTitle("Range bar")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct AppIconSettings: View {
+    @Binding var chosen: String?
+
+    private static let icons: [(name: String?, label: String)] = [(nil, tr("Two drops")), ("IconDrop", tr("Glass drop")), ("IconVial", tr("Vial"))]
+
+    static func label(of name: String?) -> String { icons.first { $0.name == name }?.label ?? "" }
+
+    var body: some View {
+        Form {
+            ForEach(Self.icons, id: \.label) { option in
+                Button {
+                    Task {
+                        try? await UIApplication.shared.setAlternateIconName(option.name)
+                        chosen = UIApplication.shared.alternateIconName
+                    }
+                } label: {
+                    HStack {
+                        Text(option.label).foregroundStyle(Color.primary)
+                        Spacer()
+                        if chosen == option.name { Image(systemName: "checkmark").accessibilityLabel("Selected") }
+                    }
+                }
+            }
+        }
+        .formBackground()
+        .navigationTitle("App icon")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SharingSettings: View {
+    @Environment(Store.self) private var store
+    @State private var sharedProfile: Profile?
+    @State private var receives = false
+    @State private var incoming: IncomingFile?
+    @State private var receiveError: String?
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(store.data.profiles) { profile in
+                    Button("Send \(profile.name)", systemImage: "square.and.arrow.up") { sharedProfile = profile }
+                }
+                Button("Open a received file", systemImage: "square.and.arrow.down") { receives = true }
+            } footer: {
+                Text(receiveError ?? tr("Sends one person as an encrypted file, for example by AirDrop. The other phone merges it with what it already has."))
+                    .foregroundStyle(receiveError == nil ? Color.secondary : Color.outside)
+            }
+        }
+        .formBackground()
+        .navigationTitle("Share with another phone")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $sharedProfile) { SharePersonView(profile: $0) }
+        .sheet(item: $incoming) { ReceivePersonView(file: $0) }
+        .fileImporter(isPresented: $receives, allowedContentTypes: [.data]) { result in
+            do {
+                incoming = try IncomingFile(url: result.get())
+                receiveError = nil
+            } catch {
+                receiveError = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct ExportSettings: View {
+    @Environment(Store.self) private var store
+    @State private var table: SharedFile?
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(store.data.profiles) { profile in
+                    Button("Table of \(profile.name)'s results", systemImage: "tablecells") {
+                        do { table = SharedFile(url: try CSVExport.file(profile: profile, store: store)) } catch { store.saveError = error.localizedDescription }
+                    }
+                }
+            } header: {
+                Text("Export for Numbers or Excel")
+            } footer: {
+                Text("This CSV file is not encrypted. Anyone who gets it can read it.")
+            }
+        }
+        .formBackground()
+        .navigationTitle("Export as a table")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $table) { file in
+            ShareSheet(url: file.url).onDisappear { try? FileManager.default.removeItem(at: file.url) }
+        }
+    }
+}
+
+private struct OwnMarkerSettings: View {
+    @Environment(Store.self) private var store
+    @State private var editedMarker: CustomMarker?
+
+    var body: some View {
+        Form {
+            ForEach(store.data.customMarkers) { marker in
+                Button { editedMarker = marker } label: { LabeledContent(marker.name, value: marker.unit).foregroundStyle(Color.primary) }
+            }
+        }
+        .formBackground()
+        .navigationTitle("Your own markers")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editedMarker) { CustomMarkerEditor(marker: $0) }
+    }
+}
+
+private struct AboutRanges: View {
+    var body: some View {
+        Form {
+            Text("Automatic ranges are typical adult values and common decision limits by sex and age. They are not checked against your lab, and do not cover children or pregnancy. The range on your lab report always takes priority.")
+            Text("Vialog does not diagnose or recommend treatment.")
+        }
+        .formBackground()
+        .navigationTitle("About ranges")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
