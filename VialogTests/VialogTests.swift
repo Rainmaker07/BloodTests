@@ -1127,6 +1127,7 @@ final class IntakeAdviceTests: XCTestCase {
         XCTAssertEqual(items.first { $0.id == "iron" }?.status, .low)
     }
 
+    @MainActor
     private func verdict(_ id: String, _ values: [(String, Double)], taking: [(String, Double)] = [], diet: Diet = .vegan) -> IntakeAdvice.Verdict? {
         list(diet: diet, values, taking: taking).first { $0.id == id }?.verdict
     }
