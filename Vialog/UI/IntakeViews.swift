@@ -143,6 +143,18 @@ private struct IntakeAdviceRow: View {
     let onDiscussed: () -> Void
     @State private var isOpen = true
 
+    private var name: some View {
+        Text(item.title).fontWeight(.semibold).foregroundStyle(Color.primary)
+    }
+
+    @ViewBuilder private var statusLabel: some View {
+        if item.verdict != .caution, let status = item.status {
+            Text(status.label).font(.caption.weight(.bold)).foregroundStyle(status.color)
+                .padding(.horizontal, 9).padding(.vertical, 3)
+                .background(status.color.opacity(0.15), in: Capsule())
+        }
+    }
+
     var body: some View {
         let isWarning = item.verdict == .caution
         DisclosureGroup(isExpanded: $isOpen) {
@@ -166,12 +178,18 @@ private struct IntakeAdviceRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, 8)
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).fontWeight(.semibold).foregroundStyle(Color.primary)
+            VStack(alignment: .leading, spacing: 3) {
+                // Large text puts the label under the name.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { name; statusLabel }
+                    VStack(alignment: .leading, spacing: 4) { name; statusLabel }
+                }
                 if isWarning {
                     Text(item.text).font(.subheadline).foregroundStyle(Color.primary)
                 } else if !isOpen {
-                    Text(item.text).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    // Not .secondary, which would be a faint shade of the button colour here.
+                    Text(item.summary).font(.subheadline).foregroundStyle(Color.primary.opacity(0.7))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .multilineTextAlignment(.leading)

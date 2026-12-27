@@ -45,6 +45,10 @@ struct IntakeAdvice: Identifiable, Hashable {
     let basis: Basis
     let verdict: Verdict
     let text: String
+    /// A whole short line for the closed row, so nothing there is cut off. Warnings have none, as they always show all their text.
+    var summary = ""
+    /// The status of the result the advice is about, if there is one.
+    var status: RangeStatus?
     var steps: [String] = []
     /// The marker to open, if there is a result.
     var markerID: String?
@@ -71,32 +75,43 @@ struct IntakeAdvice: Identifiable, Hashable {
         let low: String
         let high: String
         var fine = ""
+        var fineStep = ""
+        /// The next step in a few words, for the closed row.
+        let lowStep: String
+        let highStep: String
     }
 
     private static let nutrients = [
         Nutrient(id: "b12", name: tr("Vitamin B12"), markerIDs: ["holotc", "b12"], alsoIn: ["multivitamin", "b_complex"], weeks: 12,
                  low: tr("[vegan:Everyone who eats vegan needs vitamin B12 as a supplement or from foods with it added. ]Ask your doctor how much you need now, because a shortage is treated with a higher dose."),
                  high: tr("This is common with a supplement and usually harmless. Mention it to your doctor."),
-                 fine: tr("[vegan:Keep taking it. On a vegan diet you need it all the time.]")),
+                 fine: tr("[vegan:Keep taking it. On a vegan diet you need it all the time.]"),
+                 fineStep: tr("[vegan:Keep taking it (vegan diet)]"), lowStep: tr("Ask your doctor how much you need"), highStep: tr("Mention it to your doctor")),
         Nutrient(id: "iron", name: tr("Iron"), markerIDs: ["ferritin"], weeks: 12,
                  low: tr("Iron tablets can help when a test shows low stores. Ask your doctor about the dose and the cause."),
                  high: tr("Too much iron is harmful, and ferritin also rises with inflammation. Ask your doctor soon whether you still need it."),
-                 fine: tr("Ask your doctor how long to go on, because iron is usually taken only until the stores are full.")),
+                 fine: tr("Ask your doctor how long to go on, because iron is usually taken only until the stores are full."),
+                 fineStep: tr("Ask how long to go on"), lowStep: tr("Ask your doctor about tablets"), highStep: tr("Ask whether you still need it")),
         Nutrient(id: "vitamin_d", name: tr("Vitamin D"), markerIDs: ["vitamin_d"], alsoIn: ["multivitamin"], weeks: 12,
                  low: tr("A supplement is the usual way to raise it, above all from autumn to spring. Ask your doctor or pharmacist about the dose.[vegan: Vitamin D2 and vitamin D3 from lichen are vegan.]"),
-                 high: tr("Too much can raise calcium in your blood. Ask your doctor soon whether to take less or pause it.")),
+                 high: tr("Too much can raise calcium in your blood. Ask your doctor soon whether to take less or pause it."),
+                 lowStep: tr("Ask about a supplement"), highStep: tr("Ask whether to take less")),
         Nutrient(id: "folic_acid", name: tr("Folic acid"), markerIDs: ["folate"], alsoIn: ["multivitamin", "b_complex"], weeks: 12,
                  low: tr("Have vitamin B12 checked before you take it, because folic acid can hide a lack of vitamin B12."),
-                 high: tr("This is common with a supplement. Ask your doctor whether you still need it.")),
+                 high: tr("This is common with a supplement. Ask your doctor whether you still need it."),
+                 lowStep: tr("Have vitamin B12 checked first"), highStep: tr("Ask whether you still need it")),
         Nutrient(id: "zinc", name: tr("Zinc"), markerIDs: ["zinc"], alsoIn: ["multivitamin"], weeks: 12,
                  low: tr("Ask your doctor whether a supplement for a limited time makes sense. An infection or a meal before the test can lower the value too."),
-                 high: tr("Ask your doctor whether to take less or pause it. Too much zinc can cause a lack of copper.")),
+                 high: tr("Ask your doctor whether to take less or pause it. Too much zinc can cause a lack of copper."),
+                 lowStep: tr("Ask whether a supplement makes sense"), highStep: tr("Ask whether to take less")),
         Nutrient(id: "selenium", name: tr("Selenium"), markerIDs: ["selenium"], alsoIn: ["multivitamin"], weeks: 12,
                  low: tr("Ask your doctor about a small dose. The step between enough and too much is small."),
-                 high: tr("Too much selenium is harmful. Ask your doctor soon whether to pause it.")),
+                 high: tr("Too much selenium is harmful. Ask your doctor soon whether to pause it."),
+                 lowStep: tr("Ask about a small dose"), highStep: tr("Ask whether to pause it")),
         Nutrient(id: "magnesium", name: tr("Magnesium"), markerIDs: ["magnesium"], weeks: 8,
                  low: tr("Ask your doctor about a supplement and the cause. With weak kidneys, take it only if your doctor agrees."),
-                 high: tr("Magnesium can build up when the kidneys are weak. Ask your doctor soon whether to pause it."))
+                 high: tr("Magnesium can build up when the kidneys are weak. Ask your doctor soon whether to pause it."),
+                 lowStep: tr("Ask about a supplement and the cause"), highStep: tr("Ask whether to pause it"))
     ]
 
     static func list(_ latest: [HistoryPoint], profile: Profile, intakes: [Intake], today: Date = .now) -> [IntakeAdvice] {
@@ -111,7 +126,7 @@ struct IntakeAdvice: Identifiable, Hashable {
         found += nutrients.compactMap(reader.advice(for:))
         // Nutrients a usual blood test does not show, but the diet makes harder to get.
         for guide in reader.guides where ["omega3", "iodine", "calcium"].contains(guide.id) && !reader.takes(guide.id) && !profile.unsuitable.contains(guide.id) {
-            found.append(IntakeAdvice(id: guide.id, title: guide.name, basis: .diet, verdict: .unseen, text: guide.text, steps: guide.steps,
+            found.append(IntakeAdvice(id: guide.id, title: guide.name, basis: .diet, verdict: .unseen, text: guide.text, summary: tr("See how to get enough"), steps: guide.steps,
                                       suggestion: Substance.all.first { $0.id == guide.id }?.name))
         }
         return found.enumerated().sorted { ($0.element.verdict.rawValue, $0.offset) < ($1.element.verdict.rawValue, $1.offset) }.map(\.element)
@@ -172,22 +187,22 @@ struct IntakeAdvice: Identifiable, Hashable {
             let tested = nutrient.markerIDs.compactMap { points[$0] }.filter { $0.evaluation.status != .unknown }.max { $0.test.date < $1.test.date }
             let factors = PersonalFactor.of(tested.map { [$0.marker.id] } ?? nutrient.markerIDs,
                                             status: tested.map { side($0.marker.id) ?? $0.evaluation.status }, profile: profile, age: age)
-            func add(_ verdict: Verdict, _ text: String, steps: [String] = [], marker: String? = nil) -> IntakeAdvice {
-                IntakeAdvice(id: nutrient.id, title: nutrient.name, basis: marker != nil ? .results : isTaking ? .intakes : guide != nil ? .diet : .person, verdict: verdict, text: text.trimmingCharacters(in: .whitespaces), steps: steps,
+            func add(_ verdict: Verdict, _ short: String, _ text: String, steps: [String] = [], marker: String? = nil) -> IntakeAdvice {
+                IntakeAdvice(id: nutrient.id, title: nutrient.name, basis: marker != nil ? .results : isTaking ? .intakes : guide != nil ? .diet : .person, verdict: verdict, text: text.trimmingCharacters(in: .whitespaces), summary: short, status: marker == nil ? nil : tested?.evaluation.status, steps: steps,
                              markerID: marker, suggestion: isTaking || verdict == .notNeeded ? nil : nutrient.name, factors: factors)
             }
 
             guard let point = tested else {
                 if nutrient.id == "iron", isTaking {
-                    return add(.review, tr("You take \(names), but there is no ferritin result. Iron should only be taken when a test shows that you need it, so ask your doctor for one."))
+                    return add(.review, tr("Ask for a ferritin test"), tr("You take \(names), but there is no ferritin result. Iron should only be taken when a test shows that you need it, so ask your doctor for one."))
                 } else if nutrient.id == "b12", profile.eating == .vegan, !isTaking {
-                    return add(.consider, tr("There is no result yet, but you do not need one to start. \(guide?.text ?? "")"), steps: guide?.steps ?? [])
+                    return add(.consider, tr("Needed on a vegan diet"), tr("There is no result yet, but you do not need one to start. \(guide?.text ?? "")"), steps: guide?.steps ?? [])
                 } else if isTaking {
-                    return add(.unseen, tr("You take \(names). There is no result yet, so the app cannot say whether it fits."))
+                    return add(.unseen, tr("No result to compare yet"), tr("You take \(names). There is no result yet, so the app cannot say whether it fits."))
                 } else if let guide, ["b12", "vitamin_d"].contains(nutrient.id) {
-                    return add(.unseen, tr("There is no result yet. \(guide.text) Ask your doctor about a test."))
+                    return add(.unseen, tr("Ask your doctor about a test"), tr("There is no result yet. \(guide.text) Ask your doctor about a test."))
                 } else if !factors.isEmpty {
-                    return add(.consider, tr("There is no result yet."))
+                    return add(.consider, tr("Ask your doctor about a test"), tr("There is no result yet."))
                 }
                 return nil
             }
@@ -196,6 +211,8 @@ struct IntakeAdvice: Identifiable, Hashable {
             let testDate = point.test.date
             let result = tr("\(point.marker.name) was \(point.evaluation.status == .normal ? tr("in range") : point.evaluation.status.label.lowercasedFirst) on \(Self.day(testDate)).")
             let old = today.timeIntervalSince(testDate) > 365 * 86_400 ? tr(" That is more than a year ago, so ask for a new test first.") : ""
+            /// An old result says little about today, so a new test comes first.
+            func step(_ short: String) -> String { old.isEmpty ? short : tr("Ask for a new test first") }
             let start = sources.map(\.start).min() ?? today
             let ready = start.addingTimeInterval(Double(nutrient.weeks) * 7 * 86_400)
 
@@ -207,32 +224,34 @@ struct IntakeAdvice: Identifiable, Hashable {
             switch side(id) {
             case .low:
                 if !isTaking {
-                    return add(.consider, "\(result)\(old) \(audience.text(nutrient.low))", steps: guide?.steps ?? [], marker: id)
+                    return add(.consider, step(nutrient.lowStep), "\(result)\(old) \(audience.text(nutrient.low))", steps: guide?.steps ?? [], marker: id)
                 } else if testDate < ready {
                     let when = ready > today ? tr("A new test from about \(Self.day(ready)) can show whether it works.") : tr("You have now taken it long enough, so ask for a new test.")
-                    return add(.wait, tr("\(result) You have taken \(names) since \(Self.day(start)), so that test could not show the full effect. \(when)"), marker: id)
+                    let short = ready > today ? tr("Test again from \(Self.day(ready))") : tr("Ask for a new test")
+                    return add(.wait, short, tr("\(result) You have taken \(names) since \(Self.day(start)), so that test could not show the full effect. \(when)"), marker: id)
                 } else {
-                    return add(.review, tr("\(result) You had taken \(names) for more than \(nutrient.weeks) weeks by then.\(old) Ask your doctor about the dose, how you take it, and whether your body absorbs it."), marker: id)
+                    return add(.review, step(tr("Ask about your dose")), tr("\(result) You had taken \(names) for more than \(nutrient.weeks) weeks by then.\(old) Ask your doctor about the dose, how you take it, and whether your body absorbs it."), marker: id)
                 }
             case .high:
                 if isTaking {
-                    return add(.review, tr("\(result) You take \(names).\(old) \(audience.text(nutrient.high))"), marker: id)
+                    return add(.review, step(nutrient.highStep), tr("\(result) You take \(names).\(old) \(audience.text(nutrient.high))"), marker: id)
                 }
             default:
                 let inflamed = nutrient.id == "iron" && (sideThen("crp") == .high || sideThen("hscrp") == .high)
                 if inflamed {
-                    return add(.unseen, tr("\(result) But CRP was high, and inflammation can make ferritin look better than it is. Ask your doctor about your iron."), marker: id)
+                    return add(.unseen, tr("Ask your doctor about your iron"), tr("\(result) But CRP was high, and inflammation can make ferritin look better than it is. Ask your doctor about your iron."), marker: id)
                 } else if isTaking {
-                    return add(.fine, tr("\(result) You take \(names).\(old) \(audience.text(nutrient.fine))"), marker: id)
+                    let short = audience.text(nutrient.fineStep)
+                    return add(.fine, step(short.isEmpty ? tr("Fits what you take") : short), tr("\(result) You take \(names).\(old) \(audience.text(nutrient.fine))"), marker: id)
                 } else if nutrient.id == "b12", profile.eating == .vegan {
-                    return add(.consider, tr("\(result) But the stores run down slowly, and everyone who eats vegan needs a supplement or enough foods with it added."), steps: guide?.steps ?? [], marker: id)
+                    return add(.consider, step(tr("You still need it on a vegan diet")), tr("\(result) But the stores run down slowly, and everyone who eats vegan needs a supplement or enough foods with it added."), steps: guide?.steps ?? [], marker: id)
                 } else if nutrient.id == "iron", sideThen("hemoglobin") == .low {
-                    return add(.unseen, tr("\(result) But hemoglobin was low, so ask your doctor to look for the cause before you take iron."), marker: id)
+                    return add(.unseen, step(tr("Find the cause before taking iron")), tr("\(result) But hemoglobin was low, so ask your doctor to look for the cause before you take iron."), marker: id)
                 } else if !factors.isEmpty {
                     // In range, but there is still a reason to think about it.
-                    return add(.consider, "\(result)\(old)", marker: id)
+                    return add(.consider, step(tr("See what applies to you")), "\(result)\(old)", marker: id)
                 } else {
-                    return add(.notNeeded, "\(result)\(old)", marker: id)
+                    return add(.notNeeded, step(tr("No reason to take it now")), "\(result)\(old)", marker: id)
                 }
             }
             return nil

@@ -1117,6 +1117,16 @@ final class IntakeAdviceTests: XCTestCase {
     }
 
     @MainActor
+    func testClosedRowsHaveAShortWholeLine() {
+        let items = list([("ferritin", 9), ("vitamin_d", 12), ("b12", 400)]) + list(diet: .none, [("zinc", 80)], taking: [("zinc", 30)])
+        for item in items where item.verdict != .caution {
+            XCTAssertFalse(item.summary.isEmpty, item.id)
+            XCTAssertLessThan(item.summary.count, 45, item.summary)
+            XCTAssertEqual(item.status != nil, item.markerID != nil, item.id)
+        }
+        XCTAssertEqual(items.first { $0.id == "iron" }?.status, .low)
+    }
+
     private func verdict(_ id: String, _ values: [(String, Double)], taking: [(String, Double)] = [], diet: Diet = .vegan) -> IntakeAdvice.Verdict? {
         list(diet: diet, values, taking: taking).first { $0.id == id }?.verdict
     }
