@@ -51,16 +51,18 @@ struct AppBackground: View {
 
     var body: some View {
         let dark = scheme == .dark
-        ZStack {
-            LinearGradient(
-                colors: (dark ? [0x6D0F22, 0x3A0713, 0x22040B] : [0xFF9C8C, 0xFFCFC2, 0xFBEEEE, 0xF6EEF2]).map(Color.init(hex:)),
-                startPoint: .top, endPoint: .bottom
-            )
-            // A soft gradient looks like a blurred circle, but costs almost nothing to draw.
+        LinearGradient(
+            colors: (dark ? [0x6D0F22, 0x3A0713, 0x22040B] : [0xFF9C8C, 0xFFCFC2, 0xFBEEEE, 0xF6EEF2]).map(Color.init(hex:)),
+            startPoint: .top, endPoint: .bottom
+        )
+        // A soft gradient looks like a blurred circle, but costs almost nothing to draw.
+        // As an overlay it cannot make the screen wider than the phone.
+        .overlay {
             RadialGradient(colors: [Color(hex: dark ? 0xE0294A : 0xE5304C).opacity(dark ? 0.4 : 0.45), .clear], center: .center, startRadius: 40, endRadius: 230)
                 .frame(width: 460, height: 460)
                 .offset(x: dark ? -150 : 160, y: dark ? -180 : -360)
         }
+        .clipped()
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
