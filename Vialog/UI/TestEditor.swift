@@ -447,6 +447,11 @@ private struct DraftRow: View {
     let used: Set<String>
     @State private var changesMarker = false
     @FocusState private var editsValue: Bool
+    /// Set to type a number for a result that was given in words only.
+    @State private var addsNumber = false
+
+    /// The result is in words, such as "Absent", so empty number fields would look like something is missing.
+    private var isInWords: Bool { (draft.finding != nil || draft.text != nil) && draft.value.isEmpty && !addsNumber }
 
     private var check: RangeCheck? {
         guard let profile, let result = draft.result(), let lab = result.labRange, result.isWordOnly != true,
@@ -469,7 +474,7 @@ private struct DraftRow: View {
                 .accessibilityLabel(marker.name)
                 .accessibilityHint("Changes which marker this is")
                 Spacer()
-                if !marker.isDescribed { number }
+                if !marker.isDescribed, !isInWords { number }
             }
             if marker.isDescribed {
                 TextField("As printed", text: Binding { draft.text ?? "" } set: { draft.text = $0 })
@@ -493,7 +498,7 @@ private struct DraftRow: View {
             draft.text = nil
         }
         // Checked once typing is done, as "1" on the way to "14.8" is always unusual.
-        .onChange(of: editsValue) { if !editsValue { draft.recheck(marker) } }
+        .onChange(of: editsValue) { if editsValue { addsNumber = true } else { draft.recheck(marker) } }
         .onChange(of: draft.finding) { if draft.finding != nil { draft.warning = nil } }
         .sheet(isPresented: $changesMarker) {
             MarkerPicker(used: used, current: marker) { draft.change(to: $0, country: country) }
@@ -531,6 +536,15 @@ private struct DraftRow: View {
             }
             .font(.subheadline)
         }
+        if isInWords, draft.low.isEmpty, draft.high.isEmpty {
+            Button("Add a number") { addsNumber = true }
+                .buttonStyle(.borderless).font(.subheadline)
+        } else {
+            labRange
+        }
+    }
+
+    @ViewBuilder private var labRange: some View {
         HStack {
             VStack(alignment: .leading) {
                 Text("Lab range").foregroundStyle(.secondary)

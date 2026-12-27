@@ -17,9 +17,9 @@ enum Finding: String, Codable, CaseIterable, Identifiable {
     func label(for markerID: String) -> String {
         guard markerID.hasPrefix("u_") else { return label }
         switch self {
-        case .nonReactive: return tr("Not found")
+        case .nonReactive: return tr("Absent")
         case .borderline: return tr("Trace")
-        case .reactive: return tr("Found")
+        case .reactive: return tr("Present")
         }
     }
 
