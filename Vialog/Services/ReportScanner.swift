@@ -72,12 +72,35 @@ enum ReportScanner {
         for index in 0..<min(document.pageCount, maximumPages) {
             try autoreleasepool {
                 guard let page = document.page(at: index) else { return }
+                // Letters stored in the file are exact. Only pages without them, such as scans, are read from their picture.
+                let text = textRows(of: page)
+                if ReportLayout.isReadable(text) {
+                    result.lines += text
+                    return
+                }
                 let size = page.bounds(for: .mediaBox).size
                 let scale = 2400 / max(size.width, size.height, 1)
                 let picture = page.thumbnail(of: CGSize(width: size.width * scale, height: size.height * scale), for: .mediaBox)
                 if let image = picture.cgImage { result.lines += try recognize(image) }
             }
         }
+    }
+
+    /// The rows of a page from the text inside the PDF. Empty if there is none, or its places cannot be trusted.
+    static func textRows(of page: PDFPage) -> [ScannedLine] {
+        guard page.rotation % 360 == 0, let text = page.string, !text.isEmpty else { return [] }
+        var words: [Piece] = [], misplaced = 0
+        for match in text.matches(of: #/\S+/#) {
+            let word = String(match.output)
+            guard let selection = page.selection(for: NSRange(match.range, in: text)) else { misplaced += 1; continue }
+            let box = selection.bounds(for: page)
+            guard box.width > 0, box.height > 0, box.origin.x.isFinite, box.origin.y.isFinite,
+                  selection.string?.trimmingCharacters(in: .whitespacesAndNewlines) == word else { misplaced += 1; continue }
+            words.append(Piece(text: word, confidence: 1, box: box))
+        }
+        // A missing word could be a result, so the picture is read instead.
+        guard misplaced * 50 <= words.count else { return [] }
+        return ReportLayout.rows(fromWords: words)
     }
 
     private static func recognize(_ image: CGImage) throws -> [ScannedLine] {
@@ -93,31 +116,9 @@ enum ReportScanner {
         return rows(from: pieces)
     }
 
-    struct Piece {
-        var text: String
-        var confidence: Float
-        var box: CGRect
-    }
+    typealias Piece = ReportLayout.Piece
 
-    /// Joins the columns of a table back into rows. A lone "<" is short, so the taller box sets the tolerance,
-    /// but no more than normal text would, or a logo or barcode would pull several rows together.
-    /// Vision's origin is bottom left.
-    static func rows(from pieces: [Piece]) -> [ScannedLine] {
-        let heights = pieces.map(\.box.height).sorted()
-        let limit = heights.isEmpty ? 0 : heights[heights.count / 2] * 1.5
-        var rows: [[Piece]] = []
-        for piece in pieces.sorted(by: { $0.box.midY > $1.box.midY }) {
-            if let first = rows.last?.first, abs(first.box.midY - piece.box.midY) < min(max(first.box.height, piece.box.height), limit) * 0.5 {
-                rows[rows.count - 1].append(piece)
-            } else {
-                rows.append([piece])
-            }
-        }
-        return rows.map { row in
-            ScannedLine(text: row.sorted { $0.box.minX < $1.box.minX }.map(\.text).joined(separator: "  "),
-                        confidence: row.map(\.confidence).min() ?? 0)
-        }
-    }
+    static func rows(from pieces: [Piece]) -> [ScannedLine] { ReportLayout.rows(from: pieces) }
 }
 
 extension UIImage {

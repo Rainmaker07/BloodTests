@@ -161,3 +161,31 @@ hbc_ab|Hepatitis-B-Core-Antikörper|Zeigt früheren oder aktuellen Kontakt mit H
 hiv_screen|HIV-Suchtest|Vergleicht die Probe mit dem Grenzwert des Tests. Unter der Grenze deines Labors heißt meist nicht reaktiv. Ein reaktives Ergebnis braucht einen zweiten Test zur Bestätigung.
 syphilis_ab|Syphilis-Antikörper|Vergleicht die Probe mit dem Grenzwert des Tests. Er kann nach einer Behandlung lebenslang reaktiv bleiben.
 rubella_igg|Röteln-IgG|Zeigt Schutz vor Röteln. Grenzen hängen vom Test ab, trage deshalb den Bereich deines Labors ein.
+eag|Mittlere Glukose aus HbA1c|Aus dem HbA1c berechnet, um ihn als Blutzucker zu zeigen. Sagt dasselbe wie der HbA1c.
+tc_hdl|Cholesterin/HDL-Verhältnis|Gesamtcholesterin geteilt durch HDL. LDL und Non-HDL-Cholesterin sagen mehr.
+ldl_hdl|LDL/HDL-Verhältnis|LDL geteilt durch HDL. LDL allein ist für die Behandlung der bessere Wert.
+bun_creatinine|BUN/Kreatinin-Verhältnis|Vergleicht zwei Abfallstoffe. Es steigt, wenn du zu wenig trinkst.
+ag_ratio|Albumin/Globulin-Verhältnis|Vergleicht die zwei großen Gruppen der Bluteiweiße.
+p_lcr|Große Blutplättchen (Anteil)|Der Anteil größerer Blutplättchen an allen. Die Grenzen hängen vom Gerät ab.
+pt_percent|Prothrombin-Konzentration|Gerinnung im Vergleich zu einer normalen Probe. Labore berechnen sie verschieden, nimm deshalb den Bereich auf deinem Befund.
+hbsag_iu|Hepatitis-B-Oberflächenantigen (IU/ml)|Die Menge eines Virus-Eiweißes. Die Grenze hängt vom Test ab, nimm deshalb die auf deinem Befund. Ein reaktives Ergebnis braucht einen zweiten Test zur Bestätigung.
+u_color|Urinfarbe|Zeigt vor allem, wie viel du getrunken hast. Manche Lebensmittel und Medikamente verändern sie.
+u_appearance|Klarheit des Urins|Klar oder trüb. Trüber Urin ist oft harmlos.
+u_sg|Spezifisches Gewicht im Urin|Zeigt, wie konzentriert der Urin ist. Es hängt davon ab, wie viel du getrunken hast.
+u_ph|Urin-pH|Wie sauer der Urin ist. Essen verändert ihn.
+u_protein|Eiweiß im Urin|Normalerweise gelangen nur Spuren in den Urin.
+u_glucose|Zucker im Urin|Normalerweise nicht vorhanden. Er erscheint bei hohem Blutzucker und durch manche Medikamente.
+u_ketones|Ketone im Urin|Entstehen, wenn der Körper Fett verbrennt, zum Beispiel beim Fasten.
+u_bile_salts|Gallensalze im Urin|Normalerweise nicht vorhanden.
+u_bile_pigments|Gallenfarbstoffe im Urin|Normalerweise nicht vorhanden.
+u_bilirubin|Bilirubin im Urin|Normalerweise nicht vorhanden.
+u_urobilinogen|Urobilinogen im Urin|Kleine Mengen sind normal.
+u_nitrite|Nitrit im Urin|Wird von manchen Bakterien gebildet.
+u_blood|Blut im Urin|Mit einem Teststreifen gefunden.
+u_leukocyte_esterase|Leukozyten-Esterase im Urin|Ein Zeichen für weiße Blutkörperchen, mit einem Teststreifen gefunden.
+u_epithelial|Epithelzellen im Urin|Zellen von Haut und Harnwegen. Einige wenige sind normal.
+u_wbc|Weiße Blutkörperchen im Urin|Unter dem Mikroskop gezählte weiße Blutkörperchen.
+u_rbc|Rote Blutkörperchen im Urin|Unter dem Mikroskop gezählte rote Blutkörperchen.
+u_casts|Zylinder im Urin|Winzige Abdrücke aus den Nierenkanälchen. Einige klare können harmlos sein.
+u_crystals|Kristalle im Urin|Oft harmlos und abhängig davon, was du isst und trinkst.
+u_other|Urin, andere Funde|Alles andere, was unter dem Mikroskop zu sehen war.

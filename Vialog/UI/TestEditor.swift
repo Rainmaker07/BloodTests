@@ -13,6 +13,8 @@ struct DraftResult: Identifiable {
     /// The result in words. Enough on its own if the report gives no number.
     var finding: Finding?
     var bound: Bound?
+    /// What was printed if it is not a plain number, such as "0-1" or "Pale yellow".
+    var text: String?
     /// The value and unit a person has already checked.
     private var confirmed: String?
 
@@ -27,6 +29,7 @@ struct DraftResult: Identifiable {
         value = result.isWordOnly == true ? "" : Self.text(result.value)
         finding = result.finding
         bound = result.bound
+        text = result.text
         unit = result.unit
         low = result.labRange?.low.map(Self.text) ?? ""
         high = result.labRange?.high.map(Self.text) ?? ""
@@ -38,6 +41,7 @@ struct DraftResult: Identifiable {
         value = parsed.hasNumber ? Self.text(parsed.value) : ""
         finding = parsed.finding
         bound = parsed.bound
+        text = parsed.text
         unit = parsed.unit
         low = parsed.labRange?.low.map(Self.text) ?? ""
         high = parsed.labRange?.high.map(Self.text) ?? ""
@@ -49,6 +53,7 @@ struct DraftResult: Identifiable {
         guard marker.id != markerID else { return }
         markerID = marker.id
         if !Finding.applies(to: marker.id) { finding = nil }
+        text = nil
         if marker.unit(unit) == nil {
             unit = marker.usualUnit(in: country).symbol
             warning = tr("Check the unit")
@@ -84,9 +89,12 @@ struct DraftResult: Identifiable {
         if let finding, value.trimmingCharacters(in: .whitespaces).isEmpty {
             return LabResult(id: id, markerID: markerID, value: 0, unit: unit, finding: finding, isWordOnly: true)
         }
+        if let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty, value.trimmingCharacters(in: .whitespaces).isEmpty {
+            return LabResult(id: id, markerID: markerID, value: 0, unit: unit, isWordOnly: true, text: text)
+        }
         guard let number = Num.parse(value, commaDecimal: true),
               let range = ValueRange(lowText: low, highText: high, commaDecimal: true) else { return nil }
-        return LabResult(id: id, markerID: markerID, value: number, unit: unit, labRange: range.isEmpty ? nil : range, finding: finding, bound: bound)
+        return LabResult(id: id, markerID: markerID, value: number, unit: unit, labRange: range.isEmpty ? nil : range, finding: finding, bound: bound, text: text)
     }
 }
 
@@ -313,9 +321,9 @@ struct TestEditor: View {
                 let sources = try await load()
                 guard !sources.isEmpty else { throw ReportScanner.Failure.unreadable }
                 let report = try await ReportScanner.read(sources)
-                let lines = report.lines, country = country, markers = store.allMarkers
+                let lines = report.lines, country = country, markers = store.allMarkers, sex = profile?.sex
                 let (read, info) = await Task.detached(priority: .userInitiated) {
-                    (LabParser.read(lines, country: country, markers: markers), ReportInfo.find(in: lines))
+                    (LabParser.read(lines, country: country, sex: sex, markers: markers), ReportInfo.find(in: lines))
                 }.value
                 let found = read.results
                 let new = found.filter { result in !drafts.contains { $0.markerID == result.markerID } }
@@ -452,56 +460,15 @@ private struct DraftRow: View {
                 .accessibilityLabel(marker.name)
                 .accessibilityHint("Changes which marker this is")
                 Spacer()
-                Menu(draft.bound?.rawValue ?? "=") {
-                    Button("Exact value (=)") { draft.bound = nil }
-                    Button("Less than (<)") { draft.bound = .below }
-                    Button("More than (>)") { draft.bound = .above }
-                }
-                .foregroundStyle(draft.bound == nil ? Color.secondary : Color.brand)
-                .accessibilityLabel(draft.bound == .below ? tr("Less than") : draft.bound == .above ? tr("More than") : tr("Exact value"))
-                TextField("Value", text: $draft.value)
-                    .focused($editsValue)
-                    .keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.title3.bold()).frame(maxWidth: 110)
+                if !marker.isDescribed { number }
+            }
+            if marker.isDescribed {
+                TextField("As printed", text: Binding { draft.text ?? "" } set: { draft.text = $0 })
+                    .font(.title3.bold())
                     .accessibilityLabel("\(marker.name) value")
-                if marker.units.count > 1 {
-                    Menu(draft.unit) { ForEach(marker.units, id: \.symbol) { option in Button(option.symbol) {
-                        draft.unit = option.symbol
-                        draft.recheck(marker)
-                    } } }
-                        .accessibilityLabel("Unit, \(draft.unit)")
-                } else {
-                    Text(draft.unit).foregroundStyle(.secondary)
-                }
-            }
-            if Finding.applies(to: marker.id) {
-                Picker("Result in words", selection: $draft.finding) {
-                    Text("Not given").tag(Finding?.none)
-                    ForEach(Finding.allCases) { Text($0.label).tag(Optional($0)) }
-                }
-                .font(.subheadline)
-            }
-            HStack {
-                VStack(alignment: .leading) {
-                    Text("Lab range").foregroundStyle(.secondary)
-                    // Shows a one-sided limit the way reports print it: "< 100".
-                    if let range = ValueRange(lowText: draft.low, highText: draft.high, commaDecimal: true), !range.isEmpty {
-                        Text(range.text()).fontWeight(.medium)
-                    }
-                }
-                Spacer()
-                TextField("From", text: $draft.low).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
-                    .accessibilityLabel("\(marker.name) lab range from")
-                Text("to").foregroundStyle(.secondary)
-                TextField("To", text: $draft.high).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
-                    .accessibilityLabel("\(marker.name) lab range to")
-            }
-            .font(.subheadline)
-            if let check, let unit = marker.unit(draft.unit) {
-                Label(check.summary(unit: unit), systemImage: check.isInLine ? "checkmark.circle" : "info.circle")
-                    .font(.footnote).foregroundStyle(check.isInLine ? .secondary : .primary)
-            } else if !draft.low.isEmpty || !draft.high.isEmpty {
-                Label("No typical range to compare this lab range with", systemImage: "info.circle")
-                    .font(.footnote).foregroundStyle(.secondary)
+            } else {
+                if let text = draft.text { Text("Printed as \(text)").font(.subheadline).foregroundStyle(.secondary) }
+                details
             }
             if let warning = draft.warning {
                 HStack {
@@ -512,12 +479,71 @@ private struct DraftRow: View {
                 .font(.subheadline)
             }
         }
-        .onChange(of: draft.value) { draft.warning = nil }
+        .onChange(of: draft.value) {
+            draft.warning = nil
+            draft.text = nil
+        }
         // Checked once typing is done, as "1" on the way to "14.8" is always unusual.
         .onChange(of: editsValue) { if !editsValue { draft.recheck(marker) } }
         .onChange(of: draft.finding) { if draft.finding != nil { draft.warning = nil } }
         .sheet(isPresented: $changesMarker) {
             MarkerPicker(used: used, current: marker) { draft.change(to: $0, country: country) }
+        }
+    }
+
+    @ViewBuilder private var number: some View {
+        Menu(draft.bound?.rawValue ?? "=") {
+            Button("Exact value (=)") { draft.bound = nil }
+            Button("Less than (<)") { draft.bound = .below }
+            Button("More than (>)") { draft.bound = .above }
+        }
+        .foregroundStyle(draft.bound == nil ? Color.secondary : Color.brand)
+        .accessibilityLabel(draft.bound == .below ? tr("Less than") : draft.bound == .above ? tr("More than") : tr("Exact value"))
+        TextField("Value", text: $draft.value)
+            .focused($editsValue)
+            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.title3.bold()).frame(maxWidth: 110)
+            .accessibilityLabel("\(marker.name) value")
+        if marker.units.count > 1 {
+            Menu(draft.unit) { ForEach(marker.units, id: \.symbol) { option in Button(option.symbol) {
+                draft.unit = option.symbol
+                draft.recheck(marker)
+            } } }
+                .accessibilityLabel("Unit, \(draft.unit)")
+        } else {
+            Text(draft.unit).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var details: some View {
+        if Finding.applies(to: marker.id) {
+            Picker("Result in words", selection: $draft.finding) {
+                Text("Not given").tag(Finding?.none)
+                ForEach(Finding.allCases) { Text($0.label(for: marker.id)).tag(Optional($0)) }
+            }
+            .font(.subheadline)
+        }
+        HStack {
+            VStack(alignment: .leading) {
+                Text("Lab range").foregroundStyle(.secondary)
+                // Shows a one-sided limit the way reports print it: "< 100".
+                if let range = ValueRange(lowText: draft.low, highText: draft.high, commaDecimal: true), !range.isEmpty {
+                    Text(range.text()).fontWeight(.medium)
+                }
+            }
+            Spacer()
+            TextField("From", text: $draft.low).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
+                .accessibilityLabel("\(marker.name) lab range from")
+            Text("to").foregroundStyle(.secondary)
+            TextField("To", text: $draft.high).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
+                .accessibilityLabel("\(marker.name) lab range to")
+        }
+        .font(.subheadline)
+        if let check, let unit = marker.unit(draft.unit) {
+            Label(check.summary(unit: unit), systemImage: check.isInLine ? "checkmark.circle" : "info.circle")
+                .font(.footnote).foregroundStyle(check.isInLine ? .secondary : .primary)
+        } else if !draft.low.isEmpty || !draft.high.isEmpty {
+            Label("No typical range to compare this lab range with", systemImage: "info.circle")
+                .font(.footnote).foregroundStyle(.secondary)
         }
     }
 }

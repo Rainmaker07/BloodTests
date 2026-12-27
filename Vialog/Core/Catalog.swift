@@ -1,7 +1,7 @@
 import Foundation
 
 enum BodySystem: String, CaseIterable, Identifiable {
-    case blood, heart, sugar, liver, kidneys, thyroid, vitamins, salts, hormones, immune, clotting, screening, custom
+    case blood, heart, sugar, liver, kidneys, thyroid, vitamins, salts, hormones, immune, clotting, screening, urine, custom
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -17,6 +17,7 @@ enum BodySystem: String, CaseIterable, Identifiable {
         case .immune: return tr("Inflammation")
         case .clotting: return tr("Clotting")
         case .screening: return tr("Screening")
+        case .urine: return tr("Urine")
         case .custom: return tr("Your own")
         }
     }
@@ -63,6 +64,9 @@ struct Marker: Identifiable, Hashable {
 }
 
 extension Marker {
+    /// Described in words only, such as the color of urine.
+    var isDescribed: Bool { id == "u_color" || id == "u_appearance" }
+
     /// Markers that are easily mixed up share a word: "Fasting glucose" and "Glucose, not fasting".
     func isSimilar(to other: Marker) -> Bool {
         let common: Set<String> = ["total", "free", "direct", "share", "cells", "acid", "vitamin", "count", "with", "time", "value"]

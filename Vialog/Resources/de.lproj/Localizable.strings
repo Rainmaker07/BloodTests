@@ -798,3 +798,9 @@
 "Privacy and data" = "Datenschutz und Daten";
 "Export as a table" = "Als Tabelle exportieren";
 "Changing the units resets units you chose for single markers." = "Ein Wechsel setzt Einheiten zurück, die du für einzelne Werte gewählt hast.";
+"Urine" = "Urin";
+"Not found" = "Nicht gefunden";
+"Trace" = "Spuren";
+"Found" = "Gefunden";
+"As printed" = "Wie gedruckt";
+"Printed as %@" = "Gedruckt als %@";

@@ -144,7 +144,7 @@ struct Assessment: Identifiable, Hashable {
         if let change = trend(point, previous: previous) { parts.append(change) }
         var links = [advice?.link].compactMap { $0 }
         if SugarBand.of(point) != nil, let diagnosis = AdviceLink.all["diagnosis"] { links.append(diagnosis) }
-        return Assessment(id: id, title: evaluation.status == side ? evaluation.finding?.label ?? side.label : tr("Worth a look"), text: parts.joined(separator: " "),
+        return Assessment(id: id, title: evaluation.status == side ? evaluation.words ?? side.label : tr("Worth a look"), text: parts.joined(separator: " "),
                           steps: advice?.steps ?? [], links: links, warning: warning, markerIDs: [id], dietNote: guide?.text)
     }
 

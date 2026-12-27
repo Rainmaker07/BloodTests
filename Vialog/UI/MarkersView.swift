@@ -59,7 +59,7 @@ struct MarkerDetailView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(last.evaluation.text(in: unit)).font(.system(size: last.evaluation.isWordOnly ? 34 : 48, weight: .bold))
                             if !last.evaluation.isWordOnly { Text(unit.symbol).font(.title3) }
-                            Text(last.evaluation.isWordOnly ? last.evaluation.status.label : last.evaluation.finding?.label ?? last.evaluation.status.label).font(.headline).foregroundStyle(last.evaluation.status.color)
+                            Text(last.evaluation.isWordOnly ? last.evaluation.status.label : last.evaluation.words ?? last.evaluation.status.label).font(.headline).foregroundStyle(last.evaluation.status.color)
                         }
                         .accessibilityElement(children: .combine)
                         // Results in words have no place on a chart.

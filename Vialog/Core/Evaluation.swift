@@ -21,22 +21,27 @@ struct Evaluation: Hashable {
     /// Set when the report gave words but no number.
     var wordStatus: RangeStatus?
     var bound: Bound?
+    /// The result in words, or as printed if it is not a plain number.
+    var words: String?
+    var printed: String?
     var isWordOnly: Bool { wordStatus != nil }
     var status: RangeStatus { wordStatus ?? range?.status(of: value, bound: bound) ?? .unknown }
     /// "Non-reactive" if the report says so, else "In range" and the like.
-    var label: String { finding?.label ?? RangeScale(self)?.zone.label ?? status.label }
+    var label: String { words ?? RangeScale(self)?.zone.label ?? status.label }
 
-    func text(in unit: UnitOption) -> String { isWordOnly ? finding?.label ?? "" : (bound.map { "\($0.rawValue) " } ?? "") + Num.text(unit.fromBase(value)) }
+    func text(in unit: UnitOption) -> String { isWordOnly ? words ?? "" : printed ?? (bound.map { "\($0.rawValue) " } ?? "") + Num.text(unit.fromBase(value)) }
 
     /// The report's own range wins, then the personal range, then the built-in one.
     static func of(_ result: LabResult, marker: Marker, profile: Profile, date: Date, isPregnant: Bool = false) -> Evaluation {
         if result.isWordOnly == true {
             return Evaluation(value: 0, range: nil, origin: .none, finding: result.finding,
-                              wordStatus: result.finding?.status(for: marker.id) ?? .unknown)
+                              wordStatus: result.finding?.status(for: marker.id) ?? .unknown, words: result.finding?.label(for: marker.id) ?? result.text)
         }
         var evaluation = byNumber(result, marker: marker, profile: profile, date: date, isPregnant: isPregnant)
         evaluation.finding = result.finding
         evaluation.bound = result.bound
+        evaluation.words = result.finding?.label(for: marker.id)
+        evaluation.printed = result.text
         return evaluation
     }
 

@@ -40,6 +40,7 @@ extension BodySystem {
         case .immune: return Color(hex: 0xF08030)
         case .clotting: return Color(hex: 0xA03050)
         case .screening: return Color(hex: 0x6080A0)
+        case .urine: return Color(hex: 0xC8960C)
         case .custom: return Color(hex: 0x808080)
         }
     }

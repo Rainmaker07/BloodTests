@@ -14,7 +14,7 @@ enum CSVExport {
                 let unit = point.marker.unit(point.result.unit) ?? point.marker.baseUnit
                 let range = point.evaluation.range?.map(unit.fromBase), words = point.evaluation.isWordOnly
                 rows.append([date, test.place ?? "", test.country.label, point.marker.name, point.result.bound?.rawValue ?? "",
-                             words ? "" : number(point.result.value), words ? "" : unit.symbol, point.result.finding?.label ?? "",
+                             words ? "" : number(point.result.value), words ? "" : unit.symbol, point.evaluation.words ?? point.result.text ?? "",
                              number(range?.low), number(range?.high), point.evaluation.status.label, point.result.isCalculated ? tr("yes") : ""])
             }
         }

@@ -125,9 +125,11 @@ struct LabResult: Identifiable, Codable, Hashable {
     var isWordOnly: Bool?
     /// Set if the report printed "<" or ">" before the number.
     var bound: Bound?
+    /// What was printed if it is not a plain number, such as "0-1" or "Pale yellow".
+    var text: String?
 
     /// "< 0.5", as printed on the report.
-    var valueText: String { (bound.map { "\($0.rawValue) " } ?? "") + Num.text(value) }
+    var valueText: String { text ?? (bound.map { "\($0.rawValue) " } ?? "") + Num.text(value) }
 }
 
 struct BloodTest: Identifiable, Codable, Hashable {
@@ -204,7 +206,8 @@ struct AppData: Codable, Equatable {
 enum Num {
     static func text(_ value: Double, locale: Locale = .current) -> String {
         let size = abs(value)
-        let digits = size == 0 ? 0 : size < 1 ? 3 : size < 10 ? 2 : size < 1000 ? 1 : 0
+        // Just above 1 the third digit counts, as in a specific gravity of 1.015.
+        let digits = size == 0 ? 0 : size < 1.1 ? 3 : size < 10 ? 2 : size < 1000 ? 1 : 0
         return value.formatted(.number.precision(.fractionLength(0...digits)).grouping(.never).locale(locale))
     }
 

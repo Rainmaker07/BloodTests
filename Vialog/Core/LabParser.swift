@@ -17,22 +17,38 @@ struct ParsedResult: Hashable {
     /// False if the report only gave a word, such as "Non Reactive".
     var hasNumber = true
     var bound: Bound?
+    /// What was printed if it is not a plain number, such as "0-1" or "Pale yellow".
+    var text: String?
 }
 
 /// Turns rows such as "Hämoglobin 14,8 g/dl 13,5 - 17,5" into results.
 enum LabParser {
-    static func parse(_ lines: [ScannedLine], country: LabCountry, markers: [Marker] = Catalog.markers) -> [ParsedResult] {
-        read(lines, country: country, markers: markers).results
+    static func parse(_ lines: [ScannedLine], country: LabCountry, sex: Sex? = nil, markers: [Marker] = Catalog.markers) -> [ParsedResult] {
+        read(lines, country: country, sex: sex, markers: markers).results
     }
 
     /// Also returns rows that look like a result but belong to no known marker, so none is lost unnoticed.
-    static func read(_ lines: [ScannedLine], country: LabCountry, markers: [Marker]) -> (results: [ParsedResult], unread: [String]) {
-        let names = nameIndex(markers)
+    /// The sex picks the right one if a report prints a range for men and one for women.
+    static func read(_ lines: [ScannedLine], country: LabCountry, sex: Sex? = nil, markers: [Marker]) -> (results: [ParsedResult], unread: [String]) {
+        let blood = nameIndex(markers.filter { $0.system != .urine }), urine = nameIndex(markers.filter { $0.system == .urine })
+        let rows = lines.map { fold($0.text).trimmingCharacters(in: .whitespaces) }
+        let commaDecimal = usesDecimalComma(rows) ?? country.usesDecimalComma
         var results: [ParsedResult] = [], unread: [String] = []
-        for line in lines {
-            guard let found = parseLine(line, country: country, names: names) else {
+        var isUrine = false
+        for (index, line) in lines.enumerated() {
+            let row = rows[index]
+            if startsUrine(row) { isUrine = true } else if isUrine, endsUrine(row) { isUrine = false }
+            let names = isUrine ? urine : blood
+            let parsed = isSentence(row) ? nil : isUrine ? parseUrine(line, row: row, commaDecimal: commaDecimal, names: names)
+                : parseLine(line, country: country, commaDecimal: commaDecimal, names: names)
+            guard var found = parsed else {
                 if looksLikeResult(line.text), !unread.contains(line.text), unread.count < 40 { unread.append(line.text) }
                 continue
+            }
+            if found.hasNumber {
+                // Reports often list several ranges, one per row: "0-20 Deficiency", "20-30 Insufficiency", "30-100 Sufficiency".
+                let below = rows[(index + 1)...].prefix(8).prefix { bestMatch(in: $0, names: names) == nil }
+                chooseRange(&found, row: row, below: Array(below), sex: sex, commaDecimal: commaDecimal)
             }
             if let index = results.firstIndex(where: { $0.markerID == found.markerID }) {
                 results[index] = merge(results[index], found)
@@ -43,21 +59,51 @@ enum LabParser {
         return (results, unread)
     }
 
+    /// What the report itself uses, whatever country is set. Nil if it is not clear.
+    private static func usesDecimalComma(_ rows: [String]) -> Bool? {
+        var points = 0, commas = 0
+        for row in rows {
+            for match in row.matches(of: #/(?:^|\s)\d{1,4}([.,])\d{1,2}(?=\s|$)/#) { if match.output.1 == "." { points += 1 } else { commas += 1 } }
+        }
+        if points >= 3, commas == 0 { return false }
+        if commas >= 3, points == 0 { return true }
+        return nil
+    }
+
+    /// An explanation of a test, not a result. Labs print pages of them, full of names and numbers.
+    private static func isSentence(_ row: String) -> Bool {
+        let ordinary: Set<Substring> = [
+            "the", "is", "are", "was", "were", "be", "been", "may", "should", "can", "patients", "patient", "levels", "that", "which", "when", "this", "these",
+            "who", "used", "recommended", "however", "their", "they", "it", "has", "have", "using", "seen", "people",
+            "ist", "sind", "wird", "werden", "kann", "konnen", "sollte", "sollten", "eine", "einer", "einem", "der", "die", "das", "oder", "patienten"
+        ]
+        return row.split { !$0.isLetter }.filter(ordinary.contains).count >= 2
+    }
+
     /// A name, then a number, then a unit or a range.
-    private static func looksLikeResult(_ text: String) -> Bool {
-        let row = fold(text)
-        guard !["tel", "fax", "str.", "seite", "page", "geb.", "datum", "date", "uhr"].contains(where: row.contains) else { return false }
+    static func looksLikeResult(_ text: String) -> Bool {
+        let row = fold(text).trimmingCharacters(in: .whitespaces)
+        guard !["tel", "fax", "str.", "seite", "page", "geb.", "datum", "date", "uhr"].contains(where: row.contains), !isSentence(row) else { return false }
+        // The person's details, and tables that explain risk groups.
+        if row.firstMatch(of: #/\b(?:age|gender|collected|received|reported|registered)\b/#) != nil { return false }
+        if row.prefixMatch(of: #/(?:low|moderate|high|very|extreme|normal|mild|severe|premature|child|adult|newborn|markers of|decreased|increased|family|\d+[.)])\b/#) != nil { return false }
         return row.contains(#/[a-z]{3}.*\s[<>]?\s*\d+([.,]\d+)?\s.*(%|[a-z0-9\^]+\/[a-z0-9]+|\d\s*-\s*\d|[<>]\s*\d)/#)
     }
 
     /// Reads a row again after a person said which marker it is.
     static func parse(_ text: String, as marker: Marker, country: LabCountry) -> ParsedResult? {
+        if marker.system == .urine {
+            let line = ScannedLine(text: "\(marker.name)  \(text.components(separatedBy: "  ").dropFirst().joined(separator: "  "))")
+            return parseUrine(line, row: fold(line.text), commaDecimal: country.usesDecimalComma, names: nameIndex([marker]))
+        }
         guard let start = text.firstRange(of: #/\s[<>]?\s*\d/#)?.lowerBound else { return nil }
         return parse([ScannedLine(text: "\(marker.name)  \(text[start...].trimmingCharacters(in: .whitespaces))")], country: country, markers: [marker]).first
     }
 
     /// Infection tests often take two rows: "HCV, IgG  Non Reactive" and "HCV, IgG Test Value  0.0625".
     private static func merge(_ first: ParsedResult, _ second: ParsedResult) -> ParsedResult {
+        // A clean row beats one that was hard to make sense of.
+        if first.hasNumber, second.hasNumber, first.warning != nil, second.warning == nil, second.labRange != nil { return second }
         guard first.hasNumber != second.hasNumber else { return first }
         var result = first.hasNumber ? first : second
         let words = first.hasNumber ? second : first
@@ -119,8 +165,8 @@ enum LabParser {
         String(fold(text).map { "-–—,:()".contains($0) ? " " : $0 }).split(separator: " ").joined(separator: " ")
     }
 
-    /// The position after the name, or nil. One space in the name matches any gap in the row.
-    private static func find(_ needle: [Character], in text: [Character], skipping inBrackets: [Bool]? = nil) -> Int? {
+    /// Where the name starts and ends, or nil. One space in the name matches any gap in the row.
+    private static func find(_ needle: [Character], in text: [Character], skipping inBrackets: [Bool]? = nil) -> Range<Int>? {
         guard !needle.isEmpty else { return nil }
         // Very short names such as "K" or "Fe" only count at the start of the row.
         let starts = needle.count <= 2 ? 0..<min(1, text.count) : 0..<text.count
@@ -133,7 +179,7 @@ enum LabParser {
                 position += 1
                 if character == " " { while position < text.count, text[position] == " " { position += 1 } }
             }
-            if matched && (position == text.count || !(text[position].isLetter || text[position].isNumber)) { return position }
+            if matched && (position == text.count || !(text[position].isLetter || text[position].isNumber)) { return start..<position }
         }
         return nil
     }
@@ -144,13 +190,16 @@ enum LabParser {
     private static let otherThings = [
         "quotient", "verhaltnis", "ldl/hdl", "/hdl", "albumin/", "a/g", "/kreatinin", "/creatinin",
         "urin", "im harn", "i. harn", "stuhl", "stool", "liquor", "nucleated", "normoblast", "erythroblast",
-        "average glucose", "mittlere glucose", "mittlere glukose", "transferrin-rez", "transferrin rez", "transferrinrez", "transferrin receptor"
+        "transferrin-rez", "transferrin rez", "transferrinrez", "transferrin receptor"
     ]
 
-    private static func parseLine(_ line: ScannedLine, country: LabCountry, names: [Name]) -> ParsedResult? {
-        let row = fold(line.text).trimmingCharacters(in: .whitespaces)
-        guard !otherThings.contains(where: row.contains) else { return nil }
+    /// Markers that are a ratio of two others, whose names would else be taken for one of the two.
+    private static let ratios: Set<String> = ["inr", "p_lcr", "tc_hdl", "ldl_hdl", "bun_creatinine", "ag_ratio"]
+    /// Names that mean something else in many rows, so they only count with a fitting unit.
+    private static let vagueNames: Set<String> = ["protein", "pc"]
 
+    /// The longest known name in a row, and which of its characters are inside brackets.
+    private static func bestMatch(in row: String, names: [Name]) -> (name: Name, end: Int, inBrackets: [Bool])? {
         let characters = Array(row)
         let search = characters.map { "-–—,:()".contains($0) ? Character(" ") : $0 }
         var depth = 0
@@ -159,22 +208,36 @@ enum LabParser {
             if character == ")" { depth = max(0, depth - 1) }
             return depth > 0
         }
-        var match: (name: Name, end: Int)?
         // "MCV (Hk/Ery-Zahl)" is MCV: names inside brackets only count if there is no other.
-        for skipped in [inBrackets, nil] where match == nil {
-            for name in names {
-                if let end = find(name.characters, in: search, skipping: skipped) { match = (name, end); break }
-            }
+        for skipped in [inBrackets, nil] {
+            let found = names.compactMap { name in find(name.characters, in: search, skipping: skipped).map { (name: name, place: $0) } }
+            guard let first = found.min(by: { $0.place.lowerBound < $1.place.lowerBound }) else { continue }
+            // Behind the result come the range and the method, as in "Urea  30  mg/dL  15-40  UV-GLDH".
+            var limit = first.place.upperBound
+            while limit < search.count, !(search[limit].isNumber && !search[limit - 1].isLetter && !search[limit - 1].isNumber) { limit += 1 }
+            // They are sorted by length already.
+            if let best = found.first(where: { $0.place.lowerBound < limit }) { return (best.name, best.place.upperBound, inBrackets) }
         }
-        guard let match else { return nil }
+        return nil
+    }
+
+    private static func parseLine(_ line: ScannedLine, country: LabCountry, commaDecimal: Bool, names: [Name]) -> ParsedResult? {
+        let row = fold(line.text).trimmingCharacters(in: .whitespaces)
+        let characters = Array(row)
+        let search = characters.map { "-–—,:()".contains($0) ? Character(" ") : $0 }
+        guard let match = bestMatch(in: row, names: names) else { return nil }
+        let inBrackets = match.inBrackets
+        if !ratios.contains(match.name.markers[0].id), otherThings.contains(where: row.contains) { return nil }
+        // Proteins of the clotting system.
+        if row.firstMatch(of: #/\bprotein\s+[cs]\b/#) != nil { return nil }
         // "HCV, IgG" and "Rubella IgG" are antibodies against one germ, not total IgG.
         if ["igg", "iga", "igm", "ige"].contains(match.name.markers[0].id) {
             let words = String(search[..<match.end]).split(separator: " ").filter { $0.contains(where: \.isLetter) }
             let before = words.dropLast(String(match.name.characters).split(separator: " ").count)
-            guard before.allSatisfy({ ["total", "serum", "s", "gesamt", "quantitative"].contains($0) }) else { return nil }
+            guard before.allSatisfy({ ["total", "serum", "s", "gesamt", "quantitative", "immunoglobulin", "immunoglobulins", "immunglobulin", "immunglobuline"].contains($0) }) else { return nil }
         }
         // Whole word only, as "Filtrationsrate" and "Konzentration" contain it too. INR is itself a ratio.
-        if match.name.markers[0].id != "inr", row.firstMatch(of: #/\bratio\b/#) != nil { return nil }
+        if !ratios.contains(match.name.markers[0].id), row.firstMatch(of: #/\bratio\b/#) != nil { return nil }
 
         var rest = String(characters[match.end...]).split(separator: " ", omittingEmptySubsequences: false)
             .map(repairUnit).joined(separator: " ")
@@ -199,7 +262,7 @@ enum LabParser {
             rest = String(rest[group.range.upperBound...])
         }
         if let generation = rest.prefixMatch(of: #/\D*\d\.?\s*gen[a-z]*\.?/#) { rest = String(rest[generation.range.upperBound...]) }
-        let rangeFirst = splitLeadingRange(from: rest, commaDecimal: country.usesDecimalComma)
+        let rangeFirst = splitLeadingRange(from: rest, commaDecimal: commaDecimal)
         if let rangeFirst {
             leadingUnit += " " + rangeFirst.before
             rest = rangeFirst.rest
@@ -209,8 +272,14 @@ enum LabParser {
             leadingUnit += " " + String(unit.output.1)
             rest = String(rest[unit.range.upperBound...])
         }
-        let found = rest.firstMatch(of: #/([<>≤≥]?)\s*(\d+(?:[.,]\d+)*)/#)
-        let wording = Finding.applies(to: match.name.markers[0].id) ? Finding.first(in: rest) : nil
+        // A digit behind a letter belongs to a name, as in "HbA1c".
+        let found = rest.matches(of: #/([<>≤≥]?)\s*(\d+(?:[.,]\d+)*)/#).first { number in
+            let start = number.output.2.startIndex
+            return start == rest.startIndex || !rest[rest.index(before: start)].isLetter
+        }
+        var wording = Finding.applies(to: match.name.markers[0].id) ? Finding.first(in: rest) : nil
+        // In "0.02  IU/mL  < 1.0 Non Reactive" the word explains the limit, not the result.
+        if let start = wording?.start, let found, found.range.upperBound <= start, rest[found.range.upperBound..<start].contains(where: \.isNumber) { wording = nil }
         // "Non Reactive" alone, or "Non Reactive  < 0.90", where the number is only the limit.
         if let wording, found == nil || (wording.start < found!.range.lowerBound && !found!.output.1.isEmpty) {
             guard Finding.isResultRow(rest) else { return nil }
@@ -221,11 +290,10 @@ enum LabParser {
         }
         guard let number = found else { return nil }
         let digits = String(number.output.2)
-        guard let value = Num.parse(digits, commaDecimal: country.usesDecimalComma) else { return nil }
+        guard let value = Num.parse(digits, commaDecimal: commaDecimal) else { return nil }
         let tail = String(rest[number.range.upperBound...])
         leadingUnit += " " + String(rest[..<number.range.lowerBound])
 
-        let commaDecimal = country.usesDecimalComma
         let (rangeAfter, unitText) = splitRange(from: tail, commaDecimal: commaDecimal)
         let printedRange = rangeFirst?.range ?? rangeAfter
 
@@ -250,6 +318,7 @@ enum LabParser {
             }
         }
         if chosen == nil {
+            if vagueNames.contains(String(match.name.characters)) { return nil }
             // A sentence about the test, such as "HIV may take up to 6 weeks to show".
             if Finding.applies(to: match.name.markers[0].id) && !Finding.isResultRow(rest) { return nil }
             // Without a unit, prefers one that gives a believable value, and always asks.
@@ -268,7 +337,7 @@ enum LabParser {
         }
         if rangeFirst?.isOneSided == true { warning = tr("Check which number is the result") }
         if !number.output.1.isEmpty { warning = tr("Printed as \(String(number.output.1))\(String(digits))") }
-        if country.usesDecimalComma && !digits.contains(",") && Num.looksLikeThousands(digits, separator: ".") {
+        if commaDecimal && !digits.contains(",") && Num.looksLikeThousands(digits, separator: ".") {
             warning = tr("\(String(digits)) could mean thousands")
         }
         if let found = problem(chosen.unit.toBase(amount), for: chosen.marker) { warning = found }
@@ -416,7 +485,8 @@ enum LabParser {
             // "1000/ul" must not match inside "11000/ul". A percent sign may follow letters, as in "Vol%".
             let clearBefore = start == 0 || needle == ["%"]
                 || !(text[start - 1].isLetter || (needle[0].isNumber && text[start - 1].isNumber))
-            let clearAfter = end == text.count || !text[end].isLetter
+            // Nor does a percent sign before the method: "%  HPLC".
+            let clearAfter = end == text.count || needle == ["%"] || !text[end].isLetter
             return clearBefore && clearAfter
         }
     }
@@ -443,6 +513,10 @@ enum LabParser {
         func number(_ text: Substring) -> Double? { Num.parse(String(text), commaDecimal: commaDecimal) }
         func without(_ part: Range<String.Index>) -> String { tail[..<part.lowerBound] + " " + tail[part.upperBound...] }
 
+        // "< 1-2" means up to 2.
+        if let match = tail.firstMatch(of: #/<\s*\d+(?:[.,]\d+)*\s*-\s*(\d+(?:[.,]\d+)*)/#), let high = number(match.output.1) {
+            return (ValueRange(low: nil, high: high), without(match.range))
+        }
         if let match = tail.firstMatch(of: #/(\d+(?:[.,]\d+)*)\s*(?:-|–|—|bis|to)\s*(\d+(?:[.,]\d+)*)/#),
            let low = number(match.output.1), let high = number(match.output.2) {
             return (low < high ? ValueRange(low: low, high: high) : nil, without(match.range))
@@ -454,5 +528,108 @@ enum LabParser {
             return (ValueRange(low: low, high: nil), without(match.range))
         }
         return (nil, tail)
+    }
+
+    /// Picks the range that means "normal" for this person if the report prints several.
+    private static func chooseRange(_ result: inout ParsedResult, row: String, below: [String], sex: Sex?, commaDecimal: Bool) {
+        let normal = #/\b(?:normal|sufficien|desirable|optimal|adequate|adults?\b|erwachsene|ausreichend|optimum|non[\s\-]*reactive|negativ)/#
+        let other = #/\b(?:deficien|insufficien|pre[\s\-]*diabet|diabet|borderline|high\b(?!\s*perf)|low\b(?!\s*dens)|abnormal|toxi|risk|elevated|mangel|erhoht|newborn|infant|infent|child|cord|near)/#
+        /// The printed ranges of a row with the words before and after each.
+        func parts(_ text: String) -> [(range: ValueRange, before: String, after: String)] {
+            let pattern = #/(?:[<>]\s*=?\s*)?\d+(?:[.,]\d+)*(?:\s*(?:-|bis|to)\s*\d+(?:[.,]\d+)*)?/#
+            let found = text.matches(of: pattern).filter { $0.output.contains { "<>-".contains($0) } || $0.output.contains("to") || $0.output.contains("bis") }
+            return found.enumerated().compactMap { index, match in
+                guard let range = splitRange(from: String(match.output), commaDecimal: commaDecimal).range else { return nil }
+                let start = index == 0 ? text.startIndex : found[index - 1].range.upperBound
+                let end = index + 1 < found.count ? found[index + 1].range.lowerBound : text.endIndex
+                // A unit may stand between the range and its label. The method comes later.
+                let words = text[match.range.upperBound..<end].split(separator: " ").filter { !$0.contains("/") && !$0.contains("%") }
+                return (range, String(text[start..<match.range.lowerBound]), words.prefix(3).joined(separator: " "))
+            }
+        }
+        func sexes(_ text: String) -> Sex? {
+            if text.firstMatch(of: #/(?:\b(?:female|females|women|woman|frauen|weiblich)\b|\b[fw]\s*:)/#) != nil { return .female }
+            if text.firstMatch(of: #/(?:\b(?:male|males|men|man|manner|mannlich)\b|\bm\s*:)/#) != nil { return .male }
+            return nil
+        }
+        // Only what follows the result, so its own digits are never part of a range.
+        let own = parts(row).filter { part in result.labRange.map { part.range == $0 } ?? false }
+        // Printed in another way ("bis 100") or converted to another unit, so there is nothing to choose from.
+        if result.labRange != nil, own.isEmpty { return }
+        let mine = result.labRange == nil ? [] : own.prefix(1) + parts(row).drop { part in part.range != result.labRange! }.dropFirst()
+        let all = mine + below.flatMap(parts)
+
+        let bySex = all.compactMap { part in sexes(part.before).map { (sex: $0, range: part.range) } }
+        if let sex, !bySex.isEmpty, mine.isEmpty || sexes(mine[0].before) != nil {
+            // The range for men says nothing about a woman, so the app's own one is used then.
+            result.labRange = bySex.first { $0.sex == sex }?.range
+            return
+        }
+        if let first = mine.first, first.after.prefixMatch(of: normal) != nil || first.after.firstMatch(of: other) == nil { return }
+        result.labRange = all.first { $0.after.prefixMatch(of: normal) != nil }?.range
+    }
+
+    // MARK: Urine
+
+    /// Urine shares many names with blood, such as protein and bilirubin, so its rows are only read below such a heading.
+    private static func startsUrine(_ row: String) -> Bool {
+        row.split(separator: " ").count <= 14 && !isSentence(row) && row.firstMatch(
+            of: #/\b(?:urine\s+(?:examination|routine|analysis|r\/?e\b|microscopy|complete|report)|(?:complete|routine)\s+urine|urinalysis|urin[\s\-]?(?:status|sediment|stix|teststreifen|streifentest|analyse)|harn(?:status|sediment|teststreifen|analyse))/#) != nil
+    }
+
+    private static func endsUrine(_ row: String) -> Bool {
+        row.firstMatch(of: #/department\s+of\s+(?!clinical\s+path)|\b(?:serum|plasma|edta|whole\s+blood|haematology|hematology|hamatologie|biochemistry|klinische\s+chemie|blutbild|blood\s+count|end\s+of\s+report)\b/#) != nil
+    }
+
+    private static func parseUrine(_ line: ScannedLine, row: String, commaDecimal: Bool, names: [Name]) -> ParsedResult? {
+        guard let match = bestMatch(in: row, names: names) else { return nil }
+        let marker = match.name.markers[0]
+        let characters = Array(row)
+        // The name comes first in a result row.
+        guard characters[..<match.end].filter({ $0 == " " }).count <= 5 else { return nil }
+        var rest = String(characters[match.end...])
+        // "(1:20 dilution)" is part of the name, "( 6.0 )" is a result.
+        if let note = rest.prefixMatch(of: #/\s*\([^()]*[a-z][^()]*\)/#) { rest = String(rest[note.range.upperBound...]) }
+
+        if marker.isDescribed {
+            // The original letters, if folding kept their number.
+            let printed = Array(line.text.trimmingCharacters(in: .whitespaces))
+            let source = printed.count == characters.count ? String(printed[match.end...]) : rest
+            let cells = source.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters)).components(separatedBy: "  ").map { $0.trimmingCharacters(in: .whitespaces) }
+            guard let first = cells.first(where: { $0.contains(where: \.isLetter) }) else { return nil }
+            let words = first.split(separator: " ").prefix(3).joined(separator: " ").lowercased()
+            return ParsedResult(markerID: marker.id, value: 0, unit: marker.baseUnit.symbol, warning: line.confidence < 0.5 ? tr("Hard to read") : nil,
+                                hasNumber: false, text: words.prefix(1).uppercased() + words.dropFirst())
+        }
+
+        let number = rest.firstMatch(of: #/([<>]?)\s*(\d+(?:[.,]\d+)*)/#)
+        if Finding.applies(to: marker.id), let word = Finding.firstInUrine(rest), number == nil || word.start < number!.range.lowerBound {
+            return ParsedResult(markerID: marker.id, value: 0, unit: marker.baseUnit.symbol, warning: line.confidence < 0.5 ? tr("Hard to read") : nil,
+                                finding: word.finding, hasNumber: false)
+        }
+        guard let number, var value = Num.parse(String(number.output.2), commaDecimal: commaDecimal) else { return nil }
+        var tail = String(rest[number.range.upperBound...])
+        var text: String?
+        // Cells are counted in several places, so the result itself is a range: "0-1/hpf". Its upper end is compared.
+        if marker.baseUnit.symbol == "/HPF", let upper = tail.prefixMatch(of: #/\s*-\s*(\d+)(?![\d.,])/#), let high = Num.parse(String(upper.output.1), commaDecimal: commaDecimal) {
+            text = "\(number.output.2)-\(upper.output.1)"
+            value = high
+            tail = String(tail[upper.range.upperBound...])
+        }
+        let (range, unitText) = splitRange(from: tail, commaDecimal: commaDecimal)
+        var warning: String?
+        let unit: UnitOption
+        if let printed = findUnit(for: marker, in: unitText) {
+            unit = printed
+        } else {
+            unit = marker.units.first { !isUnlikely($0.toBase(value), for: marker) } ?? marker.baseUnit
+            if !["u_sg", "u_ph"].contains(marker.id), marker.units.count > 1 { warning = tr("The unit was not readable") }
+        }
+        if let found = problem(unit.toBase(value), for: marker) { warning = found }
+        if line.confidence < 0.5 { warning = tr("Hard to read") }
+        var result = ParsedResult(markerID: marker.id, value: value, unit: unit.symbol, labRange: range, warning: warning)
+        result.bound = Bound(rawValue: String(number.output.1))
+        result.text = text
+        return result
     }
 }

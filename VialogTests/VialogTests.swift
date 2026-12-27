@@ -522,7 +522,7 @@ final class LabParserTests: XCTestCase {
         XCTAssertEqual(parse("Blood Urea Nitrogen 14 mg/dl", .india)?.markerID, "bun")
         XCTAssertEqual(parse("Glomeruläre Filtrationsrate 95 ml/min", .germany)?.markerID, "egfr")
         XCTAssertEqual(parse("INR 1,0", .germany), ParsedResult(markerID: "inr", value: 1, unit: "ratio"))
-        XCTAssertNil(parse("BUN/Creatinine Ratio 15", .india))
+        XCTAssertEqual(parse("BUN/Creatinine Ratio 15", .india)?.markerID, "bun_creatinine")
         XCTAssertNil(parse("Leukozyten im Urin 5 /µl", .germany))
     }
 
@@ -557,7 +557,8 @@ final class LabParserTests: XCTestCase {
 
     func testOtherTextIsIgnored() {
         XCTAssertNil(parse("Patient: Mustermann, geb. 01.01.1980", .germany))
-        XCTAssertNil(parse("LDL/HDL-Quotient  2,4", .germany))
+        XCTAssertEqual(parse("LDL/HDL-Quotient  2,4", .germany)?.markerID, "ldl_hdl")
+        XCTAssertNil(parse("Albumin/Creatinin-Quotient  12  mg/g  < 30", .germany))
     }
 
     func testColumnsBecomeRows() {
@@ -1381,6 +1382,187 @@ final class ComparisonTests: XCTestCase {
         let tsh = try XCTUnwrap(table.rows.first { $0.id == "tsh" })
         XCTAssertNil(tsh.cells[0])
         XCTAssertFalse(tsh.isEverOutside)
+    }
+}
+
+/// The layout of a long Indian hospital report. All values and names of people are made up.
+final class LongReportTests: XCTestCase {
+    struct Blood {
+        let cells: [String], id: String, value: Double, unit: String, low: Double?, high: Double?
+        init(_ cells: [String], _ id: String, _ value: Double, _ unit: String, _ low: Double?, _ high: Double?) {
+            (self.cells, self.id, self.value, self.unit, self.low, self.high) = (cells, id, value, unit, low, high)
+        }
+    }
+
+    struct Urine {
+        let cells: [String], id: String, finding: Finding?, text: String?, value: Double?
+        init(_ cells: [String], _ id: String, _ finding: Finding?, _ text: String?, _ value: Double?) {
+            (self.cells, self.id, self.finding, self.text, self.value) = (cells, id, finding, text, value)
+        }
+    }
+
+    /// Result, unit and range as printed, and what the app should read.
+    static let blood: [Blood] = [
+        Blood(["IMMUNOGLOBULIN IgG", "1111", "mg/dL", "650-1500 mg/dL", "TURBIDOMETRIC"], "igg", 1111, "mg/dL", 650, 1500),
+        Blood(["Creatinine", "0.81", "mg/dL", "Male 0.6-1.4", "MODIFIED JAFFES"], "creatinine", 0.81, "mg/dL", 0.6, 1.4),
+        Blood(["e-GFR (Estimated Glomerular Filtration", "101", "mL/min/1.73m2", "≥ 90 Normal or high", "CALCULATED"], "egfr", 101, "mL/min", 90, nil),
+        Blood(["Transferrin Saturation %", "33.3", "%", "15-50", "CALCULATED"], "tsat", 33.3, "%", 15, 50),
+        Blood(["TIBC (total Iron Binding Capacity)", "333", "µg/dl", "250-400", "COLORIMETRIC"], "tibc", 333, "µg/dL", 250, 400),
+        Blood(["Glycosylated Haemoglobin (HbA1c)", "5.1", "%", "4.2 -5.60", "HPLC (NGSP)"], "hba1c", 5.1, "%", 4.2, 5.6),
+        Blood(["Estimated Average Glucose (eAG)", "100", "mg/dl"], "eag", 100, "mg/dL", nil, nil),
+        Blood(["Urea", "22.2", "mg/dL", "<50 Years 12-42", "UV-GLDH KINETIC"], "urea", 22.2, "mg/dL", 12, 42),
+        Blood(["BUN / Creatinine Ratio", "12.8", "10.1-20.2", "CALCULATED"], "bun_creatinine", 12.8, "ratio", 10.1, 20.2),
+        Blood(["Uric Acid", "5.5", "mg/dL", "Serum-3.3-7.1", "URICASE"], "uric_acid", 5.5, "mg/dL", 3.3, 7.1),
+        Blood(["Protein", "7.1", "g/dL", "6.1-8.1", "BIURET"], "protein", 7.1, "g/dL", 6.1, 8.1),
+        Blood(["Globulin", "2.6", "gm/dL", "2.1-3.6", "CALCULATED"], "globulin", 2.6, "g/dL", 2.1, 3.6),
+        Blood(["A:G Ratio", "1.7", "1.1-2.1", "CALCULATED"], "ag_ratio", 1.7, "ratio", 1.1, 2.1),
+        Blood(["HDL Cholesterol (Good Cholesterol)", "55", "mg/dL", "38.0-62.0", "DIRECT"], "hdl", 55, "mg/dL", 38, 62),
+        Blood(["TC / HDL Cholesterol Ratio", "4.4", "1-5", "CALCULATED"], "tc_hdl", 4.4, "ratio", 1, 5),
+        Blood(["LDL / HDL Ratio", "1.9", "< 3.6", "CALCULATED"], "ldl_hdl", 1.9, "ratio", nil, 3.6),
+        Blood(["PC", "97.00", "%", "MECHANICAL"], "pt_percent", 97, "%", nil, nil),
+        Blood(["PTT (Partial Thromboplastin Time),", "31.00", "Secs", "MECHANICAL"], "aptt", 31, "s", nil, nil),
+        Blood(["Polymorphs (Neutrophils )", "55", "%", "42-72", "DC DETECTION"], "neutrophils_pct", 55, "%", 42, 72),
+        Blood(["Lymphocytes", "33", "%", "22-42", "DC DETECTION"], "lymphocytes_pct", 33, "%", 22, 42),
+        Blood(["Basophils", "1", "%", "< 1-2", "DC DETECTION"], "basophils_pct", 1, "%", nil, 2),
+        Blood(["RDW-SD", "44", "fL", "36-52", "CALCULATED"], "rdw_sd", 44, "fL", 36, 52),
+        Blood(["Platelet Count", "2.22", "LACS/cu mm", "1.4-4.2", "DC DETECTION"], "platelets", 2.22, "lakh/µL", 1.4, 4.2),
+        Blood(["P-LCR (Platelet Large Cell Ratio)", "22", "%", "12-44", "CALCULATED"], "p_lcr", 22, "%", 12, 44),
+        Blood(["PCT (Platelet Hematocrit)", "0.222", "%", "0.110-0.280", "PULSE HEIGHT"], "plateletcrit", 0.222, "%", 0.11, 0.28),
+        Blood(["PCV (HCT)", "44.4", "%", "38-52", "RBC PULSE LIGHT"], "hematocrit", 44.4, "%", 38, 52),
+        Blood(["T3, Total (tri-iodothyronine)", "111", "ng/dl", "70.5–200.5", "CLIA"], "t3", 111, "ng/dL", 70.5, 200.5),
+        Blood(["TSH (Thyroid Stimulating Hormone)", "2.345", "µIU/mL", "0.3 - 5.0", "CLIA"], "tsh", 2.345, "mIU/L", 0.3, 5),
+        Blood(["HBsAg Australia Antigen", "0.22", "IU/mL", "<1.1 Non Reactive", "CLIA"], "hbsag_iu", 0.22, "IU/mL", nil, 1.1)
+    ]
+
+    static let urine: [Urine] = [
+        Urine(["Color", "PALE YELLOW", "Pale Yellow", "VISUAL"], "u_color", nil, "Pale yellow", nil),
+        Urine(["Specific Gravity", "1.015", "1.003-1.033", "PKA CHANGE"], "u_sg", nil, nil, 1.015),
+        Urine(["Reaction PH", "Acidic ( 6.5 )", "4.5-8.0", "DOUBLE INDICATOR"], "u_ph", nil, nil, 6.5),
+        Urine(["Appearance", "CLEAR"], "u_appearance", nil, "Clear", nil),
+        Urine(["Protein", "ABSENT", "mg %", "< 11 Absent", "TETRA"], "u_protein", .nonReactive, nil, nil),
+        Urine(["Sugar", "PRESENT (++)", "gms%", "< 0.2 (+)", "GLUCOSE OXIDASE"], "u_glucose", .reactive, nil, nil),
+        Urine(["Ketone.", "TRACE", "mmol/L", "0.4 (Trace)", "ROTHERAS"], "u_ketones", .borderline, nil, nil),
+        Urine(["Bilirubin", "ABSENT", "ABSENT", "DIAZONIUM SALT"], "u_bilirubin", .nonReactive, nil, nil),
+        Urine(["Urobilinogen(1:20 dilution)", "ABSENT", "ABSENT", "EHRLICHS"], "u_urobilinogen", .nonReactive, nil, nil),
+        Urine(["Blood", "ABSENT", "ABSENT", "BENZIDINE"], "u_blood", .nonReactive, nil, nil),
+        Urine(["Epithelial cells", "2-3/h.p.f", "cells/hpf", "0.0-5.0", "MICROSCOPY"], "u_epithelial", nil, "2-3", 3),
+        Urine(["RBCs", "ABSENT", "RBC/hpf", "0.0-2.0", "MICROSCOPY"], "u_rbc", .nonReactive, nil, nil),
+        Urine(["Cast", "ABSENT", "ABSENT", "MICROSCOPY"], "u_casts", .nonReactive, nil, nil)
+    ]
+
+    /// Pages of explanations around the results.
+    private static let notes = [
+        "Age/Gender : 38 Y 4 M / Male  Collected : 04/Nov/2026 08:30AM", "Test Name  Result  Unit  Bio. Ref. Interval  Method",
+        "HbA1c levels of 6.5 % are used for the diagnosis, and the values should be below 7.0 % in most patients.",
+        "The fibrinogen is raised in patients with levels above 400 mg/dl", "Low  <100  <130", "Very High  <70  <100", "Control Value  29.00  Secs  29 Sec.  MECHANICAL"
+    ]
+
+    static var rows: [String] {
+        var rows = notes
+        rows += blood.map { $0.cells.joined(separator: "  ") }
+        rows += ["Vitamin D(25 hydroxy)  44.4  ng/ml  0-20 Deficiency  CLIA", "Sample:Serum  20-30 Insufficiency", "30-100 Sufficiency", "> 100 Toxicity"]
+        rows += notes
+        rows += ["DEPARTMENT OF CLINICAL PATHOLOGY", "COMPLETE URINE EXAMINATION (CUE), URINE"]
+        rows += urine.map { $0.cells.joined(separator: "  ") }
+        rows += ["DEPARTMENT OF BIOCHEMISTRY", "Bilirubin (Total)  0.66  mg/dL  0-1.1  DIAZO"]
+        return rows
+    }
+
+    private func check(_ read: (results: [ParsedResult], unread: [String]), file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(read.unread, [], file: file, line: line)
+        var expected = Self.blood.map(\.id)
+        expected.append("vitamin_d")
+        expected += Self.urine.map(\.id)
+        expected.append("bilirubin")
+        XCTAssertEqual(read.results.map(\.markerID), expected, file: file, line: line)
+        let found = Dictionary(read.results.map { ($0.markerID, $0) }, uniquingKeysWith: { first, _ in first })
+        for row in Self.blood {
+            XCTAssertEqual(found[row.id]?.value, row.value, row.id, file: file, line: line)
+            XCTAssertEqual(found[row.id]?.unit, row.unit, row.id, file: file, line: line)
+            XCTAssertEqual(found[row.id]?.labRange, row.low == nil && row.high == nil ? nil : ValueRange(low: row.low, high: row.high), row.id, file: file, line: line)
+            XCTAssertNil(found[row.id]?.warning, row.id, file: file, line: line)
+            XCTAssertNil(found[row.id]?.finding, row.id, file: file, line: line)
+        }
+        XCTAssertEqual(found["vitamin_d"]?.labRange, ValueRange(low: 30, high: 100), file: file, line: line)
+        for row in Self.urine {
+            XCTAssertEqual(found[row.id]?.finding, row.finding, row.id, file: file, line: line)
+            XCTAssertEqual(found[row.id]?.text, row.text, row.id, file: file, line: line)
+            XCTAssertEqual(found[row.id]?.hasNumber, row.value != nil, row.id, file: file, line: line)
+            if let value = row.value { XCTAssertEqual(found[row.id]?.value, value, row.id, file: file, line: line) }
+        }
+    }
+
+    func testEveryRowIsRead() {
+        for country in LabCountry.allCases {
+            check(LabParser.read(Self.rows.map { ScannedLine(text: $0) }, country: country, sex: .male, markers: Catalog.markers))
+        }
+    }
+
+    func testRangeFitsTheSex() {
+        func range(_ rows: [String], _ sex: Sex) -> ValueRange? {
+            LabParser.parse(rows.map { ScannedLine(text: $0) }, country: .india, sex: sex).first?.labRange
+        }
+        XCTAssertEqual(range(["Creatinine  0.81  mg/dL  Male 0.6-1.4"], .male), ValueRange(low: 0.6, high: 1.4))
+        // The app's own range is used instead.
+        XCTAssertNil(range(["Creatinine  0.81  mg/dL  Male 0.6-1.4"], .female))
+        let both = ["Haemoglobin  14.1  g/dl  Male : 13.1-17.1", "Female : 12.1-15.1"]
+        XCTAssertEqual(range(both, .male), ValueRange(low: 13.1, high: 17.1))
+        XCTAssertEqual(range(both, .female), ValueRange(low: 12.1, high: 15.1))
+    }
+
+    func testUrineIsNeverTakenForBlood() {
+        let urine = ["COMPLETE URINE EXAMINATION", "Protein  25  mg/dl", "Glucose  Negative", "RBC  0-1/hpf"]
+        XCTAssertEqual(LabParser.parse(urine.map { ScannedLine(text: $0) }, country: .india).map(\.markerID), ["u_protein", "u_glucose", "u_rbc"])
+        XCTAssertFalse(LabParser.parse([ScannedLine(text: "Protein  7.1  g/dL  6.1-8.1")], country: .india).contains { $0.markerID.hasPrefix("u_") })
+    }
+
+    /// A PDF from a lab's computer holds the letters themselves, so they are taken from there.
+    @MainActor
+    func testTextInsideAPDF() async throws {
+        let bounds = CGRect(x: 0, y: 0, width: 595, height: 842)
+        let rows = Self.rows
+        let data = UIGraphicsPDFRenderer(bounds: bounds).pdfData { context in
+            for start in stride(from: 0, to: rows.count, by: 38) {
+                context.beginPage()
+                for (index, row) in rows[start..<min(start + 38, rows.count)].enumerated() {
+                    let cells = row.components(separatedBy: "  ")
+                    let columns: [CGFloat] = cells.count > 1 ? [30, 250, 320, 390, 495] : [30]
+                    for (cell, x) in zip(cells, columns) {
+                        (cell as NSString).draw(at: CGPoint(x: x, y: 40 + CGFloat(index) * 20), withAttributes: [.font: UIFont.systemFont(ofSize: 8), .foregroundColor: UIColor.black])
+                    }
+                }
+            }
+        }
+        let page = try XCTUnwrap(PDFDocument(data: data)?.page(at: 0))
+        let text = ReportScanner.textRows(of: page)
+        print("PDFTEXT", text.map(\.text))
+        XCTAssertTrue(ReportLayout.isReadable(text))
+        let scan = try await ReportScanner.read([.file(data)])
+        check(LabParser.read(scan.lines, country: .germany, sex: .male, markers: Catalog.markers))
+    }
+
+    func testPrintedTextIsKept() throws {
+        let counted = try XCTUnwrap(LabParser.parse(["URINE EXAMINATION", "Pus cells  0-2/hpf", "Color  Straw"].map { ScannedLine(text: $0) }, country: .india).first)
+        var draft = DraftResult(counted)
+        XCTAssertEqual(draft.result()?.valueText, "0-2")
+        XCTAssertEqual(draft.result()?.value, 2)
+        draft.value = "4"
+        draft.text = nil
+        XCTAssertEqual(draft.result()?.valueText, "4")
+        let color = DraftResult(LabResult(markerID: "u_color", value: 0, unit: "text", isWordOnly: true, text: "Straw"))
+        XCTAssertEqual(color.result()?.isWordOnly, true)
+        XCTAssertEqual(color.result()?.text, "Straw")
+        let marker = try XCTUnwrap(Catalog.byID["u_color"])
+        let profile = Profile(name: "Alex", sex: .male, birthDate: .distantPast)
+        XCTAssertEqual(Evaluation.of(try XCTUnwrap(color.result()), marker: marker, profile: profile, date: .now).text(in: marker.baseUnit), "Straw")
+    }
+
+    func testWordsBecomeCells() {
+        func word(_ text: String, _ x: CGFloat, _ width: CGFloat, _ y: CGFloat = 100) -> ReportLayout.Piece { .init(text: text, confidence: 1, box: CGRect(x: x, y: y, width: width, height: 10)) }
+        let words = [word("Uric", 10, 18), word("Acid", 31, 20), word("Acid", 31.4, 20), word("5.5", 200, 15), word("mg/dL", 260, 30), word("Urea", 10, 20, 80)]
+        XCTAssertEqual(ReportLayout.rows(fromWords: words).map(\.text), ["Uric Acid  5.5  mg/dL", "Urea"])
+        XCTAssertFalse(ReportLayout.isReadable([ScannedLine(text: String(repeating: "\u{FFFD}", count: 200))]))
+        XCTAssertFalse(ReportLayout.isReadable([]))
     }
 }
 

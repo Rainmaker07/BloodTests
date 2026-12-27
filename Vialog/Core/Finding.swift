@@ -13,10 +13,21 @@ enum Finding: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Urine is described with other words than an infection test.
+    func label(for markerID: String) -> String {
+        guard markerID.hasPrefix("u_") else { return label }
+        switch self {
+        case .nonReactive: return tr("Not found")
+        case .borderline: return tr("Trace")
+        case .reactive: return tr("Found")
+        }
+    }
+
     /// Tests where a reactive result needs attention.
-    private static let concerning: Set<String> = ["hcv_ab", "hbsag", "hiv_screen", "syphilis_ab"]
+    private static let concerning: Set<String> = ["hcv_ab", "hbsag", "hiv_screen", "syphilis_ab", "hbsag_iu",
+        "u_protein", "u_glucose", "u_ketones", "u_bilirubin", "u_bile_salts", "u_bile_pigments", "u_urobilinogen", "u_nitrite", "u_blood", "u_leukocyte_esterase", "u_rbc", "u_wbc"]
     /// Tests where it can simply mean protection or past contact, so it is never colored as a problem.
-    private static let neutral: Set<String> = ["hbs_ab", "hbc_ab", "rubella_igg"]
+    private static let neutral: Set<String> = ["hbs_ab", "hbc_ab", "rubella_igg", "u_epithelial", "u_casts", "u_crystals", "u_other"]
 
     static func applies(to markerID: String) -> Bool { concerning.contains(markerID) || neutral.contains(markerID) }
 
@@ -37,6 +48,15 @@ enum Finding: String, Codable, CaseIterable, Identifiable {
         }
         let unclear = ["borderline", "grenzwertig", "equivocal", "indeterminate", "gray", "grey"].contains { word.hasPrefix($0) }
         return (unclear ? .borderline : .reactive, found.lowerBound)
+    }
+
+    /// The words and plus signs of a urine test, in folded text.
+    static func firstInUrine(_ text: String) -> (finding: Finding, start: String.Index)? {
+        let pattern = #"(?<![a-z0-9])(?:(absent|nil|none|neg(?:ativ|ative)?|normal|not\s+(?:detected|seen|found)|nicht\s+nachweisbar|keine?)(?![a-z])|(traces?(?![a-z])|spur(?:en)?(?![a-z])|\+\s*/\s*-|\+-|\(\+\)|occasional(?![a-z]))|((?:present|pos(?:itiv|itive)?|detected|seen|found|few|many|moderate|plenty|vereinzelt|reichlich|massenhaft)(?![a-z])|[1-4]\s*\+|\+{1,4}))"#
+        guard let expression = try? NSRegularExpression(pattern: pattern),
+              let match = expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let place = Range(match.range, in: text) else { return nil }
+        let finding: Finding = match.range(at: 1).location != NSNotFound ? .nonReactive : match.range(at: 2).location != NSNotFound ? .borderline : .reactive
+        return (finding, place.lowerBound)
     }
 
     /// True for a result row, false for a sentence that explains the test.

@@ -86,7 +86,7 @@ struct ReportInfo: Equatable {
 
     // MARK: Place
 
-    private static let placeWords = ["labor", "diagnost", "klinik", "hospital", "clinic", "pathlab", "mvz", "medical cent", "gesundheitszentrum"]
+    private static let placeWords = ["labor", "diagnost", "klinik", "hospital", "clinic", "pathlab", "mvz", "medical cent", "gesundheitszentrum", "speciality lab", "specialty lab", "pathology lab"]
     private static let notPlaces = ["laborbefund", "laborbericht", "laborwert", "laboratory report", "laboratory test", "lab report", "clinical", "klinische", "department",
                                     "laborarzt", "labornummer", "laborparameter", "method", "befund", "www", "@", "http"]
 

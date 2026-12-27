@@ -8,8 +8,8 @@ mch|MCH|blood|pg;fmol*16.114|27-33||hbe;mean cell haemoglobin;mean corpuscular h
 mchc|MCHC|blood|g/dL;g/L*0.1;mmol/L*1.6114|32-36|g/L||Concentration of hemoglobin inside red cells.
 rdw|RDW|blood|%|11.5-14.5||rdw cv;evb;ery volumenverteilungsbreite;erythrozyten volumenverteilungsbreite;red cell distribution width;erythrozytenverteilungsbreite;ery verteilungsbreite;rdw c|How much red cells vary in size.
 wbc|White cells|blood|1000/µL;10⁹/L;/µL*0.001|4-11|10⁹/L|leukozyten;leukocytes;leucocytes;wbc;wbc count;white blood cells;white blood cell count;white cell count;total leucocyte count;total leukocyte count;tlc;leukos;leuko|Immune cells. Often raised by infection or inflammation.
-neutrophils|Neutrophils|blood|1000/µL;10⁹/L;/µL*0.001|1.8-7.5|10⁹/L|neutrophile;neutrophile granulozyten;neutrophil count;absolute neutrophil count|White cells that fight bacteria.
-neutrophils_pct|Neutrophils (share)|blood|%|40-75||neutrophils;neutrophile;neutrophile granulozyten;segmentkernige|Neutrophils as a share of white cells.
+neutrophils|Neutrophils|blood|1000/µL;10⁹/L;/µL*0.001|1.8-7.5|10⁹/L|neutrophile;neutrophile granulozyten;neutrophil count;absolute neutrophil count;polymorphs;polymorph|White cells that fight bacteria.
+neutrophils_pct|Neutrophils (share)|blood|%|40-75||neutrophils;neutrophile;neutrophile granulozyten;segmentkernige;polymorphs;polymorph;segmenters|Neutrophils as a share of white cells.
 lymphocytes|Lymphocytes|blood|1000/µL;10⁹/L;/µL*0.001|1-4|10⁹/L|lymphozyten;lymphocyte count;absolute lymphocyte count|White cells important against viruses.
 lymphocytes_pct|Lymphocytes (share)|blood|%|20-45||lymphocytes;lymphozyten|Lymphocytes as a share of white cells.
 monocytes|Monocytes|blood|1000/µL;10⁹/L;/µL*0.001|0.2-0.8|10⁹/L|monozyten;monocyte count;absolute monocyte count|White cells that clear debris and germs.
@@ -25,7 +25,7 @@ iron|Iron|blood|µg/dL;µmol/L*5.587|m:65-175;f:50-170|µmol/L|eisen;serum iron;
 ferritin|Ferritin|blood|µg/L;ng/mL|m:30-400;f18-49:15-200;f50-150:15-300||serum ferritin;ferritin i.s.|Reflects stored iron. Inflammation can raise it, so it is often read with CRP.
 transferrin|Transferrin|blood|mg/dL;g/L*100|200-360|g/L||The protein that carries iron.
 tsat|Transferrin saturation|blood|%|20-50||transferrinsättigung;iron saturation|How much of your transferrin is carrying iron.
-tibc|Iron-binding capacity|blood|µg/dL;µmol/L*5.587|250-450|µmol/L|tibc;total iron binding capacity;eisenbindungskapazität|How much iron your blood could carry.
+tibc|Iron-binding capacity|blood|µg/dL;µmol/L*5.587|250-450|µmol/L|tibc;total iron binding capacity;eisenbindungskapazität;total iron binding capacity (tibc)|How much iron your blood could carry.
 cholesterol|Total cholesterol|heart|mg/dL;mmol/L*38.67|-200|mmol/L|cholesterin;gesamtcholesterin;cholesterin gesamt;cholesterol;cholesterol total;serum cholesterol;ges. cholesterin;ges.cholesterin|All cholesterol together. LDL and HDL say more.
 ldl|LDL cholesterol|heart|mg/dL;mmol/L*38.67|-116|mmol/L|ldl;ldl cholesterin;cholesterin ldl;cholesterol ldl;ldl chol.;ldl chol;ldl direct|The automatic limit is the European goal for people at low heart risk. Your own target may be much lower.
 hdl|HDL cholesterol|heart|mg/dL;mmol/L*38.67|m:40-;f:50-|mmol/L|hdl;hdl cholesterin;cholesterin hdl;cholesterol hdl;hdl chol.;hdl chol|Low values are linked to higher heart risk.
@@ -50,13 +50,13 @@ alp|Alkaline phosphatase|liver|U/L;µkat/L*60|m:40-130;f:35-105||ap;alp;alkalisc
 bilirubin|Bilirubin, total|liver|mg/dL;µmol/L*0.05848|-1.2|µmol/L|bilirubin;bilirubin gesamt;gesamtbilirubin;total bilirubin;bilirubin total|A breakdown product of red cells.
 bilirubin_direct|Bilirubin, direct|liver|mg/dL;µmol/L*0.05848|-0.3|µmol/L|bilirubin direkt;direktes bilirubin;direct bilirubin;bilirubin direct;conjugated bilirubin|The part already processed by the liver.
 albumin|Albumin|liver|g/dL;g/L*0.1|3.5-5.2|g/L|serum albumin|The main blood protein, made in the liver.
-protein|Total protein|liver|g/dL;g/L*0.1|6.4-8.3|g/L|gesamteiweiß;gesamteiweiss;gesamtprotein;eiweiß gesamt;protein total;serum protein|All proteins in blood serum.
+protein|Total protein|liver|g/dL;g/L*0.1|6.4-8.3|g/L|gesamteiweiß;gesamteiweiss;gesamtprotein;eiweiß gesamt;protein total;serum protein;protein;proteins total;total proteins|All proteins in blood serum.
 globulin|Globulin|liver|g/dL;g/L*0.1|2-3.5|g/L|globulins;serum globulin|Proteins that include antibodies.
 ldh|LDH|liver|U/L;µkat/L*60|-250||lactate dehydrogenase;laktatdehydrogenase;ldh gesamt;ld|An enzyme in most tissues.
 amylase|Amylase|liver|U/L|28-100||alpha amylase;serum amylase|A digestive enzyme from pancreas and salivary glands.
 lipase|Lipase|liver|U/L|13-60||serum lipase|A digestive enzyme from the pancreas.
 creatinine|Creatinine|kidneys|mg/dL;µmol/L*0.01131|m:0.7-1.2;f:0.5-0.9|µmol/L|kreatinin;creatinin;krea;serum creatinine;kreatinin im serum|A waste product cleared by the kidneys. More muscle means higher values.
-egfr|eGFR|kidneys|mL/min|60-||gfr;gfr (ckd epi);egfr (ckd epi);egfr ckd epi;gfr ckd epi;egfr auf kreatinin bezogen;gfr auf kreatinin bezogen;egfr kreatinin;gfr kreatinin;egfr creatinine;egfr nach ckd epi;glomeruläre filtrationsrate|Estimated kidney filtering rate. Many labs flag anything below 90.
+egfr|eGFR|kidneys|mL/min|60-||gfr;gfr (ckd epi);egfr (ckd epi);egfr ckd epi;gfr ckd epi;egfr auf kreatinin bezogen;gfr auf kreatinin bezogen;egfr kreatinin;gfr kreatinin;egfr creatinine;egfr nach ckd epi;glomeruläre filtrationsrate;e gfr;estimated glomerular filtration rate;estimated glomerular filtration;estimated gfr|Estimated kidney filtering rate. Many labs flag anything below 90.
 urea|Urea|kidneys|mg/dL;mmol/L*6.006;BUN mg/dL*2.14|17-48|mmol/L|harnstoff;blood urea;serum urea|A waste product of protein. Urea nitrogen (BUN) is a different value with its own marker.
 bun|Urea nitrogen (BUN)|kidneys|mg/dL;mmol/L*2.801|7-20|mmol/L|bun;blood urea nitrogen;urea nitrogen;harnstoff n;harnstoff stickstoff|The nitrogen part of urea, often used in India and the US. About half the urea value in mg/dL.
 uric_acid|Uric acid|kidneys|mg/dL;µmol/L*0.01681|m:3.4-7;f:2.4-5.7|µmol/L|harnsäure;urate;serum uric acid;harnsaeure|High values can lead to gout.
@@ -69,7 +69,7 @@ t3|Total T3|thyroid|ng/dL;ng/mL*100;nmol/L*65.1|80-200|nmol/L|t3;t3 total;total 
 tpo|TPO antibodies|thyroid|IU/mL|-34||tpo ak;anti tpo;mak;tpo antikörper;tpo antibody|Raised in autoimmune thyroid disease. Limits depend on the test used.
 tgab|Thyroglobulin antibodies|thyroid|IU/mL|-115||tg ak;tak;anti tg;thyreoglobulin ak;anti thyroglobulin|Raised in autoimmune thyroid disease. Limits depend on the test used.
 trab|TSH receptor antibodies|thyroid|IU/L|-1.75||trak;trab;tsh rezeptor ak|Linked to Graves' disease.
-vitamin_d|Vitamin D (25-OH)|vitamins|ng/mL;nmol/L*0.4006|30-100|nmol/L|vitamin d;vitamin d3;vitamin d total;25 oh vitamin d;25 oh vitamin d3;25 (oh) vitamin d;25 hydroxy vitamin d;25 hydroxyvitamin d;25 oh d3;vitamin d 25 oh;vitamin d3 25 oh;vitamin d 25 hydroxy;vitamin d (25 oh);25 oh vit. d;vit. d;vit d;25 hydroxycholecalciferol;calcidiol|Many guidelines accept 20 ng/mL (50 nmol/L) as enough; others aim for 30.
+vitamin_d|Vitamin D (25-OH)|vitamins|ng/mL;nmol/L*0.4006|30-100|nmol/L|vitamin d;vitamin d3;vitamin d total;25 oh vitamin d;25 oh vitamin d3;25 (oh) vitamin d;25 hydroxy vitamin d;25 hydroxyvitamin d;25 oh d3;vitamin d 25 oh;vitamin d3 25 oh;vitamin d 25 hydroxy;vitamin d (25 oh);25 oh vit. d;vit. d;vit d;25 hydroxycholecalciferol;calcidiol;25 hydroxy vitamin d total|Many guidelines accept 20 ng/mL (50 nmol/L) as enough; others aim for 30.
 b12|Vitamin B12|vitamins|pg/mL;ng/L;pmol/L*1.355|200-900|ng/L|b12;vitamin b 12;cobalamin;cyanocobalamin;vit. b12;vit b12|Values between 200 and 300 can still hide a deficiency.
 holotc|Active B12 (holo-TC)|vitamins|pmol/L|50-||holotranscobalamin;holo tc;holo transcobalamin;active b12|The part of B12 your cells can use.
 folate|Folate|vitamins|ng/mL;µg/L;nmol/L*0.4413|4-|µg/L|folsäure;folic acid;serum folate;vitamin b9|Needed for cell growth and making blood[f:, and especially before and during pregnancy].
@@ -162,3 +162,31 @@ hbc_ab|Hepatitis B core antibodies|immune|S/CO;COI;index|||anti hbc;anti hbc tot
 hiv_screen|HIV screening test|immune|S/CO;COI;index|-1||hiv;human immunodeficiency virus;hiv 1/2;hiv 1/2 ag/ab;hiv 1+2;hiv 1 + 2;hiv 1&2;hiv 1 & 2;hiv 1 and 2;hiv 1 2;hiv i/ii;hiv i & ii;hiv ag/ab;hiv ag/ab combo;hiv combo;hiv duo;hiv suchtest;hiv screening;hiv test value;hiv antibody;hiv antikörper;anti hiv;anti hiv 1/2;anti hiv 1 & 2|Compares the sample with the test's cutoff. Below your lab's limit usually means non-reactive. A reactive result needs a second test to confirm it.
 syphilis_ab|Syphilis antibodies|immune|S/CO;COI;index|-1||syphilis antibody;syphilis antibodies;syphilis suchtest;treponema pallidum;treponema pallidum antibody;treponema pallidum antikörper;anti treponema pallidum|Compares the sample with the test's cutoff. It can stay reactive for life after treatment.
 rubella_igg|Rubella IgG|immune|IU/mL|||röteln igg;röteln igg antikörper;rubella igg antibody;rubella virus igg;rubella antibody igg|Shows protection against rubella. Limits depend on the test, so enter your lab's range.
+eag|Average glucose from HbA1c|sugar|mg/dL;mmol/L*18.016|-114|mmol/L|estimated average glucose;average glucose;eag;average blood glucose;mean plasma glucose;mittlere glucose;mittlere glukose|Worked out from HbA1c, to show it as a blood sugar value. It says the same as HbA1c.
+tc_hdl|Cholesterol/HDL ratio|heart|ratio|-5||tc / hdl cholesterol ratio;tc/hdl cholesterol ratio;tc / hdl ratio;tc/hdl ratio;tc/hdl;chol/hdl ratio;chol / hdl ratio;cholesterol/hdl ratio;cholesterol / hdl ratio;total cholesterol/hdl ratio;total cholesterol / hdl ratio;cholesterin/hdl quotient;chol/hdl quotient|Total cholesterol divided by HDL. LDL and non-HDL cholesterol say more.
+ldl_hdl|LDL/HDL ratio|heart|ratio|-3.5||ldl / hdl ratio;ldl/hdl ratio;ldl/hdl quotient;ldl/hdl;ldl / hdl;ldl hdl ratio;ldl hdl quotient;ldl / hdl quotient|LDL divided by HDL. LDL alone is the better guide for treatment.
+bun_creatinine|BUN/creatinine ratio|kidneys|ratio|10-20||bun / creatinine ratio;bun/creatinine ratio;bun creatinine ratio;bun / creatinine;bun/creatinine|Compares two waste products. It rises when you drink too little.
+ag_ratio|Albumin/globulin ratio|liver|ratio|1-2.2||a g ratio;a/g ratio;a / g ratio;a/g;albumin/globulin ratio;albumin / globulin ratio;albumin globulin ratio;albumin/globulin quotient|Compares the two main groups of blood proteins.
+p_lcr|Large platelets (share)|blood|%|13-43||p lcr;plcr;platelet large cell ratio|Larger platelets as a share of all. Limits depend on the analyser.
+pt_percent|Prothrombin concentration|clotting|%|||pc;prothrombin concentration;prothrombin time concentration;prothrombin activity;prothrombin index|Clotting compared with a normal sample. Labs work it out in different ways, so use the range on your report.
+hbsag_iu|Hepatitis B surface antigen (IU/mL)|immune|IU/mL|||hbsag;hbs ag;hbs antigen;hepatitis b surface antigen;australia antigen;hbsag australia antigen;hbsag quantitative|The amount of a virus protein. The limit depends on the test, so use the one on your report. A reactive result needs a second test to confirm it.
+u_color|Urine color|urine|text|||color;colour;farbe|Mostly shows how much you drank. Some foods and medicines change it.
+u_appearance|Urine clarity|urine|text|||appearance;clarity;transparency;turbidity;aussehen;trubung;klarheit|Clear or cloudy. Cloudy urine is often harmless.
+u_sg|Urine specific gravity|urine|SG;g/L*0.001|1.003-1.03||specific gravity;sp gravity;sp. gravity;spezifisches gewicht;dichte;relative dichte|Shows how concentrated the urine is. It depends on how much you drank.
+u_ph|Urine pH|urine|pH|4.5-8||reaction ph;reaction (ph);ph wert;ph;reaction;reaktion|How acidic the urine is. Food changes it.
+u_protein|Urine protein|urine|mg/dL;g/L*100|-15||protein;proteins;albumin;eiweiss;protein (albumin)|Usually only traces pass into the urine.
+u_glucose|Urine sugar|urine|mg/dL;g/dL*1000;mmol/L*18.016|-15||sugar;glucose;glukose;zucker|Usually absent. It appears when blood sugar is high, and with some medicines.
+u_ketones|Urine ketones|urine|mmol/L;mg/dL*0.1|-0.5||ketone;ketones;ketone bodies;ketonkorper;acetone|Made when the body burns fat, for example after fasting.
+u_bile_salts|Urine bile salts|urine|index|||bile salts;bile salt;gallensauren|Usually absent.
+u_bile_pigments|Urine bile pigments|urine|index|||bile pigments;bile pigment;gallenfarbstoffe|Usually absent.
+u_bilirubin|Urine bilirubin|urine|mg/dL;µmol/L*0.05848|||bilirubin|Usually absent.
+u_urobilinogen|Urine urobilinogen|urine|mg/dL;µmol/L*0.0592|-1||urobilinogen|Small amounts are normal.
+u_nitrite|Urine nitrite|urine|index|||nitrite;nitrites;nitrit|Made by some bacteria.
+u_blood|Urine blood|urine|/µL|||blood;occult blood;blut;hemoglobin;haemoglobin;erythrozyten|Found with a test strip.
+u_leukocyte_esterase|Urine leukocyte esterase|urine|/µL|||leucocyte esterase;leukocyte esterase;leucocytes esterase;leukozytenesterase;leukozyten;leukocytes;leucocytes|A sign of white cells, found with a test strip.
+u_epithelial|Urine epithelial cells|urine|/HPF|||epithelial cells;epithelial cell;epithelien;epithelzellen;plattenepithelien|Cells from the skin and urinary tract. A few are normal.
+u_wbc|Urine white cells|urine|/HPF|-5||pus cells;pus cell;wbc;wbcs;white blood cells|White cells counted under the microscope.
+u_rbc|Urine red cells|urine|/HPF|-3||rbcs;rbc;red blood cells;erythrocytes|Red cells counted under the microscope.
+u_casts|Urine casts|urine|/HPF|||cast;casts;zylinder|Tiny molds from the kidney tubes. A few clear ones can be harmless.
+u_crystals|Urine crystals|urine|/HPF|||crystals;crystal;kristalle|Often harmless and linked to food and how much you drink.
+u_other|Urine, other findings|urine|/HPF|||others;other;bacteria;yeast cells;bakterien|Anything else seen under the microscope.
