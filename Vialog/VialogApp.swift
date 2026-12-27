@@ -124,7 +124,7 @@ struct WelcomeView: View {
                 }
                 .padding(24)
             }
-            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.bottom, for: .alignment)
         }
         .sheet(isPresented: $isAdding) { ProfileEditor(profile: nil) }
         .sheet(item: $incoming) { ReceivePersonView(file: $0) }

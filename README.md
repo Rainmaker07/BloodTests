@@ -28,6 +28,8 @@ Original reports are kept only if "Keep the original report" is on. They lie in 
 
 `NextTests.swift` holds the fixed rules for "What to test next", and `IntakeAdvice.swift` those that compare results with what someone takes. They are not medically reviewed.
 
+The app is in English and German and follows the phone's language. German texts are in `Vialog/Resources`: screens in `de.lproj`, markers and advice in the `.de.txt` files.
+
 All data stays on the phone. The app makes no network requests.
 
 ## Building
