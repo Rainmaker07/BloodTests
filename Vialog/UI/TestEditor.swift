@@ -2,102 +2,6 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct DraftResult: Identifiable {
-    var id = UUID().uuidString
-    var markerID: String
-    var value = ""
-    var unit: String
-    var low = ""
-    var high = ""
-    var warning: String?
-    /// The result in words. Enough on its own if the report gives no number.
-    var finding: Finding?
-    var bound: Bound?
-    /// What was printed if it is not a plain number, such as "0-1" or "Pale yellow".
-    var text: String?
-    /// The value and unit a person has already checked.
-    private var confirmed: String?
-
-    init(marker: Marker, country: LabCountry) {
-        markerID = marker.id
-        unit = marker.usualUnit(in: country).symbol
-    }
-
-    init(_ result: LabResult) {
-        id = result.id
-        markerID = result.markerID
-        value = result.isWordOnly == true ? "" : Self.text(result.value)
-        finding = result.finding
-        bound = result.bound
-        text = result.text
-        unit = result.unit
-        low = result.labRange?.low.map(Self.text) ?? ""
-        high = result.labRange?.high.map(Self.text) ?? ""
-        confirmed = key
-    }
-
-    init(_ parsed: ParsedResult) {
-        markerID = parsed.markerID
-        value = parsed.hasNumber ? Self.text(parsed.value) : ""
-        finding = parsed.finding
-        bound = parsed.bound
-        text = parsed.text
-        unit = parsed.unit
-        low = parsed.labRange?.low.map(Self.text) ?? ""
-        high = parsed.labRange?.high.map(Self.text) ?? ""
-        warning = parsed.warning
-    }
-
-    /// Corrects which marker this is. The value and lab range stay as printed, and are checked again.
-    mutating func change(to marker: Marker, country: LabCountry) {
-        guard marker.id != markerID else { return }
-        markerID = marker.id
-        if !Finding.applies(to: marker.id) { finding = nil }
-        text = nil
-        if marker.unit(unit) == nil {
-            unit = marker.usualUnit(in: country).symbol
-            warning = tr("Check the unit")
-        } else {
-            recheck(marker)
-        }
-    }
-
-    /// Looks for an unlikely value after the marker or unit changed. Other warnings stay until someone checks them.
-    mutating func recheck(_ marker: Marker) {
-        guard confirmed != key, let option = marker.unit(unit), let number = Num.parse(value, commaDecimal: true) else { return }
-        if let problem = LabParser.problem(option.toBase(number), for: marker) {
-            warning = problem
-        } else if warning == LabParser.unusualValue || warning == LabParser.lostDecimal {
-            warning = nil
-        }
-    }
-
-    private var key: String { "\(markerID) \(value) \(unit)" }
-
-    mutating func confirm() {
-        warning = nil
-        confirmed = key
-    }
-
-    /// Full precision, so editing a test never rounds a saved value.
-    private static func text(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...8)).grouping(.never))
-    }
-
-    func result() -> LabResult? {
-        // Typed numbers: a single comma is always a decimal comma here, whichever country the lab is in.
-        if let finding, value.trimmingCharacters(in: .whitespaces).isEmpty {
-            return LabResult(id: id, markerID: markerID, value: 0, unit: unit, finding: finding, isWordOnly: true)
-        }
-        if let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty, value.trimmingCharacters(in: .whitespaces).isEmpty {
-            return LabResult(id: id, markerID: markerID, value: 0, unit: unit, isWordOnly: true, text: text)
-        }
-        guard let number = Num.parse(value, commaDecimal: true),
-              let range = ValueRange(lowText: low, highText: high, commaDecimal: true) else { return nil }
-        return LabResult(id: id, markerID: markerID, value: number, unit: unit, labRange: range.isEmpty ? nil : range, finding: finding, bound: bound, text: text)
-    }
-}
-
 struct TestEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -124,6 +28,11 @@ struct TestEditor: View {
     @State private var showsFiles = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var isScanning = false
+    @State private var scanTask: Task<Void, Never>?
+    /// "Page 2 of 12", once there is more than one.
+    @State private var scanPage: (page: Int, total: Int)?
+    /// Everything as first shown, to ask before discarding only if something changed.
+    @State private var untouched: Snapshot?
     @State private var message: String?
     @State private var asksToDiscard = false
     @State private var pickedDate = false
@@ -181,7 +90,16 @@ struct TestEditor: View {
                 }
                 Section("Scan a report") {
                     if isScanning {
-                        HStack { ProgressView(); Text("Reading on this phone") }
+                        HStack {
+                            ProgressView()
+                            if let scanPage, scanPage.total > 1 {
+                                Text("Reading page \(scanPage.page) of \(scanPage.total)")
+                            } else {
+                                Text("Reading on this phone")
+                            }
+                            Spacer()
+                            Button("Stop") { scanTask?.cancel() }.buttonStyle(.borderless)
+                        }
                     } else {
                         if DocumentCamera.isAvailable { Button("Camera", systemImage: "camera") { showsCamera = true } }
                         Button("Photos", systemImage: "photo") { showsPhotos = true }
@@ -250,12 +168,12 @@ struct TestEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", role: .cancel) { if drafts.isEmpty { dismiss() } else { asksToDiscard = true } }
+                    Button("Cancel", role: .cancel) { if hasChanges { asksToDiscard = true } else { close() } }
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(drafts.isEmpty || isScanning) }
             }
             .confirmationDialog("Close without saving?", isPresented: $asksToDiscard, titleVisibility: .visible) {
-                Button("Discard changes", role: .destructive) { dismiss() }
+                Button("Discard changes", role: .destructive) { close() }
             }
             .confirmationDialog("This test may already be saved", isPresented: $asksAboutDuplicate, titleVisibility: .visible, presenting: duplicate) { _ in
                 Button("Save anyway") { save(evenIfDuplicate: true) }
@@ -268,7 +186,7 @@ struct TestEditor: View {
                 Text(message ?? "")
             }
         }
-        .interactiveDismissDisabled(!drafts.isEmpty)
+        .interactiveDismissDisabled(hasChanges || isScanning)
         .onAppear(perform: fill)
         .sheet(isPresented: $picksMarker) {
             MarkerPicker(used: Set(drafts.map(\.markerID))) { drafts.append(DraftResult(marker: $0, country: country)) }
@@ -300,6 +218,25 @@ struct TestEditor: View {
         }
     }
 
+    /// What a person can change here.
+    private struct Snapshot: Equatable {
+        var date: Date, country: LabCountry, texts: [String], flags: [Bool], cycleDay: Int, personID: UUID?
+        var rows: [[String]], attachments: [Attachment]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(date: date, country: country, texts: [place, title, note], flags: [fasting, isPregnant], cycleDay: cycleDay, personID: personID,
+                 rows: drafts.map { [$0.markerID, $0.value, $0.unit, $0.low, $0.high, $0.finding?.rawValue ?? "", $0.bound?.rawValue ?? "", $0.text ?? ""] },
+                 attachments: attachments)
+    }
+
+    private var hasChanges: Bool { untouched.map { $0 != snapshot } ?? false }
+
+    private func close() {
+        scanTask?.cancel()
+        dismiss()
+    }
+
     private func fill() {
         guard !isReady else { return }
         isReady = true
@@ -318,20 +255,25 @@ struct TestEditor: View {
             country = last.country
         }
         if test == nil { isPregnant = profile?.expects == true }
+        untouched = snapshot
     }
 
     private func scan(_ load: @escaping @MainActor () async throws -> [ReportSource]) {
         isScanning = true
-        Task { @MainActor in
+        scanPage = nil
+        scanTask = Task { @MainActor in
             defer { isScanning = false }
             do {
                 let sources = try await load()
                 guard !sources.isEmpty else { throw ReportScanner.Failure.unreadable }
-                let report = try await ReportScanner.read(sources)
+                let report = try await ReportScanner.read(sources) { page, total in
+                    Task { @MainActor in scanPage = (page, total) }
+                }
                 let lines = report.lines, country = country, markers = store.allMarkers, sex = profile?.sex
                 let (read, info) = await Task.detached(priority: .userInitiated) {
                     (LabParser.read(lines, country: country, sex: sex, markers: markers), ReportInfo.find(in: lines))
                 }.value
+                try Task.checkCancellation()
                 importReport = ImportReport(lines: lines, sources: report.sources, country: country, sex: sex, markers: markers,
                                             names: store.data.profiles.map(\.name), version: Bundle.main.version)
                 let found = read.results
@@ -349,7 +291,9 @@ struct TestEditor: View {
                 if found.isEmpty {
                     message = tr("No known markers were found. Try a flat, well-lit photo, or type the values in.")
                 } else {
-                    message = tr("Found \(new.count) new results. \(unsure == 0 ? "" : tr("\(unsure) need a closer look. "))\(use(info))Compare every value with your report before saving.")
+                    let found = new.count == 1 ? tr("Found 1 new result.") : tr("Found \(new.count) new results.")
+                    let closer = unsure == 0 ? "" : unsure == 1 ? tr("1 needs a closer look.") + " " : tr("\(unsure) need a closer look.") + " "
+                    message = "\(found) \(closer)\(use(info))" + tr("Compare every value with your report before saving.")
                 }
                 if !read.unread.isEmpty {
                     message = (message ?? "") + tr(" \(read.unread.count) \(read.unread.count == 1 ? tr("row was") : tr("rows were")) not read. You find them below the results.")
@@ -357,6 +301,8 @@ struct TestEditor: View {
                 if report.skippedPages > 0 {
                     message = (message ?? "") + tr(" Only the first \(ReportScanner.maximumPages) pages of a document are read. \(report.skippedPages) were left out.")
                 }
+            } catch is CancellationError {
+                // Stopped by the person, so there is nothing to report.
             } catch {
                 message = error.localizedDescription
             }
@@ -433,271 +379,6 @@ struct TestEditor: View {
             if test == nil, profile.id != store.profile?.id { store.select(profile) }
             store.reports.delete((test?.attachments ?? []).filter { !attachments.contains($0) })
             dismiss()
-        }
-    }
-}
-
-private struct DraftRow: View {
-    @Binding var draft: DraftResult
-    let marker: Marker
-    let profile: Profile?
-    let date: Date
-    let country: LabCountry
-    /// Markers of the other rows, as each can only appear once in a test.
-    let used: Set<String>
-    @State private var changesMarker = false
-    @FocusState private var editsValue: Bool
-    /// Set to type a number for a result that was given in words only.
-    @State private var addsNumber = false
-
-    /// The result is in words, such as "Absent", so empty number fields would look like something is missing.
-    private var isInWords: Bool { (draft.finding != nil || draft.text != nil) && draft.value.isEmpty && !addsNumber }
-
-    private var check: RangeCheck? {
-        guard let profile, let result = draft.result(), let lab = result.labRange, result.isWordOnly != true,
-              let unit = marker.unit(result.unit) else { return nil }
-        return RangeCheck.of(lab: lab.map(unit.toBase), value: unit.toBase(result.value), marker: marker, sex: profile.sex, age: profile.age(on: date))
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Button { changesMarker = true } label: {
-                    HStack(spacing: 5) {
-                        Text(marker.name).fontWeight(.medium).multilineTextAlignment(.leading)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Color.brand)
-                    }
-                    .foregroundStyle(Color.primary)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(marker.name)
-                .accessibilityHint("Changes which marker this is")
-                Spacer()
-                if !marker.isDescribed, !isInWords { number }
-            }
-            if marker.isDescribed {
-                TextField("As printed", text: Binding { draft.text ?? "" } set: { draft.text = $0 })
-                    .font(.title3.bold())
-                    .accessibilityLabel("\(marker.name) value")
-            } else {
-                if let text = draft.text { Text("Printed as \(text)").font(.subheadline).foregroundStyle(.secondary) }
-                details
-            }
-            if let warning = draft.warning {
-                HStack {
-                    Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Color.outside)
-                    Spacer()
-                    Button("Looks right") { draft.confirm() }.buttonStyle(.bordered)
-                }
-                .font(.subheadline)
-            }
-        }
-        .onChange(of: draft.value) {
-            draft.warning = nil
-            draft.text = nil
-        }
-        // Checked once typing is done, as "1" on the way to "14.8" is always unusual.
-        .onChange(of: editsValue) { if editsValue { addsNumber = true } else { draft.recheck(marker) } }
-        .onChange(of: draft.finding) { if draft.finding != nil { draft.warning = nil } }
-        .sheet(isPresented: $changesMarker) {
-            MarkerPicker(used: used, current: marker) { draft.change(to: $0, country: country) }
-        }
-    }
-
-    @ViewBuilder private var number: some View {
-        Menu(draft.bound?.rawValue ?? "=") {
-            Button("Exact value (=)") { draft.bound = nil }
-            Button("Less than (<)") { draft.bound = .below }
-            Button("More than (>)") { draft.bound = .above }
-        }
-        .foregroundStyle(draft.bound == nil ? Color.secondary : Color.brand)
-        .accessibilityLabel(draft.bound == .below ? tr("Less than") : draft.bound == .above ? tr("More than") : tr("Exact value"))
-        TextField("Value", text: $draft.value)
-            .focused($editsValue)
-            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).font(.title3.bold()).frame(maxWidth: 110)
-            .accessibilityLabel("\(marker.name) value")
-        if marker.units.count > 1 {
-            Menu(draft.unit) { ForEach(marker.units, id: \.symbol) { option in Button(option.symbol) {
-                draft.unit = option.symbol
-                draft.recheck(marker)
-            } } }
-                .accessibilityLabel("Unit, \(draft.unit)")
-        } else {
-            Text(draft.unit).foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder private var details: some View {
-        if Finding.applies(to: marker.id) {
-            Picker("Result in words", selection: $draft.finding) {
-                Text("Not given").tag(Finding?.none)
-                ForEach(Finding.allCases) { Text($0.label(for: marker.id)).tag(Optional($0)) }
-            }
-            .font(.subheadline)
-        }
-        if isInWords, draft.low.isEmpty, draft.high.isEmpty {
-            Button("Add a number") { addsNumber = true }
-                .buttonStyle(.borderless).font(.subheadline)
-        } else {
-            labRange
-        }
-    }
-
-    @ViewBuilder private var labRange: some View {
-        HStack {
-            VStack(alignment: .leading) {
-                Text("Lab range").foregroundStyle(.secondary)
-                // Shows a one-sided limit the way reports print it: "< 100".
-                if let range = ValueRange(lowText: draft.low, highText: draft.high, commaDecimal: true), !range.isEmpty {
-                    Text(range.text()).fontWeight(.medium)
-                }
-            }
-            Spacer()
-            TextField("From", text: $draft.low).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
-                .accessibilityLabel("\(marker.name) lab range from")
-            Text("to").foregroundStyle(.secondary)
-            TextField("To", text: $draft.high).keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
-                .accessibilityLabel("\(marker.name) lab range to")
-        }
-        .font(.subheadline)
-        if let check, let unit = marker.unit(draft.unit) {
-            Label(check.summary(unit: unit), systemImage: check.isInLine ? "checkmark.circle" : "info.circle")
-                .font(.footnote).foregroundStyle(check.isInLine ? .secondary : .primary)
-        } else if !draft.low.isEmpty || !draft.high.isEmpty {
-            Label("No typical range to compare this lab range with", systemImage: "info.circle")
-                .font(.footnote).foregroundStyle(.secondary)
-        }
-    }
-}
-
-struct MarkerPicker: View {
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let used: Set<String>
-    /// The marker being corrected, if any. Easily confused ones are then listed first.
-    var current: Marker?
-    let onPick: (Marker) -> Void
-    @State private var search = ""
-    @State private var addsCustom = false
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Button("Create your own marker", systemImage: "plus") { addsCustom = true }
-                if let current, search.isEmpty {
-                    let similar = store.allMarkers.filter { $0.isSimilar(to: current) && !used.contains($0.id) }
-                    if !similar.isEmpty { Section("Similar to \(current.name)") { ForEach(similar) { row($0) } } }
-                }
-                ForEach(BodySystem.allCases) { system in
-                    let markers = store.allMarkers.filter { marker in
-                        marker.system == system && !used.contains(marker.id)
-                            && (search.isEmpty || ([marker.name] + marker.aliases).contains { $0.localizedCaseInsensitiveContains(search) })
-                    }
-                    if !markers.isEmpty {
-                        Section(system.label) {
-                            ForEach(markers) { row($0) }
-                        }
-                    }
-                }
-                if !used.isEmpty {
-                    Text("Markers already in this test are not listed. Remove the other result first if you need one of them.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-            .formBackground()
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name in English or German")
-            .navigationTitle("Choose a marker")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } } }
-            .sheet(isPresented: $addsCustom) {
-                CustomMarkerEditor { marker in
-                    onPick(marker)
-                    dismiss()
-                }
-            }
-        }
-    }
-
-    private func row(_ marker: Marker) -> some View {
-        Button {
-            onPick(marker)
-            dismiss()
-        } label: {
-            HStack {
-                LabeledContent(marker.name, value: marker.units[0].symbol).foregroundStyle(.primary)
-                if marker.id == current?.id { Image(systemName: "checkmark").foregroundStyle(Color.brand).accessibilityLabel("Selected") }
-            }
-        }
-    }
-}
-
-struct CustomMarkerEditor: View {
-    @Environment(Store.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    /// Nil for a new one.
-    let marker: CustomMarker?
-    let onSave: (Marker) -> Void
-    @State private var name: String
-    @State private var unit: String
-    @State private var low: String
-    @State private var high: String
-    @State private var asksToDelete = false
-
-    init(marker: CustomMarker? = nil, onSave: @escaping (Marker) -> Void = { _ in }) {
-        self.marker = marker
-        self.onSave = onSave
-        _name = State(initialValue: marker?.name ?? "")
-        _unit = State(initialValue: marker?.unit ?? "")
-        _low = State(initialValue: marker?.range.low.map { Num.text($0) } ?? "")
-        _high = State(initialValue: marker?.range.high.map { Num.text($0) } ?? "")
-    }
-
-    var body: some View {
-        let range = ValueRange(lowText: low, highText: high, commaDecimal: true)
-        let trimmed = name.trimmingCharacters(in: .whitespaces)
-        NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-                TextField("Unit, such as mg/L", text: $unit).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Section("Normal range (optional)") {
-                    TextField("From", text: $low).keyboardType(.decimalPad)
-                    TextField("To", text: $high).keyboardType(.decimalPad)
-                }
-                if let marker {
-                    Section {
-                        Button("Delete this marker", role: .destructive) { asksToDelete = true }
-                    } footer: {
-                        Text("A new unit is also used for results already saved. Their numbers do not change. Used in \(store.uses(of: marker.id)) tests.")
-                    }
-                }
-            }
-            .confirmationDialog("Delete \(trimmed) and its results in \(marker.map { store.uses(of: $0.id) } ?? 0) tests?", isPresented: $asksToDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    if let marker { store.delete(marker) }
-                    dismiss()
-                }
-            }
-            .formBackground()
-            .navigationTitle("Your own marker")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        guard let range else { return }
-                        var custom = marker ?? CustomMarker(name: trimmed, unit: "", range: range)
-                        custom.name = trimmed
-                        custom.unit = unit.trimmingCharacters(in: .whitespaces)
-                        custom.range = range
-                        if store.save(custom) {
-                            dismiss()
-                            onSave(Marker(custom: custom))
-                        }
-                    }
-                    .disabled(trimmed.isEmpty || range == nil)
-                }
-            }
         }
     }
 }

@@ -161,7 +161,7 @@ struct IntakeAdvice: Identifiable, Hashable {
 
         /// Only results that are still worth a warning today.
         func recentSide(_ id: String) -> RangeStatus? {
-            points[id].flatMap { today.timeIntervalSince($0.test.date) <= Double(Overview.maximumAge) * 86_400 ? side(id) : nil }
+            points[id].flatMap { Overview.isRecent($0, on: today) ? side(id) : nil }
         }
 
         private static func day(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .omitted) }
@@ -210,7 +210,7 @@ struct IntakeAdvice: Identifiable, Hashable {
             let id = point.marker.id
             let testDate = point.test.date
             let result = tr("\(point.marker.name) was \(point.evaluation.status == .normal ? tr("in range") : point.evaluation.status.label.lowercasedFirst) on \(Self.day(testDate)).")
-            let old = today.timeIntervalSince(testDate) > 365 * 86_400 ? tr(" That is more than a year ago, so ask for a new test first.") : ""
+            let old = !Overview.isRecent(point, on: today) ? tr(" That is more than a year ago, so ask for a new test first.") : ""
             /// An old result says little about today, so a new test comes first.
             func step(_ short: String) -> String { old.isEmpty ? short : tr("Ask for a new test first") }
             let start = sources.map(\.start).min() ?? today

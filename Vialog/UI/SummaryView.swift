@@ -95,6 +95,10 @@ enum SummaryPDF {
                 pdf.text(tr("Range \(row.range). Tested \(day(row.date))."), gap: 1)
                 pdf.text(row.earlier.isEmpty ? tr("No earlier result.") : tr("Before: \(row.earlier.joined(separator: ", "))"), color: .darkGray, gap: 8)
             }
+            if !summary.older.isEmpty {
+                pdf.heading(tr("Older results outside their range"))
+                for row in summary.older { pdf.text("\(row.name): \(row.latest), \(row.status.lowercasedFirst) (\(day(row.date)))", gap: 2) }
+            }
             pdf.heading(tr("Supplements and medicines"))
             if summary.taking.isEmpty { pdf.text(tr("None entered.")) }
             for item in summary.taking { pdf.text(item) }

@@ -106,6 +106,11 @@ struct Overview {
         return items.enumerated().sorted { ($0.element.state.rawValue, $0.offset) < ($1.element.state.rawValue, $1.offset) }.map(\.element)
     }
 
+    /// Advice only rests on results that are at most a year old on that day.
+    static func isRecent(_ point: HistoryPoint, on day: Date) -> Bool {
+        day.timeIntervalSince(point.test.date) <= Double(maximumAge) * 86_400
+    }
+
     static func days(from start: Date, to end: Date) -> Int { Int(abs(end.timeIntervalSince(start)) / 86400) }
 }
 

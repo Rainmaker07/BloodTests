@@ -55,7 +55,9 @@ private struct TimelineCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(test.date.formatted(date: .long, time: .omitted)).font(isNewest ? .title2.bold() : .headline)
                 if !test.title.isEmpty { Text(test.title).font(.subheadline) }
-                Text("\(test.location), \(points.count) markers, \(outside.isEmpty ? tr("all in range") : tr("\(outside.count) outside range"))")
+                // Values the app works out itself are not markers of the report.
+                let count = points.filter { !$0.result.isCalculated }.count
+                Text("\(test.location), \(count == 1 ? tr("1 marker") : tr("\(count) markers")), \(outside.isEmpty ? tr("all in range") : tr("\(outside.count) outside range"))")
                     .font(.subheadline).foregroundStyle(.secondary)
                 if isNewest {
                     ForEach(outside.prefix(4)) { point in ChangeRow(point: point, previous: store.previous(to: point, profile: profile)) }

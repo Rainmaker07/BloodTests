@@ -36,24 +36,40 @@ enum ReportScanner {
     static let maximumPages = 60
 
     /// Works away from the screen, and one page at a time to save memory.
-    static func read(_ sources: [ReportSource]) async throws -> ScanResult {
-        try await Task.detached(priority: .userInitiated) {
+    /// `progress` hears which page is being read and how many there are. Cancelling stops between pages.
+    static func read(_ sources: [ReportSource], progress: @escaping @Sendable (Int, Int) -> Void = { _, _ in }) async throws -> ScanResult {
+        let work = Task.detached(priority: .userInitiated) {
             var result = ScanResult()
+            let total = sources.reduce(0) { $0 + pageCount($1) }
+            var page = 0
+            func next() throws {
+                try Task.checkCancellation()
+                page += 1
+                progress(page, max(page, total))
+            }
             for source in sources {
                 switch source {
                 case .picture(let image):
+                    try next()
                     try add(image, to: &result)
                 case .file(let data):
                     if let image = UIImage(data: data) {
+                        try next()
                         try add(image, to: &result)
                     } else {
-                        try add(pdf: data, to: &result)
+                        try add(pdf: data, to: &result, next: next)
                         result.originals.append((.pdf, data))
                     }
                 }
             }
             return result
-        }.value
+        }
+        return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+    }
+
+    private static func pageCount(_ source: ReportSource) -> Int {
+        guard case .file(let data) = source, let document = PDFDocument(data: data) else { return 1 }
+        return max(1, min(document.pageCount, maximumPages))
     }
 
     static func lines(in images: [CGImage]) async throws -> [ScannedLine] {
@@ -73,10 +89,11 @@ enum ReportScanner {
         }
     }
 
-    private static func add(pdf data: Data, to result: inout ScanResult) throws {
+    private static func add(pdf data: Data, to result: inout ScanResult, next: () throws -> Void) throws {
         guard let document = PDFDocument(data: data), !document.isLocked, document.pageCount > 0 else { throw Failure.unreadable }
         result.skippedPages += max(0, document.pageCount - maximumPages)
         for index in 0..<min(document.pageCount, maximumPages) {
+            try next()
             try autoreleasepool {
                 guard let page = document.page(at: index) else { return }
                 // Letters stored in the file are exact. Only pages without them, such as scans, are read from their picture.

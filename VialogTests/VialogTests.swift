@@ -986,6 +986,22 @@ final class SharingTests: XCTestCase {
         XCTAssertEqual(phone.profiles[0].name, "Alex")
     }
 
+    func testAnOlderFileNeverUndoesNewerDetails() {
+        var (data, person) = sender()
+        person.heightCm = 170
+        person.detailsChanged = date
+        var local = person
+        local.heightCm = 180
+        local.detailsChanged = date.addingTimeInterval(60)
+        var phone = AppData()
+        phone.profiles = [local]
+        PersonFile(profile: person, data: data).merge(into: &phone, as: local.id)
+        XCTAssertEqual(phone.profiles[0].heightCm, 180)
+        person.detailsChanged = date.addingTimeInterval(120)
+        PersonFile(profile: person, data: data).merge(into: &phone, as: local.id)
+        XCTAssertEqual(phone.profiles[0].heightCm, 170)
+    }
+
     func testMergesIntoAPersonEnteredByHand() {
         let (data, person) = sender()
         var phone = AppData()
@@ -1892,6 +1908,10 @@ final class DoseTests: XCTestCase {
         XCTAssertNil(Dose("1 in the morning, 2 at night"))
         XCTAssertNil(Dose("50 mg before breakfast"))
         for unit in Dose.Unit.allCases {
+            let one = Dose(amount: "1", unit: unit)
+            XCTAssertEqual(Dose(one.text), one, one.text)
+        }
+        for unit in Dose.Unit.allCases {
             for every in Dose.Every.allCases {
                 let dose = Dose(amount: "5", unit: unit, every: every)
                 XCTAssertEqual(Dose(dose.text), dose, dose.text)
@@ -1908,6 +1928,7 @@ final class DoseTests: XCTestCase {
         XCTAssertEqual(suggest("vitamin_d", profile(age: 70))?.dose?.amount, "20")
         XCTAssertNil(suggest("b12", profile(age: 12))?.dose)
         XCTAssertNil(suggest("thyroxine", profile()))
+        XCTAssertEqual(suggest("vitamin_d", profile())?.usesResults, false)
     }
 }
 

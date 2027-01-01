@@ -70,8 +70,11 @@ final class Store {
         profile.birthDate = profile.birthDate.asDay
         update { data in
             if let index = data.profiles.firstIndex(where: { $0.id == profile.id }) {
+                let stored = data.profiles[index]
+                profile.detailsChanged = profile.differsInDetails(from: stored) ? .now : stored.detailsChanged
                 data.profiles[index] = profile
             } else {
+                profile.detailsChanged = .now
                 data.profiles.append(profile)
                 if data.selectedProfileID == nil { data.selectedProfileID = profile.id }
             }

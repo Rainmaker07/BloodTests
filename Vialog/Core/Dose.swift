@@ -19,6 +19,15 @@ struct Dose: Equatable {
             }
         }
 
+        var singular: String {
+            switch self {
+            case .drops: return tr("drop")
+            case .tablets: return tr("tablet")
+            case .capsules: return tr("capsule")
+            default: return label
+            }
+        }
+
         /// In both languages, as the phone's language can change after saving. Folded.
         fileprivate var spellings: [String] {
             switch self {
@@ -64,7 +73,7 @@ struct Dose: Equatable {
 
     var text: String {
         let number = amount.trimmingCharacters(in: .whitespaces)
-        return number.isEmpty ? "" : "\(number) \(unit.label) \(every.label)"
+        return number.isEmpty ? "" : "\(number) \(number == "1" ? unit.singular : unit.label) \(every.label)"
     }
 
     init(amount: String = "", unit: Unit, every: Every = .daily) {
@@ -109,6 +118,8 @@ struct DoseSuggestion: Equatable {
     var limit: String?
     var source: String?
     var link: URL?
+    /// True only if a result from the last year was looked at, so the page never claims one that does not exist.
+    var usesResults = false
 
     private static let efsaLimits = ("EFSA: upper intake levels", "https://www.efsa.europa.eu/sites/default/files/2024-05/ul-summary-report.pdf")
 
@@ -123,11 +134,14 @@ struct DoseSuggestion: Equatable {
         }
 
         let taken = Set(intakes.filter { $0.isActive(on: today) }.flatMap { Substance.allMatching($0.name).map(\.id) })
+        var usesResults = false
         /// Only results from the last year, or nil.
         func point(_ ids: [String]) -> HistoryPoint? {
-            latest.filter { ids.contains($0.marker.id) && !$0.evaluation.isWordOnly && $0.evaluation.status != .unknown }
-                .filter { today.timeIntervalSince($0.test.date) <= 365 * 86_400 }
+            let found = latest.filter { ids.contains($0.marker.id) && !$0.evaluation.isWordOnly && $0.evaluation.status != .unknown }
+                .filter { Overview.isRecent($0, on: today) }
                 .max { $0.test.date < $1.test.date }
+            if found != nil { usesResults = true }
+            return found
         }
         func side(_ ids: [String]) -> RangeStatus? { point(ids).flatMap { Assessment.concern($0, age: age) } }
         let diet = profile.eating
@@ -137,6 +151,7 @@ struct DoseSuggestion: Equatable {
             DoseSuggestion(dose: Dose(amount: amount, unit: unit), reason: reason, limit: limit, source: source, link: URL(string: link))
         }
 
+        func choose() -> DoseSuggestion? {
         switch substanceID {
         case "b12":
             if side(["holotc", "b12"]) == .low {
@@ -174,9 +189,12 @@ struct DoseSuggestion: Equatable {
         case "folic_acid":
             let first = side(["holotc", "b12"]) == .low ? tr(" Your B12 is low, so have that treated first.") : ""
             let limit = tr("Do not take more than 1000 µg a day without a doctor.")
+            let isHigh = side(["folate"]) == .high
             if profile.sex == .female, age <= 45 {
-                return give("400", .microgram, tr("Advised for anyone who could become pregnant.") + first, limit: limit, "NHS: folic acid", "https://www.nhs.uk/medicines/folic-acid/")
+                let already = isHigh ? tr(" Your folate is already high, so ask your doctor whether you need it on top.") : ""
+                return give("400", .microgram, tr("Advised for anyone who could become pregnant.") + already + first, limit: limit, "NHS: folic acid", "https://www.nhs.uk/medicines/folic-acid/")
             }
+            if isHigh { return none(tr("Your folate is high. Ask your doctor before you take more.")) }
             if side(["folate"]) == .low {
                 return give("400", .microgram, tr("Your folate is low. Ask your doctor, as a shortage is often treated with a higher dose.") + first, limit: limit,
                             "NHS: folic acid", "https://www.nhs.uk/medicines/folic-acid/")
@@ -213,6 +231,11 @@ struct DoseSuggestion: Equatable {
         default:
             return nil
         }
+        }
+
+        var suggestion = choose()
+        suggestion?.usesResults = usesResults
+        return suggestion
     }
 
     private static func none(_ reason: String) -> DoseSuggestion { DoseSuggestion(reason: reason) }

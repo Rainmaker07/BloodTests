@@ -104,6 +104,15 @@ struct Profile: Identifiable, Codable, Hashable {
     var heightCm: Double?
     /// Goals agreed with a doctor, by marker id, in the marker's base unit. Separate from the normal range.
     var targets: [String: ValueRange]?
+    /// When sex, birth date and the like were last changed, so an older shared file never undoes it.
+    var detailsChanged: Date?
+
+    /// True if anything that changes how results are read differs.
+    func differsInDetails(from other: Profile) -> Bool {
+        sex != other.sex || birthDate != other.birthDate || diet != other.diet || backgrounds != other.backgrounds
+            || isPregnant != other.isPregnant || conditions != other.conditions || heightCm != other.heightCm
+            || ranges != other.ranges || targets != other.targets
+    }
 
     func age(on date: Date) -> Int {
         Calendar(identifier: .gregorian).dateComponents([.year], from: birthDate, to: date).year ?? 0

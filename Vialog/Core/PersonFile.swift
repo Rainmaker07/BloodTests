@@ -85,15 +85,21 @@ struct PersonFile: Codable, Equatable {
         let localID = target ?? profile.id
         if let index = data.profiles.firstIndex(where: { $0.id == localID }) {
             var local = data.profiles[index]
-            local.sex = profile.sex
-            local.birthDate = profile.birthDate
-            if let diet = profile.diet { local.diet = diet }
-            if let backgrounds = profile.backgrounds { local.backgrounds = backgrounds }
-            if let isPregnant = profile.isPregnant { local.isPregnant = isPregnant }
-            if let conditions = profile.conditions { local.conditions = conditions }
-            if let height = profile.heightCm { local.heightCm = height }
-            if let targets = profile.targets { local.targets = (local.targets ?? [:]).merging(targets) { _, new in new } }
-            local.ranges.merge(profile.ranges) { _, new in new }
+            // An older file only fills in what is missing here.
+            let isNewer = (profile.detailsChanged ?? .distantPast) >= (local.detailsChanged ?? .distantPast)
+            func take<Value>(_ mine: Value?, _ theirs: Value?) -> Value? { isNewer ? theirs ?? mine : mine ?? theirs }
+            if isNewer {
+                local.sex = profile.sex
+                local.birthDate = profile.birthDate
+                local.detailsChanged = profile.detailsChanged
+            }
+            local.diet = take(local.diet, profile.diet)
+            local.backgrounds = take(local.backgrounds, profile.backgrounds)
+            local.isPregnant = take(local.isPregnant, profile.isPregnant)
+            local.conditions = take(local.conditions, profile.conditions)
+            local.heightCm = take(local.heightCm, profile.heightCm)
+            if let targets = profile.targets { local.targets = (local.targets ?? [:]).merging(targets) { mine, theirs in isNewer ? theirs : mine } }
+            local.ranges.merge(profile.ranges) { mine, theirs in isNewer ? theirs : mine }
             if profile.id != localID { local.sharedIDs = Array(Set(local.sharedIDs ?? []).union([profile.id])) }
             data.profiles[index] = local
         } else {

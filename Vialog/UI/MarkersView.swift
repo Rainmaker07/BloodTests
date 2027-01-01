@@ -56,10 +56,13 @@ struct MarkerDetailView: View {
                 let intakes = store.intakes(for: profile).filter { $0.markerIDs.contains(markerID) }
                 VStack(alignment: .leading, spacing: 16) {
                     if let last = history.last {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(last.evaluation.text(in: unit)).font(.system(size: last.evaluation.isWordOnly ? 34 : 48, weight: .bold))
-                            if !last.evaluation.isWordOnly { Text(unit.symbol).font(.title3) }
-                            Text(last.evaluation.isWordOnly ? last.evaluation.status.label : last.evaluation.words ?? last.evaluation.status.label).font(.headline).foregroundStyle(last.evaluation.status.color)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(last.evaluation.text(in: unit)).font(.system(size: last.evaluation.isWordOnly ? 34 : 48, weight: .bold))
+                                if !last.evaluation.isWordOnly { Text(unit.symbol).font(.title3) }
+                            }
+                            Text(last.evaluation.isWordOnly ? last.evaluation.status.label : last.evaluation.label).font(.headline)
+                                .foregroundStyle(RangeScale(last.evaluation)?.zone.textColor ?? last.evaluation.status.color)
                         }
                         .accessibilityElement(children: .combine)
                         // Results in words have no place on a chart.
@@ -301,6 +304,8 @@ struct RangeEditor: View {
     @State private var high = ""
     @State private var goalLow = ""
     @State private var goalHigh = ""
+    /// As filled in. Unchanged text keeps the exact stored numbers, which the text has rounded.
+    @State private var filled = ["", "", "", ""]
     @State private var error: String?
 
     var body: some View {
@@ -350,6 +355,7 @@ struct RangeEditor: View {
                     low = own.low.map { Num.text($0) } ?? ""
                     high = own.high.map { Num.text($0) } ?? ""
                 }
+                filled = [low, high, goalLow, goalHigh]
             }
         }
         .presentationDetents([.medium, .large])
@@ -364,14 +370,15 @@ struct RangeEditor: View {
                 error = tr("Enter at least one limit. The first must be lower than the second.")
                 return
             }
-            changed.ranges[marker.id] = range.map(unit.toBase)
+            let isUntouched = filled[0] == low && filled[1] == high && profile.ranges[marker.id] != nil
+            if !isUntouched { changed.ranges[marker.id] = range.map(unit.toBase) }
         }
         guard let goal = ValueRange(lowText: goalLow, highText: goalHigh, commaDecimal: true) else {
             error = tr("Please check your goal. The first number must be lower than the second.")
             return
         }
         var targets = changed.targets ?? [:]
-        targets[marker.id] = goal.isEmpty ? nil : goal.map(unit.toBase)
+        if filled[2] != goalLow || filled[3] != goalHigh { targets[marker.id] = goal.isEmpty ? nil : goal.map(unit.toBase) }
         changed.targets = targets.isEmpty ? nil : targets
         store.save(changed)
         dismiss()

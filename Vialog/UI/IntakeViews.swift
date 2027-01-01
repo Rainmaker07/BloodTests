@@ -346,15 +346,16 @@ struct IntakeEditor: View {
             }
             if let source = suggested.source, let link = suggested.link { Link(source, destination: link) }
         } header: {
-            Text("Suggested dose")
+            Text(suggested.dose == nil ? tr("About the dose") : tr("Suggested dose"))
         } footer: {
-            Text("From published reference values and your age, sex, diet and results of the last year. Not medical advice. Ask your doctor or pharmacist first.")
+            Text(suggested.usesResults ? tr("From published reference values, your age, sex and diet, and your results of the last year. Not medical advice. Ask your doctor or pharmacist first.")
+                 : tr("From published reference values and your age, sex and diet. Not medical advice. Ask your doctor or pharmacist first."))
         }
     }
 
     private var reminderNote: String {
         if denied { return tr("Notifications are off. Allow them for Vialog in the Settings app, then try again.") }
-        if let count = intake?.takenCount(days: 14), intake?.remindAt != nil { return tr("Ticked off on \(count.taken) of the last \(count.of) days.") }
+        if let count = intake?.takenCount(days: 14), intake?.remindAt != nil { return count.of == 1 ? (count.taken == 1 ? tr("Ticked off today.") : tr("Not ticked off yet today.")) : tr("Ticked off on \(count.taken) of the last \(count.of) days.") }
         return tr("Home then shows it to tick off. The notification does not say what it is about.")
     }
 

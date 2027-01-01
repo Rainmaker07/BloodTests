@@ -23,6 +23,7 @@ struct ImportReportView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                     Toggle("Include numbers", isOn: $showsNumbers)
                     if let error { Text(error).foregroundStyle(Color.outside) }
+                    if text.isEmpty { ProgressView().frame(maxWidth: .infinity) }
                     // Line by line, so that long reports stay quick.
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(text.components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
@@ -37,9 +38,14 @@ struct ImportReportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Share report", systemImage: "square.and.arrow.up", action: share) }
+                ToolbarItem(placement: .confirmationAction) { Button("Share report", systemImage: "square.and.arrow.up", action: share).disabled(text.isEmpty) }
             }
-            .task(id: showsNumbers) { text = report.text(showsNumbers: showsNumbers) }
+            .task(id: showsNumbers) {
+                text = ""
+                let report = report, shows = showsNumbers
+                let made = await Task.detached(priority: .userInitiated) { report.text(showsNumbers: shows) }.value
+                if !Task.isCancelled { text = made }
+            }
             .sheet(item: $file) { file in
                 ShareSheet(url: file.url).onDisappear { try? FileManager.default.removeItem(at: file.url) }
             }

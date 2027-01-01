@@ -96,7 +96,15 @@ struct DietGuide: Identifiable, Hashable {
     private static let lines: [String] = Catalog.lines(of: "diet")
 
     /// Only the nutrients that matter for this person's diet.
-    static func all(for audience: Audience) -> [DietGuide] { lines.compactMap { parseLine($0, for: audience) } }
+    static func all(for audience: Audience) -> [DietGuide] { byAudience[audience] ?? [] }
+
+    /// Read once for each sex and diet, as many screens ask for them again and again.
+    private static let byAudience: [Audience: [DietGuide]] = Dictionary(uniqueKeysWithValues: Sex.allCases.flatMap { sex in
+        Diet.allCases.map { diet in
+            let audience = Audience(sex: sex, diet: diet)
+            return (audience, lines.compactMap { parseLine($0, for: audience) })
+        }
+    })
 
     static func about(_ markerID: String, for audience: Audience) -> DietGuide? {
         all(for: audience).first { $0.markerIDs.contains(markerID) }

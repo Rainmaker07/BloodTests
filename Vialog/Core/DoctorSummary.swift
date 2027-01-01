@@ -16,6 +16,8 @@ struct DoctorSummary {
     let person: String
     let period: String
     let outside: [Row]
+    /// Outside their range, but more than a year older than the newest test.
+    let older: [Row]
     let normal: [Row]
     let taking: [String]
     /// The newest blood pressure, weight and waist.
@@ -38,6 +40,9 @@ struct DoctorSummary {
                        earlier: earlier.map { "\($0.evaluation.text(in: unit)) (\(day($0.test.date)))" })
         }
         let latest = store.latest(for: profile)
+        // The same results Home and the assessment count.
+        let recent = Overview.recent(latest)
+        let recentIDs = Set(recent.map(\.id))
         let tests = store.tests(for: profile)
         var period = tr("No tests yet")
         if let newest = tests.first?.date, let oldest = tests.last?.date {
@@ -47,8 +52,9 @@ struct DoctorSummary {
         return DoctorSummary(
             person: tr("\(profile.name), born \(day(profile.birthDate)), \(profile.sex.label.lowercasedFirst)\(profile.eating == .none ? "" : tr(", \(profile.eating.label.lowercasedFirst) diet"))\(known.isEmpty ? "" : ". \(known.joined(separator: ", "))")"),
             period: period,
-            outside: latest.filter { $0.evaluation.status.isOutside }.map(row),
-            normal: latest.filter { !$0.evaluation.status.isOutside }.map(row),
+            outside: recent.filter { $0.evaluation.status.isOutside }.map(row),
+            older: latest.filter { !recentIDs.contains($0.id) && $0.evaluation.status.isOutside }.map(row),
+            normal: recent.filter { !$0.evaluation.status.isOutside }.map(row),
             taking: store.intakes(for: profile).filter { $0.isActive(on: today) }.map { "\($0.title) (\($0.period.lowercasedFirst))" },
             body: BodyValue.Kind.allCases.compactMap { kind in
                 store.bodyValues(for: profile, kind).last.map { "\(kind.label): \($0.text) \(kind.unit) (\(day($0.date)))" }

@@ -16,7 +16,7 @@ struct HomeView: View {
                         EmptyNote(title: tr("No results yet"), symbol: "drop", text: tr("Tap the plus button to type in a blood test or scan a report."))
                     } else {
                         assessment(latest, recent: recent, profile: profile)
-                        attention(recent, changes: Changes.of(profile, store: store))
+                        attention(recent, profile: profile, changes: Changes.of(profile, store: store))
                     }
                     today(profile)
                     reminders(profile)
@@ -51,7 +51,7 @@ struct HomeView: View {
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
                 }
-                Text("\(good.count) of \(rated.count) latest values in range").font(.headline)
+                Text(rated.isEmpty ? tr("None of your results has a range to compare with") : tr("\(good.count) of \(rated.count) latest values in range")).font(.headline)
                 if let date = store.tests(for: profile).first?.date {
                     Text("Last test \(date.formatted(date: .long, time: .omitted))").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -65,9 +65,10 @@ struct HomeView: View {
 
     /// Values outside their range, those that are new first, and what got better.
     @ViewBuilder
-    private func attention(_ latest: [HistoryPoint], changes: Changes?) -> some View {
+    private func attention(_ latest: [HistoryPoint], profile: Profile, changes: Changes?) -> some View {
         let new = Set((changes?.newlyOutside ?? []).map(\.point.marker.id))
-        let outside = latest.filter { $0.evaluation.status.isOutside }
+        // The same as the assessment, so prediabetes a lab calls normal is not left out here.
+        let outside = latest.filter { Assessment.concern($0, age: profile.age(on: $0.test.date)) != nil }
         let sorted = outside.filter { new.contains($0.marker.id) } + outside.filter { !new.contains($0.marker.id) }
         let better = changes?.backInRange ?? []
         VStack(alignment: .leading, spacing: 14) {
@@ -77,7 +78,7 @@ struct HomeView: View {
             }
             ForEach(showsAll ? sorted : Array(sorted.prefix(3))) { point in
                 NavigationLink { MarkerDetailView(markerID: point.marker.id) } label: {
-                    ResultRow(point: point, note: new.contains(point.marker.id) ? tr("Was in range before") : nil)
+                    ResultRow(point: point, note: new.contains(point.marker.id) ? tr("Was in range before") : sugarNote(point))
                 }
                 .buttonStyle(.plain)
             }
@@ -90,6 +91,11 @@ struct HomeView: View {
             }
         }
         .card()
+    }
+
+    private func sugarNote(_ point: HistoryPoint) -> String? {
+        guard !point.evaluation.status.isOutside, let band = SugarBand.of(point) else { return nil }
+        return band == .prediabetes ? tr("Prediabetes range") : tr("Diabetes range")
     }
 
     private func systems(_ latest: [HistoryPoint]) -> some View {

@@ -50,7 +50,6 @@ enum NextTests {
         // In pregnancy, the check-ups follow their own plan.
         guard age >= 18, !profile.expects else { return [] }
         let day: TimeInterval = 86_400
-        func isRecent(_ point: HistoryPoint, days: Double) -> Bool { today.timeIntervalSince(point.test.date) <= days * day }
         func names(_ points: [HistoryPoint]) -> String { points.map(\.marker.name).joined(separator: ", ") }
         /// The newest result of any of these markers.
         func newest(_ ids: [String]) -> Date? { latest.filter { ids.contains($0.marker.id) }.map(\.test.date).max() }
@@ -64,7 +63,7 @@ enum NextTests {
         }
 
         // 1. Values outside their range.
-        let concerns = latest.filter { isRecent($0, days: 365) && Assessment.concern($0, age: age) != nil && !$0.evaluation.isWordOnly }
+        let concerns = latest.filter { Overview.isRecent($0, on: today) && Assessment.concern($0, age: age) != nil && !$0.evaluation.isWordOnly }
         var left = concerns
         for group in groups + concerns.map({ Group(id: $0.marker.id, title: $0.marker.name, markerIDs: [$0.marker.id], weeks: 12) }) {
             let points = left.filter { group.markerIDs.contains($0.marker.id) }
