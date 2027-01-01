@@ -13,6 +13,16 @@ Noted for later. Nothing here is done yet.
 7. Ferritin: add a "low-normal" note below 30 and keep the range.
 8. Hemochromatosis: "about 1 in 300" instead of "1 in 225".
 9. Say that iron deficiency can make HbA1c read falsely high.
+10. Item 1 also covers the fasting range itself (70 to 99) and triglycerides in the metabolic signs. A report's plain "Glucose" is imported as fasting glucose.
+11. Hemochromatosis: no tips to eat or absorb more iron (diet notes and the Overview diet list).
+12. Iodine dose: suggest none when a thyroid value or thyroid antibody is outside its range.
+13. Known diabetes: no "prediabetes", "can often be turned around" or "needs a second test" texts.
+14. Ferritin: the automatic upper limits (400 men, 200 and 300 women) differ from the WHO limits the app compares with (200 and 150). Make them agree or explain why.
+15. PSA: the automatic limits (3.5 to 6.5 from age 50) are above the German guideline's 3 ng/mL for a follow-up.
+16. Zinc dose: 10 mg is above the BfR maximum of 6.5 mg per supplement.
+17. Metabolic syndrome text: say that 3 of the 5 signs define it.
+18. Non-fasting glucose of 200 mg/dL or more: say that this is in the diabetes range and needs checking.
+19. Vitamin B12 dose for non-vegans from 51: do not cite the Vegan Society.
 
 ## Waiting
 
