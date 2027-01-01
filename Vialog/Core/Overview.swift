@@ -53,7 +53,7 @@ struct Overview {
         let age = profile.age(on: newest)
         let concerns = recent.filter { Assessment.concern($0, age: age) != nil }
         let isPregnant = profile.expects || recent.contains { $0.test.isPregnant == true }
-        let patterns = age >= 18 && !isPregnant ? Patterns(recent, audience: profile.audience).all : []
+        let patterns = age >= 18 && !isPregnant ? Patterns(recent, profile: profile).all : []
         let covered = Set(patterns.flatMap(\.markerIDs))
         let assessed = concerns.map { Assessment.named($0, profile: profile) }
         let urgent = isOld ? [] : recent.filter { Warning.text(for: $0) != nil }.map { Assessment.named($0, profile: profile) }
@@ -89,11 +89,12 @@ struct Overview {
         return Overview(title: title, text: text, urgent: urgent, patterns: patterns,
                         others: assessed.filter { !covered.contains($0.id) && !urgentIDs.contains($0.id) },
                         goodSystems: goodSystems, note: notes.joined(separator: " "),
-                        diet: age >= 18 && !isPregnant ? dietItems(recent, audience: profile.audience) : [])
+                        diet: age >= 18 && !isPregnant ? dietItems(recent, profile: profile) : [])
     }
 
-    private static func dietItems(_ recent: [HistoryPoint], audience: Audience) -> [DietItem] {
-        let items = DietGuide.all(for: audience).compactMap { guide -> DietItem? in
+    private static func dietItems(_ recent: [HistoryPoint], profile: Profile) -> [DietItem] {
+        let items = DietGuide.all(for: profile.audience).compactMap { guide -> DietItem? in
+            guard !profile.skips(guide) else { return nil }
             guard !guide.markerIDs.isEmpty else { return DietItem(guide: guide, state: .notMeasured, low: []) }
             let points = recent.filter { guide.markerIDs.contains($0.marker.id) && $0.evaluation.status != .unknown }
             let low = points.filter { $0.evaluation.status == .low }.map(\.marker.name)
@@ -125,11 +126,13 @@ extension Assessment {
 
 private struct Patterns {
     private let points: [String: HistoryPoint]
+    private let profile: Profile
     private let audience: Audience
 
-    init(_ latest: [HistoryPoint], audience: Audience) {
+    init(_ latest: [HistoryPoint], profile: Profile) {
         points = Dictionary(latest.map { ($0.marker.id, $0) }, uniquingKeysWith: { first, _ in first })
-        self.audience = audience
+        self.profile = profile
+        audience = profile.audience
     }
 
     var all: [Assessment] {
@@ -154,10 +157,13 @@ private struct Patterns {
         guard dates.count == markers.count, let first = dates.min(), let last = dates.max(),
               Overview.days(from: first, to: last) <= Overview.maximumGap else { return nil }
         return Assessment(id: "pattern-\(id)", title: title, text: audience.text(text), steps: steps.map(audience.text).filter { !$0.isEmpty }, links: links.compactMap { AdviceLink.all[$0] }, markerIDs: markers,
-                          dietNote: markers.lazy.compactMap { isLow($0) ? DietGuide.about($0, for: audience)?.text : nil }.first)
+                          dietNote: markers.lazy.compactMap { isLow($0) ? DietGuide.about($0, for: audience).flatMap { profile.skips($0) ? nil : $0.text } : nil }.first)
     }
 
-    private func steps(_ id: String, _ side: RangeStatus) -> [String] { Advice.of(id, side, for: audience)?.steps ?? [] }
+    private func steps(_ id: String, _ side: RangeStatus) -> [String] {
+        if side == .low, profile.has(.hemochromatosis), Advice.ironMarkers.contains(id) { return [Advice.ironOverloadStep] }
+        return Advice.of(id, side, for: audience)?.steps ?? []
+    }
 
     // MARK: Blood
 
@@ -219,13 +225,16 @@ private struct Patterns {
     /// Three of the five signs of metabolic syndrome are blood values.
     private var metabolic: Assessment? {
         var signs: [(id: String, name: String)] = []
-        if let value = amount("triglycerides"), value >= 150 { signs.append(("triglycerides", tr("raised triglycerides"))) }
+        // After eating, triglycerides count from a higher limit.
+        if let value = amount("triglycerides"), value >= (points["triglycerides"]?.test.fasting == true ? 150 : 175) { signs.append(("triglycerides", tr("raised triglycerides"))) }
         if let value = amount("hdl"), value < (audience.sex == .male ? 40 : 50) { signs.append(("hdl", tr("low HDL cholesterol"))) }
-        if let value = amount("glucose"), value >= 100 { signs.append(("glucose", tr("raised fasting sugar"))) }
+        if let value = amount("glucose"), points["glucose"]?.test.fasting == true, value >= 100 { signs.append(("glucose", tr("raised fasting sugar"))) }
         guard signs.count >= 2 else { return nil }
         let names = signs.map(\.name).joined(separator: signs.count == 2 ? tr(" and ") : ", ")
+        let isDiabetic = profile.has(.diabetes1) || profile.has(.diabetes2)
+        let risk = isDiabetic ? tr("This raises the risk of heart disease.") : tr("This raises the risk of diabetes and heart disease.")
         return make("metabolic", tr("Signs of a strained metabolism"),
-                    tr("You have \(names). These are \(signs.count) of the 5 signs doctors use for metabolic syndrome, which raises the risk of diabetes and heart disease. The other signs include waist size and blood pressure."),
+                    tr("You have \(names). These are \(signs.count) of the 5 signs of metabolic syndrome. Doctors call it that when at least 3 of the 5 are present.") + " " + risk + " " + tr("The other signs include waist size and blood pressure."),
                     markers: signs.map(\.id),
                     steps: [tr("Have your blood pressure and waist measured"), tr("Aim for at least 150 minutes of activity a week, such as brisk walking"), tr("If you are overweight, losing 5 to 7 percent of your weight helps with all of these"),
                             tr("Cut down on sugar, sweet drinks, white flour and alcohol"), tr("Ask your doctor about your risk of heart disease and diabetes")], links: ["sugar", "cholesterol"])

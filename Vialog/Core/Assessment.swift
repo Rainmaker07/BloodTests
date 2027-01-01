@@ -64,6 +64,10 @@ struct Advice: Hashable {
         return fields[0].components(separatedBy: ",").map { (key: key($0, side), entry: entry) }
     }
 
+    /// Low values of these lead to tips about iron, which do not fit iron overload.
+    static let ironMarkers: Set<String> = ["ferritin", "iron", "tsat", "hemoglobin", "hematocrit", "rbc", "mcv", "mch", "mchc"]
+    static var ironOverloadStep: String { tr("You entered hemochromatosis, so ask your doctor before you eat more iron, add vitamin C or take iron") }
+
     static func of(_ markerID: String, _ side: RangeStatus, for audience: Audience) -> Advice? {
         entries[key(markerID, side)]?.advice(for: audience)
     }
@@ -119,14 +123,32 @@ struct Assessment: Identifiable, Hashable {
         }
         let side = concern(point, age: age)
         // A high value needs no advice on getting more.
-        let guide = side == .high || point.evaluation.status == .high ? nil : DietGuide.about(id, for: profile.audience)
+        let guide = side == .high || point.evaluation.status == .high ? nil : DietGuide.about(id, for: profile.audience).flatMap { profile.skips($0) ? nil : $0 }
         var parts: [String] = []
         if let band = SugarBand.of(point) { parts.append(band.text(isInLabRange: evaluation.status == .normal)) }
         if evaluation.finding == .borderline, evaluation.status == .high {
             parts.append(tr("The result is borderline, so it is neither clearly positive nor clearly negative."))
         }
+        let value = evaluation.isWordOnly ? nil : Optional(evaluation.value + 1e-9)
+        let isSugar = ["glucose", "glucose_random", "hba1c"].contains(id)
+        let notFasting = id == "glucose_random" || (id == "glucose" && !point.test.fasting)
+        if evaluation.isKnownDiabetes, isSugar {
+            parts.append(tr("With diabetes, compare this with the goal you agreed with your doctor, not with the range for healthy people."))
+        } else if notFasting, let value, value >= 200 {
+            parts.append(tr("A sugar of 200 mg/dL (11.1 mmol/L) or more after eating is in the range used to diagnose diabetes when there are also symptoms, so see a doctor soon."))
+        } else if id == "glucose", notFasting, let value, value >= 100 {
+            parts.append(tr("This test is not marked as fasting. If you had not eaten for at least 8 hours, switch on Fasting in the test, because lower limits apply then."))
+        }
+        if id == "hba1c", side == .high, !evaluation.isKnownDiabetes {
+            parts.append(tr("Low iron stores can make HbA1c read higher than it is, so have ferritin checked if in doubt."))
+        }
+        if side == .high, let value, (id == "lpa" && value <= 125 + 1e-6) || (id == "lpa_mass" && value <= 50 + 1e-6) {
+            parts.append(tr("This is in the grey zone, from 75 to 125 nmol/L or 30 to 50 mg/dL, where your other risks decide how much it matters."))
+        }
         guard let side else {
-            if evaluation.status == .normal {
+            if id == "ferritin", evaluation.status == .normal, let value, value < 30 {
+                parts.append(tr("This is within the range but low-normal. Many doctors see low iron stores below 30 µg/L, so ask your doctor if you are tired or losing hair."))
+            } else if evaluation.status == .normal {
                 parts.append(tr("This result is within the range used here. Nothing needs to change because of this value alone."))
                 if ["ldl", "nonhdl", "cholesterol", "apob"].contains(id) {
                     parts.append(tr("With diabetes, heart disease or a high heart risk, your goal can be lower."))
@@ -139,7 +161,14 @@ struct Assessment: Identifiable, Hashable {
                               links: [guide?.link].compactMap { $0 }, warning: warning, markerIDs: [id],
                               dietNote: guide?.text, dietSteps: guide?.steps ?? [])
         }
-        let advice = Advice.of(id, side, for: profile.audience)
+        var advice = Advice.of(id, side, for: profile.audience)
+        if evaluation.isKnownDiabetes, isSugar, side == .high, let general = advice {
+            advice = Advice(meaning: tr("Your blood sugar is above the range for people without diabetes."),
+                            steps: [tr("Talk to your doctor if it is above your goal"), tr("Do not change a medicine or insulin dose on your own")], link: general.link)
+        }
+        if side == .low, profile.has(.hemochromatosis), Advice.ironMarkers.contains(id), let general = advice {
+            advice = Advice(meaning: general.meaning, steps: [Advice.ironOverloadStep], link: general.link)
+        }
         parts.append(advice?.meaning ?? tr("This result is \(side == .low ? tr("below") : tr("above")) the range used here. Small differences like this often have no meaning. Ask your doctor if it stays that way or you have symptoms."))
         if let change = trend(point, previous: previous) { parts.append(change) }
         var links = [advice?.link].compactMap { $0 }
@@ -172,11 +201,11 @@ enum SugarBand {
 
     static func of(_ point: HistoryPoint) -> SugarBand? {
         // Pregnancy has its own sugar test and limits.
-        guard !point.evaluation.isWordOnly, point.test.isPregnant != true else { return nil }
+        guard !point.evaluation.isWordOnly, point.test.isPregnant != true, !point.evaluation.isKnownDiabetes else { return nil }
         let value = point.evaluation.value + 1e-9
         switch point.marker.id {
         case "hba1c": return value >= 6.5 ? .diabetes : value >= 5.7 ? .prediabetes : nil
-        case "glucose": return value >= 126 ? .diabetes : value >= 100 ? .prediabetes : nil
+        case "glucose" where point.test.fasting: return value >= 126 ? .diabetes : value >= 100 ? .prediabetes : nil
         default: return nil
         }
     }

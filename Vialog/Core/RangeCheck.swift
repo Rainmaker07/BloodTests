@@ -26,6 +26,8 @@ struct Guideline {
                          note: tr("Goal for people at low heart risk. At higher risk it is 100, 70 or 55 mg/dL.")),
         "nonhdl": Guideline("ESC/EAS", male: ValueRange(low: nil, high: 146),
                             note: tr("The LDL goal for low heart risk plus 30 mg/dL. At higher risk it is lower.")),
+        "psa": Guideline("S3 2025", male: ValueRange(low: nil, high: 3), female: ValueRange(low: nil, high: nil),
+                         note: tr("From 3 ng/mL, German guidelines ask for a follow-up.")),
         "egfr": Guideline("KDIGO 2024", male: ValueRange(low: 60, high: nil),
                           note: tr("Below 60 for over three months points to kidney disease. From 60 to 89 is usually fine without other signs."))
     ]

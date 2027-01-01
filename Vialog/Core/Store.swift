@@ -263,7 +263,8 @@ final class Store {
             guard let marker = marker(result.markerID) else { return nil }
             return HistoryPoint(test: test, result: result, marker: marker,
                                 evaluation: .of(result, marker: marker, profile: profile, date: test.date,
-                                                isPregnant: profile.sex == .female && test.isPregnant == true))
+                                                isPregnant: profile.sex == .female && test.isPregnant == true,
+                                                isFasting: test.fasting))
         }
     }
 

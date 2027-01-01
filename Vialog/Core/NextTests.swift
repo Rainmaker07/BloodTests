@@ -124,9 +124,8 @@ enum NextTests {
             add(NextTest(id: "hepatitis", title: tr("Hepatitis B and C"), text: tr("No result yet. In Germany, public health insurance pays for this test once from the age of 35, as part of the check-up."),
                          reason: .untested, markerIDs: ["hbsag", "hcv_ab"], due: soon))
         }
-        let prostateAge = backgrounds.contains(.black) ? 45 : 50
-        if profile.sex == .male, (prostateAge...70).contains(age), never(["psa"]) {
-            add(NextTest(id: "psa", title: tr("PSA (prostate)"), text: tr("No result yet. European guidelines say men can choose this test from 50, or from 45 with African ancestry or prostate cancer in the family. It can find cancer early, but also leads to false alarms and treatment nobody needed. Talk about both sides with your doctor before you decide."),
+        if profile.sex == .male, (45...70).contains(age), never(["psa"]) {
+            add(NextTest(id: "psa", title: tr("PSA (prostate)"), text: tr("No result yet. German guidelines say men can choose this test from 45, above all with African ancestry or prostate cancer in the family. Public health insurance does not pay for it yet. It can find cancer early, but also leads to false alarms and treatment nobody needed. Talk about both sides with your doctor before you decide."),
                          reason: .untested, markerIDs: ["psa"], due: soon))
         }
         // Keeps the order within each reason.

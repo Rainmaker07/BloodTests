@@ -86,7 +86,7 @@ struct TestEditor: View {
                     TextField("Title (optional)", text: $title)
                     TextField("Notes, such as illness or medication", text: $note, axis: .vertical)
                 } footer: {
-                    Text("The country sets the usual units, which you can change for each value.")
+                    Text("The country sets the usual units, which you can change for each value. Switch on Fasting if you had not eaten for at least 8 hours, as the sugar limits depend on it.")
                 }
                 Section("Scan a report") {
                     if isScanning {

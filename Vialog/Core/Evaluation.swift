@@ -24,6 +24,8 @@ struct Evaluation: Hashable {
     /// The result in words, or as printed if it is not a plain number.
     var words: String?
     var printed: String?
+    /// The person entered diabetes, so the limits that diagnose it say nothing new.
+    var isKnownDiabetes = false
     var isWordOnly: Bool { wordStatus != nil }
     var status: RangeStatus { wordStatus ?? range?.status(of: value, bound: bound) ?? .unknown }
     /// "Non-reactive" if the report says so, else "In range" and the like.
@@ -32,12 +34,13 @@ struct Evaluation: Hashable {
     func text(in unit: UnitOption) -> String { isWordOnly ? words ?? "" : printed ?? (bound.map { "\($0.rawValue) " } ?? "") + Num.text(unit.fromBase(value)) }
 
     /// The report's own range wins, then the personal range, then the built-in one.
-    static func of(_ result: LabResult, marker: Marker, profile: Profile, date: Date, isPregnant: Bool = false) -> Evaluation {
+    static func of(_ result: LabResult, marker: Marker, profile: Profile, date: Date, isPregnant: Bool = false, isFasting: Bool = true) -> Evaluation {
         if result.isWordOnly == true {
             return Evaluation(value: 0, range: nil, origin: .none, finding: result.finding,
                               wordStatus: result.finding?.status(for: marker.id) ?? .unknown, words: result.finding?.label(for: marker.id) ?? result.text)
         }
-        var evaluation = byNumber(result, marker: marker, profile: profile, date: date, isPregnant: isPregnant)
+        var evaluation = byNumber(result, marker: marker, profile: profile, date: date, isPregnant: isPregnant, isFasting: isFasting)
+        evaluation.isKnownDiabetes = profile.has(.diabetes1) || profile.has(.diabetes2)
         evaluation.finding = result.finding
         evaluation.bound = result.bound
         evaluation.words = result.finding?.label(for: marker.id)
@@ -45,7 +48,7 @@ struct Evaluation: Hashable {
         return evaluation
     }
 
-    private static func byNumber(_ result: LabResult, marker: Marker, profile: Profile, date: Date, isPregnant: Bool) -> Evaluation {
+    private static func byNumber(_ result: LabResult, marker: Marker, profile: Profile, date: Date, isPregnant: Bool, isFasting: Bool) -> Evaluation {
         let unit = marker.unit(result.unit) ?? marker.baseUnit
         let value = unit.toBase(result.value)
         if let lab = result.labRange, !lab.isEmpty {
@@ -56,7 +59,11 @@ struct Evaluation: Hashable {
         }
         // The built-in ranges do not hold in pregnancy, when many values change.
         if isPregnant, marker.system != .custom { return Evaluation(value: value, range: nil, origin: .none) }
-        if let auto = marker.automaticRange(sex: profile.sex, age: profile.age(on: date)) {
+        if var auto = marker.automaticRange(sex: profile.sex, age: profile.age(on: date)) {
+            // The fasting limit for sugar does not hold after eating.
+            if marker.id == "glucose", !isFasting {
+                auto = ValueRange(low: auto.low, high: Catalog.byID["glucose_random"]?.automaticRange(sex: profile.sex, age: profile.age(on: date))?.high)
+            }
             return Evaluation(value: value, range: auto, origin: .automatic)
         }
         return Evaluation(value: value, range: nil, origin: .none)

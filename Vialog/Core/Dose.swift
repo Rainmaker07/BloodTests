@@ -158,7 +158,11 @@ struct DoseSuggestion: Equatable {
                 return give("1000", .microgram, tr("Your B12 is low. Guidelines use at least 1000 µg a day by mouth when the gut takes it up poorly. Let your doctor decide, as some people need injections."),
                             "NICE NG239: vitamin B12", "https://www.nice.org.uk/guidance/ng239/chapter/Recommendations")
             }
-            if vegan || diet == .vegetarian || diet == .indianVegetarian || age >= 51 {
+            if !(vegan || diet == .vegetarian || diet == .indianVegetarian), age >= 51 {
+                return give("10", .microgram, tr("From about 50 the body takes up B12 from food less well."),
+                            "NIH: vitamin B12", "https://ods.od.nih.gov/factsheets/VitaminB12-Consumer/")
+            }
+            if vegan || diet == .vegetarian || diet == .indianVegetarian {
                 return give("10", .microgram, tr("To cover your daily need. 2000 µg once a week is the other common way."),
                             "Vegan Society: supplements", "https://www.vegansociety.com/node/129421")
             }
@@ -202,17 +206,20 @@ struct DoseSuggestion: Equatable {
             return none(tr("A supplement is usually not needed unless a test is low."))
         case "iodine":
             guard vegan else { return none(tr("On your diet, ask your doctor whether you need it.")) }
-            return give("150", .microgram, tr("The daily need of an adult. Food and iodized salt give some of it, so a supplement does not need more. With a thyroid condition, ask first."),
-                        limit: tr("Do not take more than 600 µg a day in total."), efsaLimits.0, efsaLimits.1)
+            if ["tsh", "ft4", "ft3"].contains(where: { side([$0]) != nil }) || ["tpo", "tgab", "trab"].contains(where: { side([$0]) == .high }) {
+                return none(tr("A thyroid value was outside its range. Ask your doctor before you take iodine."))
+            }
+            return give("100", .microgram, tr("An adult needs about 150 µg a day. German authorities advise at most 100 µg in a supplement, as food and iodized salt give the rest. With a thyroid condition, ask first."),
+                        limit: tr("Do not take more than 600 µg a day in total."), "BfR: iodine in supplements", "https://www.bfr.bund.de/en/release/update-2025-maximum-levels-proposed-for-iodine-in-foods-including-food-supplements/")
         case "selenium":
             if side(["selenium"]) == .high { return none(tr("Your selenium is high. Ask your doctor before you take more.")) }
             guard vegan || diet == .indianVegetarian || side(["selenium"]) == .low else { return none(tr("On your diet, a supplement is usually not needed unless a test is low.")) }
-            return give("60", .microgram, tr("A moderate dose for diets with little selenium. Skip it if you eat a Brazil nut every day."),
-                        limit: tr("Do not take more than 255 µg a day in total."), efsaLimits.0, efsaLimits.1)
+            return give("45", .microgram, tr("The most German authorities advise in a supplement, for diets with little selenium. Skip it if you eat a Brazil nut every day."),
+                        limit: tr("Do not take more than 255 µg a day in total."), "BfR: selenium in supplements", "https://www.bfr.bund.de/cm/349/proposed-maximum-levels-for-the-addition-of-selenium-to-foods-including-food-supplements.pdf")
         case "zinc":
             guard side(["zinc"]) == .low else { return none(tr("A supplement is usually not needed unless a test is low.")) }
-            return give("10", .milligram, tr("Your zinc is low. About a day's need, for a limited time. Ask your doctor how long."),
-                        limit: tr("Do not take more than 25 mg a day in total."), efsaLimits.0, efsaLimits.1)
+            return give("6.5", .milligram, tr("Your zinc is low. This is the most German authorities advise in a supplement. Your doctor may advise more for a while."),
+                        limit: tr("Do not take more than 25 mg a day in total."), "BfR: zinc in supplements (German)", "https://www.bfr.bund.de/cm/343/hoechstmengenvorschlaege-fuer-zink-in-lebensmitteln-inklusive-nahrungsergaenzungsmitteln.pdf")
         case "calcium":
             if side(["calcium"]) == .high { return none(tr("Your calcium is high. Ask your doctor before you take any.")) }
             guard vegan else { return none(tr("Food usually gives enough. Ask your doctor whether you need it.")) }

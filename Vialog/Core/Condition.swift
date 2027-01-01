@@ -24,6 +24,8 @@ enum Condition: String, Codable, CaseIterable, Identifiable {
 extension Profile {
     var expects: Bool { sex == .female && isPregnant == true }
     func has(_ condition: Condition) -> Bool { conditions?.contains(condition) == true }
+    /// Nobody with iron overload should be told how to get more iron.
+    func skips(_ guide: DietGuide) -> Bool { guide.id == "iron" && has(.hemochromatosis) }
 
     /// Supplements this person should only take if a doctor agreed, by substance id.
     var unsuitable: Set<String> {

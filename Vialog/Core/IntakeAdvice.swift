@@ -118,7 +118,7 @@ struct IntakeAdvice: Identifiable, Hashable {
         // Doses and ranges for children are different, so only a doctor should advise here.
         guard profile.age(on: today) >= 18 else { return [] }
         let reader = Reader(latest, profile: profile, intakes: intakes, today: today)
-        var found = cautions(takes: reader.takes, side: reader.recentSide, points: reader.points)
+        var found = cautions(takes: reader.takes, side: reader.recentSide, points: reader.points, isSparing: reader.takesPotassiumSparing)
         found += personalCautions(takes: reader.takes, profile: profile)
         if let warning = reader.allopurinolWarning { found.append(warning) }
         // In pregnancy, needs and ranges are different, so only warnings are shown.
@@ -156,6 +156,13 @@ struct IntakeAdvice: Identifiable, Hashable {
         }
 
         func takes(_ id: String) -> Bool { taken[id] != nil }
+
+        /// Water tablets that keep potassium in the body, unlike most others.
+        var takesPotassiumSparing: Bool {
+            (taken["diuretic"] ?? []).contains { intake in
+                ["spironolact", "eplerenon", "inspra", "amilorid", "triamteren"].contains { intake.name.localizedCaseInsensitiveContains($0) }
+            }
+        }
 
         func side(_ id: String) -> RangeStatus? { points[id].flatMap { Assessment.concern($0, age: age) } }
 
@@ -247,6 +254,8 @@ struct IntakeAdvice: Identifiable, Hashable {
                     return add(.consider, step(tr("You still need it on a vegan diet")), tr("\(result) But the stores run down slowly, and everyone who eats vegan needs a supplement or enough foods with it added."), steps: guide?.steps ?? [], marker: id)
                 } else if nutrient.id == "iron", sideThen("hemoglobin") == .low {
                     return add(.unseen, step(tr("Find the cause before taking iron")), tr("\(result) But hemoglobin was low, so ask your doctor to look for the cause before you take iron."), marker: id)
+                } else if nutrient.id == "iron", point.evaluation.value < 30 {
+                    return add(.unseen, step(tr("Low-normal stores")), tr("\(result) That is low-normal. Many doctors see low iron stores below 30 µg/L, so ask your doctor if you are tired or losing hair."), marker: id)
                 } else if !factors.isEmpty {
                     // In range, but there is still a reason to think about it.
                     return add(.consider, step(tr("See what applies to you")), "\(result)\(old)", marker: id)
@@ -286,7 +295,7 @@ struct IntakeAdvice: Identifiable, Hashable {
     }
 
     /// Things that do not go well together, and values that speak against something taken.
-    private static func cautions(takes: (String) -> Bool, side: (String) -> RangeStatus?, points: [String: HistoryPoint]) -> [IntakeAdvice] {
+    private static func cautions(takes: (String) -> Bool, side: (String) -> RangeStatus?, points: [String: HistoryPoint], isSparing: Bool) -> [IntakeAdvice] {
         var found: [IntakeAdvice] = []
         func add(_ id: String, _ title: String, _ text: String, marker: String? = nil) {
             found.append(IntakeAdvice(id: "caution_\(id)", title: title, basis: marker != nil ? .results : .intakes, verdict: .caution, text: text, markerID: marker))
@@ -294,7 +303,7 @@ struct IntakeAdvice: Identifiable, Hashable {
         let thinners = ["blood_thinner", "doac", "heparin", "antiplatelet"].contains(where: takes)
         let pressure = ["ace", "diuretic"].contains(where: takes)
 
-        if side("potassium") == .high, takes("potassium") || takes("ace") {
+        if side("potassium") == .high, takes("potassium") || takes("ace") || isSparing {
             add("potassium_high", tr("High potassium"), points["potassium"].flatMap { Warning.text(for: $0) }
                 ?? tr("Potassium was above its range, and something you take can raise it. Contact your doctor soon. Do not change a medicine on your own."), marker: "potassium")
         } else if takes("potassium"), pressure {
@@ -319,7 +328,7 @@ struct IntakeAdvice: Identifiable, Hashable {
         if takes("folic_acid"), !takes("b12"), !takes("b_complex"), !takes("multivitamin"), points["b12"] == nil && points["holotc"] == nil || side("b12") == .low || side("holotc") == .low {
             add("folic_b12", tr("Folic acid without vitamin B12"), tr("Folic acid can hide a lack of vitamin B12 while nerves are harmed. Ask your doctor to check vitamin B12."))
         }
-        if takes("iodine"), ["tsh", "ft4", "ft3"].contains(where: { side($0) != nil }) {
+        if takes("iodine"), ["tsh", "ft4", "ft3"].contains(where: { side($0) != nil }) || ["tpo", "tgab", "trab"].contains(where: { side($0) == .high }) {
             add("iodine_thyroid", tr("Iodine and your thyroid"), tr("A thyroid value was outside its range. Iodine can make some thyroid conditions worse, so ask your doctor whether you should take it."), marker: "tsh")
         }
         if takes("zinc"), side("copper") == .low {

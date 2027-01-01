@@ -31,8 +31,8 @@ hdl|HDL-Cholesterin|Niedrige Werte hängen mit höherem Herzrisiko zusammen.
 nonhdl|Non-HDL-Cholesterin|Gesamtcholesterin minus HDL. Vialog berechnet es, wenn beide vorhanden sind.
 triglycerides|Triglyzeride|Blutfette, die nach dem Essen steigen.
 apob|Apolipoprotein B|Zählt die Teilchen, die Cholesterin in die Gefäßwände tragen.
-lpa|Lipoprotein(a)|Meist vererbt. Ergebnisse in nmol/L und mg/dL lassen sich nicht genau umrechnen.
-lpa_mass|Lipoprotein(a) nach Masse|Meist vererbt. Ergebnisse in nmol/L und mg/dL lassen sich nicht genau umrechnen.
+lpa|Lipoprotein(a)|Meist vererbt, 75 bis 125 nmol/L sind eine Grauzone. Ergebnisse in nmol/L und mg/dL lassen sich nicht genau umrechnen.
+lpa_mass|Lipoprotein(a) nach Masse|Meist vererbt, 30 bis 50 mg/dL sind eine Grauzone. Ergebnisse in nmol/L und mg/dL lassen sich nicht genau umrechnen.
 homocysteine|Homocystein|Kann steigen, wenn B12, Folat oder B6 niedrig ist.
 ck|Kreatinkinase|Kommt aus dem Muskel. Harter Sport kann sie tagelang erhöhen.
 ntprobnp|NT-proBNP|Steigt, wenn das Herz belastet ist.
@@ -68,7 +68,7 @@ t3|Gesamt-T3|T3 einschließlich des an Eiweiße gebundenen Teils.
 tpo|TPO-Antikörper|Bei Autoimmunerkrankungen der Schilddrüse erhöht. Grenzen hängen vom Test ab.
 tgab|Thyreoglobulin-Antikörper|Bei Autoimmunerkrankungen der Schilddrüse erhöht. Grenzen hängen vom Test ab.
 trab|TSH-Rezeptor-Antikörper|Hängen mit Morbus Basedow zusammen.
-vitamin_d|Vitamin D (25-OH)|Viele Leitlinien sehen 20 ng/mL (50 nmol/L) als ausreichend an, andere streben 30 an.
+vitamin_d|Vitamin D (25-OH)|Deutsche Behörden werten 20 ng/mL (50 nmol/L) oder mehr als ausreichend, manche Leitlinien streben 30 an.
 b12|Vitamin B12|Auch Werte zwischen 200 und 300 können einen Mangel verbergen.
 holotc|Aktives B12 (Holo-TC)|Der Teil des B12, den deine Zellen nutzen können.
 folate|Folat|Nötig für Zellwachstum und Blutbildung[f:, besonders vor und während einer Schwangerschaft].
@@ -113,7 +113,7 @@ aptt|aPTT|Gerinnungszeit. Grenzen hängen vom Labor ab.
 fibrinogen|Fibrinogen|Ein Gerinnungseiweiß, das auch bei Entzündung steigt.
 ddimer|D-Dimer|Diese Grenze gilt für Ergebnisse in FEU. Erhöhte Werte sind häufig und müssen eingeordnet werden.
 antithrombin|Antithrombin|Eine natürliche Bremse der Gerinnung.
-psa|PSA|Kann aus harmlosen Gründen steigen. Besprich Änderungen ärztlich.
+psa|PSA|Kann aus harmlosen Gründen steigen. Ab 45 raten deutsche Leitlinien ab 3 ng/mL zur Kontrolle.
 cea|CEA|Dient der Nachsorge, nicht der Suche nach Krebs. Rauchen erhöht es.
 ca125|CA 125|Dient der Nachsorge. Viele harmlose Ursachen erhöhen es.
 ca199|CA 19-9|Dient der Nachsorge. Viele harmlose Ursachen erhöhen es.

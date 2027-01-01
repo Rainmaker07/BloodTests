@@ -31,7 +31,7 @@ final class CatalogTests: XCTestCase {
         XCTAssertEqual(hemoglobin.automaticRange(sex: .female, age: 40), ValueRange(low: 12, high: 16))
         XCTAssertNil(hemoglobin.automaticRange(sex: .male, age: 10))
         let ferritin = try XCTUnwrap(Catalog.byID["ferritin"])
-        XCTAssertEqual(ferritin.automaticRange(sex: .female, age: 60)?.high, 300)
+        XCTAssertEqual(ferritin.automaticRange(sex: .female, age: 60)?.high, 150)
     }
 }
 
@@ -582,7 +582,9 @@ final class AssessmentTests: XCTestCase {
         let person = profile(sex, born: born)
         let day = date.addingTimeInterval(-daysAgo * 86400)
         let result = LabResult(markerID: id, value: value, unit: marker.baseUnit.symbol, labRange: range)
-        return HistoryPoint(test: BloodTest(profileID: person.id, date: day, country: .germany, results: [result]), result: result, marker: marker,
+        var test = BloodTest(profileID: person.id, date: day, country: .germany, results: [result])
+        test.fasting = true
+        return HistoryPoint(test: test, result: result, marker: marker,
                             evaluation: .of(result, marker: marker, profile: person, date: day))
     }
 
@@ -1299,8 +1301,8 @@ final class PersonalFactorTests: XCTestCase {
         XCTAssertEqual(advice(born(70, .male)), ["b12", "vitamin_d"])
 
         func next(_ person: Profile) -> Set<String> { Set(NextTests.list([], profile: person, intakes: [], today: today).map(\.id)) }
-        XCTAssertTrue(next(born(47, .male, [.black])).contains("psa"))
-        XCTAssertFalse(next(born(47, .male)).contains("psa"))
+        XCTAssertTrue(next(born(47, .male)).contains("psa"))
+        XCTAssertFalse(next(born(43, .male)).contains("psa"))
         XCTAssertTrue(next(born(55, .male)).contains("psa"))
         XCTAssertFalse(next(born(55, .female)).contains("psa"))
         XCTAssertTrue(next(born(28, .female, [.southAsian])).contains("sugar"))
@@ -1889,6 +1891,59 @@ final class PersonTests: XCTestCase {
     }
 }
 
+final class AdviceFitTests: XCTestCase {
+    private func person(_ conditions: [Condition] = [], diet: Diet = .vegan) -> Profile {
+        var person = Profile(name: "A", sex: .male, birthDate: Calendar.current.date(byAdding: .year, value: -40, to: .now) ?? .now)
+        person.diet = diet
+        person.conditions = conditions
+        return person
+    }
+
+    private func point(_ id: String, _ value: Double, _ profile: Profile, fasting: Bool = true) throws -> HistoryPoint {
+        let marker = try XCTUnwrap(Catalog.byID[id], id)
+        let result = LabResult(markerID: id, value: value, unit: marker.baseUnit.symbol)
+        var test = BloodTest(profileID: profile.id, date: .now, country: .germany, results: [result])
+        test.fasting = fasting
+        return HistoryPoint(test: test, result: result, marker: marker,
+                            evaluation: .of(result, marker: marker, profile: profile, date: .now, isFasting: fasting))
+    }
+
+    func testSugarLimitsNeedAFastingTest() throws {
+        let me = person()
+        XCTAssertEqual(try point("glucose", 130, me).evaluation.status, .high)
+        XCTAssertNotNil(SugarBand.of(try point("glucose", 130, me)))
+        XCTAssertEqual(try point("glucose", 130, me, fasting: false).evaluation.status, .normal)
+        XCTAssertNil(SugarBand.of(try point("glucose", 130, me, fasting: false)))
+        let after = try [point("glucose", 130, me, fasting: false), point("triglycerides", 160, me, fasting: false), point("hdl", 35, me)]
+        XCTAssertFalse(try XCTUnwrap(Overview.of(after, profile: me)).patterns.contains { $0.id == "pattern-metabolic" })
+    }
+
+    func testKnownDiabetesHasNoPrediabetes() throws {
+        let me = person([.diabetes2])
+        XCTAssertNil(SugarBand.of(try point("hba1c", 6.0, me)))
+        let both = try [point("hba1c", 6.0, me), point("glucose", 110, me)]
+        XCTAssertFalse(try XCTUnwrap(Overview.of(both, profile: me)).patterns.contains { $0.id == "pattern-sugar" })
+    }
+
+    func testIronOverloadGetsNoIronTips() throws {
+        let me = person([.hemochromatosis])
+        let low = Assessment.of(try point("ferritin", 12, me), previous: nil, profile: me)
+        XCTAssertEqual(low.steps, [Advice.ironOverloadStep])
+        XCTAssertNil(low.dietNote)
+        let overview = try XCTUnwrap(Overview.of([point("ferritin", 12, me), point("hemoglobin", 11, me)], profile: me))
+        XCTAssertFalse(overview.diet.contains { $0.id == "iron" })
+        XCTAssertFalse(overview.patterns.flatMap(\.steps).contains { $0.contains("lentils") })
+    }
+
+    func testIodineAndSpironolactone() throws {
+        let me = person()
+        let dose = DoseSuggestion.of("iodine", profile: me, latest: [try point("tpo", 200, me)], intakes: [])
+        XCTAssertNil(dose?.dose)
+        let taken = [Intake(profileID: me.id, name: "Spironolactone", start: .now)]
+        XCTAssertTrue(IntakeAdvice.list([try point("potassium", 5.6, me)], profile: me, intakes: taken).contains { $0.id == "caution_potassium_high" })
+    }
+}
+
 final class DoseTests: XCTestCase {
     private func profile(_ sex: Sex = .male, age: Int = 30, diet: Diet = .vegan) -> Profile {
         var profile = Profile(name: "A", sex: sex, birthDate: Calendar.current.date(byAdding: .year, value: -age, to: .now) ?? .now)
@@ -1929,6 +1984,8 @@ final class DoseTests: XCTestCase {
         XCTAssertNil(suggest("b12", profile(age: 12))?.dose)
         XCTAssertNil(suggest("thyroxine", profile()))
         XCTAssertEqual(suggest("vitamin_d", profile())?.usesResults, false)
+        XCTAssertEqual(suggest("iodine", profile())?.dose?.amount, "100")
+        XCTAssertEqual(suggest("selenium", profile())?.dose?.amount, "45")
     }
 }
 

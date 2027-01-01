@@ -22,7 +22,7 @@ platelets|Platelets|blood|1000/µL;10⁹/L;/µL*0.001;lakh/µL*100|150-400|10⁹
 mpv|MPV|blood|fL|7.2-11.7||mean platelet volume;mittleres thrombozytenvolumen;mtv|Average platelet size.
 reticulocytes|Reticulocytes|blood|%|0.5-2.5||retikulozyten;reticulocyte count|Young red cells, showing how fast new ones are made.
 iron|Iron|blood|µg/dL;µmol/L*5.587|m:65-175;f:50-170|µmol/L|eisen;serum iron;fe;eisen i.s.;fe++|Iron in transit in your blood. Varies a lot through the day.
-ferritin|Ferritin|blood|µg/L;ng/mL|m:30-400;f18-49:15-200;f50-150:15-300||serum ferritin;ferritin i.s.|Reflects stored iron. Inflammation can raise it, so it is often read with CRP.
+ferritin|Ferritin|blood|µg/L;ng/mL|m:30-200;f:15-150||serum ferritin;ferritin i.s.|Reflects stored iron. Inflammation can raise it, so it is often read with CRP.
 transferrin|Transferrin|blood|mg/dL;g/L*100|200-360|g/L||The protein that carries iron.
 tsat|Transferrin saturation|blood|%|20-50||transferrinsättigung;iron saturation|How much of your transferrin is carrying iron.
 tibc|Iron-binding capacity|blood|µg/dL;µmol/L*5.587|250-450|µmol/L|tibc;total iron binding capacity;eisenbindungskapazität;total iron binding capacity (tibc)|How much iron your blood could carry.
@@ -32,8 +32,8 @@ hdl|HDL cholesterol|heart|mg/dL;mmol/L*38.67|m:40-;f:50-|mmol/L|hdl;hdl choleste
 nonhdl|Non-HDL cholesterol|heart|mg/dL;mmol/L*38.67|-146|mmol/L|non hdl;non hdl cholesterin;non hdl chol.;nicht hdl;nicht hdl cholesterin;nicht hdl chol.;non hdl cholesterol|Total cholesterol minus HDL. Vialog calculates it when both are present.
 triglycerides|Triglycerides|heart|mg/dL;mmol/L*88.57|-150|mmol/L|triglyceride;triglyzeride;neutralfette;triglyceride gesamt;tg;serum triglycerides|Blood fats that rise after eating.
 apob|Apolipoprotein B|heart|mg/dL;g/L*100|-100|g/L|apo b;apob;apolipoprotein b 100;apo b 100;apo b100;apolipoprotein b100|Counts the particles that carry cholesterol into artery walls.
-lpa|Lipoprotein(a)|heart|nmol/L|-75||lp(a);lipoprotein (a);lipoprotein a;lp (a)|Mostly inherited. Results in nmol/L and mg/dL cannot be converted exactly.
-lpa_mass|Lipoprotein(a) by weight|heart|mg/dL|-30||lp(a);lipoprotein(a);lipoprotein (a);lipoprotein a;lp (a)|Mostly inherited. Results in nmol/L and mg/dL cannot be converted exactly.
+lpa|Lipoprotein(a)|heart|nmol/L|-75||lp(a);lipoprotein (a);lipoprotein a;lp (a)|Mostly inherited, and 75 to 125 nmol/L is a grey zone. Results in nmol/L and mg/dL cannot be converted exactly.
+lpa_mass|Lipoprotein(a) by weight|heart|mg/dL|-30||lp(a);lipoprotein(a);lipoprotein (a);lipoprotein a;lp (a)|Mostly inherited, and 30 to 50 mg/dL is a grey zone. Results in nmol/L and mg/dL cannot be converted exactly.
 homocysteine|Homocysteine|heart|µmol/L|-15||homocystein;homozystein|Can rise when B12, folate or B6 is low.
 ck|Creatine kinase|heart|U/L|m:39-308;f:26-192||ck;cpk;ck gesamt;kreatinkinase;creatinkinase;ck nac|Released by muscle. Hard exercise can raise it for days.
 ntprobnp|NT-proBNP|heart|pg/mL;ng/L|18-74:-125;75-150:-450|ng/L|nt pro bnp;nt probnp;pro bnp;probnp;nt pro bnp (n terminal)|Rises when the heart is under strain.
@@ -69,7 +69,7 @@ t3|Total T3|thyroid|ng/dL;ng/mL*100;nmol/L*65.1|80-200|nmol/L|t3;t3 total;total 
 tpo|TPO antibodies|thyroid|IU/mL|-34||tpo ak;anti tpo;mak;tpo antikörper;tpo antibody|Raised in autoimmune thyroid disease. Limits depend on the test used.
 tgab|Thyroglobulin antibodies|thyroid|IU/mL|-115||tg ak;tak;anti tg;thyreoglobulin ak;anti thyroglobulin|Raised in autoimmune thyroid disease. Limits depend on the test used.
 trab|TSH receptor antibodies|thyroid|IU/L|-1.75||trak;trab;tsh rezeptor ak|Linked to Graves' disease.
-vitamin_d|Vitamin D (25-OH)|vitamins|ng/mL;nmol/L*0.4006|30-100|nmol/L|vitamin d;vitamin d3;vitamin d total;25 oh vitamin d;25 oh vitamin d3;25 (oh) vitamin d;25 hydroxy vitamin d;25 hydroxyvitamin d;25 oh d3;vitamin d 25 oh;vitamin d3 25 oh;vitamin d 25 hydroxy;vitamin d (25 oh);25 oh vit. d;vit. d;vit d;25 hydroxycholecalciferol;calcidiol;25 hydroxy vitamin d total|Many guidelines accept 20 ng/mL (50 nmol/L) as enough; others aim for 30.
+vitamin_d|Vitamin D (25-OH)|vitamins|ng/mL;nmol/L*0.4006|20-100|nmol/L|vitamin d;vitamin d3;vitamin d total;25 oh vitamin d;25 oh vitamin d3;25 (oh) vitamin d;25 hydroxy vitamin d;25 hydroxyvitamin d;25 oh d3;vitamin d 25 oh;vitamin d3 25 oh;vitamin d 25 hydroxy;vitamin d (25 oh);25 oh vit. d;vit. d;vit d;25 hydroxycholecalciferol;calcidiol;25 hydroxy vitamin d total|German authorities count 20 ng/mL (50 nmol/L) or more as enough; some guidelines aim for 30.
 b12|Vitamin B12|vitamins|pg/mL;ng/L;pmol/L*1.355|200-900|ng/L|b12;vitamin b 12;cobalamin;cyanocobalamin;vit. b12;vit b12|Values between 200 and 300 can still hide a deficiency.
 holotc|Active B12 (holo-TC)|vitamins|pmol/L|50-||holotranscobalamin;holo tc;holo transcobalamin;active b12|The part of B12 your cells can use.
 folate|Folate|vitamins|ng/mL;µg/L;nmol/L*0.4413|4-|µg/L|folsäure;folic acid;serum folate;vitamin b9|Needed for cell growth and making blood[f:, and especially before and during pregnancy].
@@ -114,7 +114,7 @@ aptt|aPTT|clotting|s|25-37||ptt;partielle thromboplastinzeit;activated partial t
 fibrinogen|Fibrinogen|clotting|mg/dL;g/L*100|200-400|g/L||A clotting protein that also rises with inflammation.
 ddimer|D-dimer|clotting|mg/L;µg/mL;ng/mL*0.001|-0.5||d dimere;d dimer;d dimer (feu)|This limit is for results in FEU. Raised values are common and need context.
 antithrombin|Antithrombin|clotting|%|80-120||antithrombin iii;at iii|A natural brake on clotting.
-psa|PSA|screening|µg/L;ng/mL|m18-49:-2.5;m50-59:-3.5;m60-69:-4.5;m70-150:-6.5||psa gesamt;total psa;psa total;prostate specific antigen;prostataspezifisches antigen|Can rise for harmless reasons. Discuss changes with a doctor.
+psa|PSA|screening|µg/L;ng/mL|m18-44:-2.5;m45-150:-3||psa gesamt;total psa;psa total;prostate specific antigen;prostataspezifisches antigen|Can rise for harmless reasons. From 45, German guidelines ask for a follow-up from 3 ng/mL.
 cea|CEA|screening|µg/L;ng/mL|-5||carcinoembryonales antigen;carcinoembryonic antigen|Used for follow-up, not for finding cancer. Smoking raises it.
 ca125|CA 125|screening|U/mL;kU/L|-35||ca125;ca 125|Used for follow-up. Many harmless causes raise it.
 ca199|CA 19-9|screening|U/mL;kU/L|-37||ca 19 9;ca19 9|Used for follow-up. Many harmless causes raise it.
